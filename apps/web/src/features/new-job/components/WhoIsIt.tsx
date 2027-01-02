@@ -25,7 +25,7 @@ import { openJobQuery } from "../api";
 import { customerTitle, matchLine } from "../customer-search";
 import { foundLine, lookupPhone } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { Address, Matches } from "./CustomerRows";
+import { Address } from "./CustomerRows";
 import { LatestCustomers } from "./LatestCustomers";
 
 const NEW = "new";
@@ -124,7 +124,6 @@ function Fields({ form, onSomeoneElse }: Props & { onSomeoneElse: (() => void) |
     <>
       <FindPhoneAndName form={form} />
       <AddressBox form={form} />
-      <Matches form={form} by="address" />
       {onSomeoneElse ? (
         <div>
           <TextLink onClick={onSomeoneElse}>{t("newJob.find.someoneElse")}</TextLink>
@@ -138,7 +137,7 @@ function Fields({ form, onSomeoneElse }: Props & { onSomeoneElse: (() => void) |
 
 const AddressBox = ({ form }: Props) => (
   <FieldBox icon="map" isDone={form.draft.picked !== null}>
-    <Address form={form} placeholder={t("newJob.address.example")} />
+    <Address form={form} withPeople placeholder={t("newJob.address.example")} />
   </FieldBox>
 );
 

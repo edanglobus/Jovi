@@ -34,7 +34,7 @@
 ## New job on one page (B1000, picture 69, try page approved 2027-01-02)
 
 - [x] Given New job opens, then who, what, when and who goes all show, Phone is lit as the place to start, and the latest customers are a row of names to press
-- [ ] Given a part of a number, name or street, then who fits shows in a list over the page right under that field, New customer first, and nothing under it moves
+- [x] Given a part of a number, name or street, then who fits shows in a list over the page right under that field, New customer first, and nothing under it moves
 - [x] Given a customer is picked, then one card says who they are and what they had before
 - [x] Given something is missing, then the one button says what ("Next: address") and a press goes there
 - [x] Given who goes, then each tech says if they are free at the picked time, several can be picked, and Everyone free, You and Later are there too
