@@ -8,7 +8,7 @@
 // - techRow(tech, { timeZone, jobs }) -> { name, detail, pill, pickable }
 // - drawerNote({ kind, status, holder, picked }) -> string | null
 // - mainButton(kind, pickedName | null) -> { label, disabled }
-// - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM, about 1 hour"
+// - whenLine(job, now, timeZone) -> "Today, 5:00–6:00 PM"
 // - previewBlock(job, tech, calendar) -> { techId, startMinute, minutes, title, detail }
 // - busyDialog({ tech, techs, job, timeZone, jobs }) -> { title, body, freeAt, free }
 // - assignErrorReason(code) -> the banner's short reason
@@ -124,12 +124,12 @@ describe("assign which block opens what", () => {
     expect(drawerKind("canceled")).toBeNull();
   });
 
-  it('Given a `new` or `offered` job block, when the drawer opens, then When reads "Today, 5:00–6:00 PM, about 1 hour"', () => {
+  it('Given a `new` or `offered` job block, when the drawer opens, then When reads "Today, 5:00–6:00 PM"', () => {
     const now = new Date("2025-12-11T19:40:00Z"); // 2:40 PM in New York
 
     const when = whenLine(job(), now, NEW_YORK);
 
-    expect(when).toBe("Today, 5:00–6:00 PM, about 1 hour");
+    expect(when).toBe("Today, 5:00–6:00 PM");
   });
 
   it('Given the 25-hour day when New York clocks go back (2026-11-01, now 12:30 AM), when a job is on 2026-11-02 at 10:00 AM, then When reads "Tomorrow", not the date', () => {

@@ -426,7 +426,7 @@ describe("the rest", () => {
     expect(fake.pickers).toEqual([{ when: "scheduled", timeZone: "America/New_York" }]);
   });
 
-  it("Given a job type, when Price is pressed, then its field opens and says how long the job takes, and what is typed stays there", async () => {
+  it("Given a job type, when Price is pressed, then its field opens with no length, as nobody set one, and what is typed stays there (B1024)", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
     await screen.press("Lockout");
@@ -437,11 +437,25 @@ describe("the rest", () => {
 
     await screen.type("Price to say", "150");
 
-    expect(note).toBe("about 30 min");
+    expect(note).toBeUndefined();
     expect(screen.value("Price to say")).toBe("150");
     expect(screen.words()).not.toContain("Price");
     await screen.press("Note");
     expect(screen.value("Before you go in")).toBe("");
+  });
+
+  it("Given a length the owner set, then it stands beside the price (B1024)", async () => {
+    const screen = await open();
+    await screen.press("Tom Becker");
+    await screen.press("Lockout");
+    await screen.press("Price");
+    await screen.press("More");
+    await screen.press("2 h");
+
+    const note = screen.nodes().find(({ props }) => props.label === "Price to say")
+      ?.props.labelNote;
+
+    expect(note).toBe("about 2 hours");
   });
 
   it("Given who goes, then each tech says if they are free, and You and Later are there too; a press picks (B1000)", async () => {

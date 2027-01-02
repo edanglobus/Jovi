@@ -1400,7 +1400,17 @@ export const getJobWork = defineRoute({
     status: 200,
     schema: z.object({
       job: jobSchema,
-      jobType: z.object({ name: z.string(), icon: z.string() }),
+      jobType: z.object({
+        name: z.string(),
+        icon: z.string(),
+        // Spec: agent-os/specs/2027-01-02-0805-length-only-when-set (B1024)
+        durationMinutes: z
+          .int()
+          .optional()
+          .describe(
+            "The type's usual length. The job's own length is said only when it differs. Missing in a copy saved by an older app",
+          ),
+      }),
       customFieldList: customFieldListSchema,
       // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
       isOwnNote: z

@@ -38,6 +38,7 @@ const facts = {
   starts_at: "2026-12-26T21:00:00+00:00" as string | null,
   time_zone: "America/Chicago",
   duration_minutes: 60,
+  usual_minutes: 60 as number | undefined,
   tech_percent: 50,
   name: "Ray Ortiz" as string | null,
 };
@@ -291,7 +292,7 @@ describe("job link page: open", () => {
       "Call",
       "Hi Ray, can you take this job?",
       "Car key",
-      "Today, 3:00 PM · about 1 hr",
+      "Today, 3:00 PM",
       "Austin, 78702",
       "Full address after you accept",
       "You keep 50%",
@@ -342,11 +343,22 @@ describe("job link page: open", () => {
   ])(
     "Given a job at %s of %i minutes, when the link opens, then the time reads %s, in the business's time zone",
     async (starts_at, duration_minutes, words) => {
-      const { app } = setup({ page: waiting({ starts_at, duration_minutes }) });
+      const { app } = setup({ page: waiting({ starts_at, duration_minutes, usual_minutes: 30 }) });
 
       const { shown } = await open(app);
 
       expect(shown).toContain(words);
+    },
+  );
+
+  it.each([60, undefined])(
+    "Given a job of 60 minutes and a usual length of %s, when the link opens, then no length is said (B1024)",
+    async (usual_minutes) => {
+      const { app } = setup({ page: waiting({ duration_minutes: 60, usual_minutes }) });
+
+      const { shown } = await open(app);
+
+      expect(shown).not.toContain("about");
     },
   );
 

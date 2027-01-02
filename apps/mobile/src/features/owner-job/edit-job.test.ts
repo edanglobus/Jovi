@@ -154,7 +154,9 @@ describe("Phone Edit job (design E.1)", () => {
     expect(view.length.chips.filter((chip) => chip.selected).map((chip) => chip.label)).toEqual([
       "1 h 30 min",
     ]);
-    expect(view.length.helper).toBe("Used for the calendar and the reminder.");
+    expect(view.length.helper).toBe(
+      "For the calendar and the reminder. The job says it only when you change it.",
+    );
   });
 
   it('Given a job no one holds, when the edit screen opens, then the header shows only "#1047"', () => {
@@ -258,7 +260,7 @@ describe("Phone Edit job (design E.1)", () => {
     });
   });
 
-  it('Given the save answers 409 `tech_busy` with Outlet repair 4:30–5:30 PM in `busyJobIds`, when it comes back, then the New job overlap words show ("Dani Levi is busy then", the busy job, this job\'s length and the overlap) with "Change time" and "Save anyway"', async () => {
+  it('Given the save answers 409 `tech_busy` with Outlet repair 4:30–5:30 PM in `busyJobIds`, when it comes back, then the New job overlap words show ("Dani Levi is busy then", the busy job) with "Change time" and "Save anyway"', async () => {
     const api = fakeCall({ editJob: [techBusy] });
     const flow = flowFor(api);
     flow.pickLength(120);
@@ -268,14 +270,12 @@ describe("Phone Edit job (design E.1)", () => {
       techName: "Dani Levi",
       busyJobIds: outcome.kind === "tech_busy" ? outcome.busyJobIds : [],
       calendar: heldCalendar,
-      scheduledAt: HALF_PAST_FOUR,
-      durationMinutes: 120,
     });
 
     expect(outcome).toEqual({ kind: "tech_busy", busyJobIds: [BUSY_JOB], at: HALF_PAST_FOUR });
     expect(dialog).toEqual({
       title: "Dani Levi is busy then",
-      body: "Dani Levi is booked 4:30–5:30 PM (Outlet repair). This job is about 2 hours, so it overlaps by 1 hour.",
+      body: "Dani Levi is booked 4:30–5:30 PM (Outlet repair).",
       changeTime: "Change time",
       anyway: "Save anyway",
     });

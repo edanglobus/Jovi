@@ -11,7 +11,7 @@ import {
   overlapDialog,
 } from "./assign";
 import { createDraftStore, type DraftStorage } from "./draft-store";
-import { draftLength, emptyDraft, type NewJobDraft } from "./form";
+import { emptyDraft, type NewJobDraft } from "./form";
 
 const NY = "America/New_York";
 const JOB = "0193b6a0-7c00-7000-8000-0000000000c1";
@@ -212,7 +212,7 @@ describe("New job from a slot", () => {
 });
 
 describe("Overlap dialog (`tech_busy`)", () => {
-  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, and this job type lasts 60 min at 5:00 PM, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.", "Pick another tech" and "Send to Mike anyway"', async () => {
+  it('Given assign answers 409 `tech_busy` with Mike\'s 4:30-5:30 PM outlet repair in `busyJobIds` and in the held calendar, when the dialog shows, then it reads "Mike is busy then", "Mike is booked 4:30–5:30 PM (Outlet repair).", "Pick another tech" and "Send to Mike anyway"', async () => {
     const api = fakeCall({ createJob: [created], assignJob: [techBusy([BUSY_JOB])] });
     const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
 
@@ -221,14 +221,12 @@ describe("Overlap dialog (`tech_busy`)", () => {
       techName: "Mike",
       busyJobIds: outcome.kind === "tech_busy" ? outcome.busyJobIds : [],
       calendar: heldCalendar,
-      scheduledAt: FIVE_PM,
-      durationMinutes: outletRepair.durationMinutes,
     });
 
     expect(outcome).toEqual({ kind: "tech_busy", busyJobIds: [BUSY_JOB] });
     expect(dialog).toEqual({
       title: "Mike is busy then",
-      body: "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 1 hour, so it overlaps by 30 min.",
+      body: "Mike is booked 4:30–5:30 PM (Outlet repair).",
       pickAnother: "Pick another tech",
       anyway: "Send to Mike anyway",
     });
@@ -239,8 +237,6 @@ describe("Overlap dialog (`tech_busy`)", () => {
       techName: "Mike",
       busyJobIds: [UNKNOWN_JOB],
       calendar: heldCalendar,
-      scheduledAt: FIVE_PM,
-      durationMinutes: outletRepair.durationMinutes,
     });
 
     expect(dialog.body).toBe("Mike has another job then.");
@@ -368,33 +364,5 @@ describe("New job with what was typed in Find", () => {
       customerName: "Zoe",
       phone: "",
     });
-  });
-});
-
-// Spec: agent-os/specs/2026-12-19-0530-per-job-length (B143)
-describe("Overlap dialog with the job's own length", () => {
-  it("Given the owner picked 2 h and assigns a busy tech, when the overlap dialog shows, then its length and overlap words use 2 h", async () => {
-    // 3:30 PM in New York: 1 hour would end as Mike's 4:30 PM job starts; 2 h overlaps it by 1 hour.
-    const draft: NewJobDraft = {
-      ...mikesJob,
-      scheduledAt: "2026-12-11T20:30:00.000Z",
-      durationMinutes: 120,
-    };
-    const api = fakeCall({ createJob: [created], assignJob: [techBusy([BUSY_JOB])] });
-    const flow = createAssignFlow({ call: api.call, businessId: BUSINESS });
-
-    const outcome = await flow.create(draft, { jobType: outletRepair });
-    const dialog = overlapDialog({
-      techName: "Mike",
-      busyJobIds: outcome.kind === "tech_busy" ? outcome.busyJobIds : [],
-      calendar: heldCalendar,
-      scheduledAt: draft.scheduledAt ?? "",
-      durationMinutes: draftLength(draft, outletRepair),
-    });
-
-    expect(api.sent[0]?.input.body?.durationMinutes).toBe(120);
-    expect(dialog.body).toBe(
-      "Mike is booked 4:30–5:30 PM (Outlet repair). This job is about 2 hours, so it overlaps by 1 hour.",
-    );
   });
 });

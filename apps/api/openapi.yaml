@@ -12776,6 +12776,13 @@ paths:
                         type: string
                       icon:
                         type: string
+                      durationMinutes:
+                        description:
+                          The type's usual length. The job's own length is said only when it differs. Missing in
+                          a copy saved by an older app
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                     required:
                       - name
                       - icon

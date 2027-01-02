@@ -348,7 +348,7 @@ afterEach(() => {
 });
 
 describe("calendar assign open the drawer", () => {
-  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM, about 1 hour") and Where (the address), and the free techs of that job are asked once', async () => {
+  it('Given an owner with `job.assign` and a `new` or `offered` job block, when they press its Assign tech, then the Assign tech drawer opens with the job type as title, the status above it, When ("Today, 5:00–6:00 PM") and Where (the address), and the free techs of that job are asked once', async () => {
     await open();
 
     await openJob(DRAIN);
@@ -358,7 +358,7 @@ describe("calendar assign open the drawer", () => {
     expect(panel?.querySelector("h2")?.textContent).toBe("Drain cleaning");
     expect(words.indexOf("Needs a tech")).toBeGreaterThan(-1);
     expect(words.indexOf("Needs a tech")).toBeLessThan(words.indexOf("Drain cleaning"));
-    expect(words).toContain("Today, 5:00–6:00 PM, about 1 hour");
+    expect(words).toContain("Today, 5:00–6:00 PM");
     expect(words).toContain("Bay Ridge, 82nd St");
     expect(callsOf("getFreeTechs")).toEqual([
       { params: { jobId: DRAIN }, query: { businessId: A } },

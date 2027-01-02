@@ -132,7 +132,7 @@ describe("the list", () => {
     expect(lineOf(view, DANI)).toBe("Busy 11:30 AM to 12:30 PM");
   });
 
-  it("Given the subtitle, then it says customer, job type, time and length on the business clock; without a customer name it starts at the job type", () => {
+  it("Given the subtitle, then it says customer, job type and time on the business clock, and a length only when somebody set one (B1024); without a customer name it starts at the job type", () => {
     const noName = { number: 1042, customerName: null, quotedPriceCents: null, offeredTo: 0 };
     const start = "2026-12-24T21:00:00.000Z";
 
@@ -140,14 +140,14 @@ describe("the list", () => {
       list(),
       list({ free: freeTechs([carlos], { job: noName }) }),
       list({ free: freeTechs([carlos], { start }), job: jobDetail({ scheduledAt: start }) }),
-      list({ job: jobDetail({ scheduledAt: null }) }),
+      list({ job: jobDetail({ scheduledAt: null, durationMinutes: 120 }) }),
     ].map(({ subtitle }) => subtitle);
 
     expect(subtitles).toEqual([
-      "Kevin Brooks, Car key, 3:00 PM, about 1 hr",
-      "Car key, 3:00 PM, about 1 hr",
-      "Kevin Brooks, Car key, Dec 24, 3:00 PM, about 1 hr",
-      "Kevin Brooks, Car key, now, about 1 hr",
+      "Kevin Brooks, Car key, 3:00 PM",
+      "Car key, 3:00 PM",
+      "Kevin Brooks, Car key, Dec 24, 3:00 PM",
+      "Kevin Brooks, Car key, now, about 2 hr",
     ]);
   });
 

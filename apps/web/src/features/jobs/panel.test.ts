@@ -61,7 +61,12 @@ describe("panel head", () => {
     [90, "about 1 hr 30 min"],
     [45, "about 45 min"],
   ])("Given a job of %i minutes, then the facts say %s", (durationMinutes, length) => {
-    const facts = panelFacts(job(), { customer, durationMinutes }, CHICAGO, NOW);
+    const facts = panelFacts(
+      job(),
+      { customer, durationMinutes, jobType: { durationMinutes: 30 } },
+      CHICAGO,
+      NOW,
+    );
 
     expect(facts).toBe(`Car key, Today, 3:00 PM, ${length}`);
   });
@@ -81,18 +86,23 @@ describe("panel head", () => {
   it("Given a done job or no details yet, then the facts have no length", () => {
     const done = job({ status: "done", techId: DANI, techName: "Dani Reyes" });
 
-    expect(panelFacts(done, { customer, durationMinutes: 60 }, CHICAGO, NOW)).toBe(
-      "Car key, Today, 3:00 PM, Dani Reyes",
-    );
+    expect(
+      panelFacts(
+        done,
+        { customer, durationMinutes: 60, jobType: { durationMinutes: 30 } },
+        CHICAGO,
+        NOW,
+      ),
+    ).toBe("Car key, Today, 3:00 PM, Dani Reyes");
     expect(panelFacts(job(), null, CHICAGO, NOW)).toBe("Car key, Today, 3:00 PM");
   });
 
   it("Given no customer in the details, then the title is the job type, said once", () => {
-    const hidden = { customer: null, durationMinutes: 60 };
+    const hidden = { customer: null, durationMinutes: 60, jobType: { durationMinutes: 60 } };
 
     expect(panelTitle(job(), null)).toBe("Kevin Brooks");
     expect(panelTitle(job(), hidden)).toBe("Car key");
-    expect(panelFacts(job(), hidden, CHICAGO, NOW)).toBe("Today, 3:00 PM, about 1 hr");
+    expect(panelFacts(job(), hidden, CHICAGO, NOW)).toBe("Today, 3:00 PM");
   });
 
   it("Given a customer with no phone or no address, then only the links that work are there", () => {
