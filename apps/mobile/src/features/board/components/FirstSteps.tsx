@@ -1,5 +1,5 @@
 // The first steps in the new look (B937, design/v4/servlex-look/11-empty-and-error.webp): on a day with nothing else the
-// blue card and the mascot come first, on a busy one only the steps.
+// blue card and the mascot come first. Once there is a job the steps are one line (B1015).
 import type { GetStartedStepKey } from "@jovi/shared";
 import {
   Button,
@@ -16,6 +16,7 @@ import {
   useRoomy,
 } from "@jovi/ui";
 import { type Href, router } from "expo-router";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { Mascot } from "../../brand";
@@ -36,6 +37,20 @@ const MASCOT = 112;
 export function FirstSteps({ card, welcome, failed, onHide, onOpenStep }: Props) {
   const styles = useStyles();
   const steps = firstSteps(card);
+  const [showsAll, setShowsAll] = useState(false);
+  const note = failed ? <FormNote tone="error">{failed}</FormNote> : null;
+  if (!welcome && !showsAll) {
+    return (
+      <NewGroups>
+        <View style={styles.steps}>
+          <GroupCard>
+            <OneLine steps={steps} onShowAll={() => setShowsAll(true)} onOpenStep={onOpenStep} />
+          </GroupCard>
+          {note}
+        </View>
+      </NewGroups>
+    );
+  }
   return (
     <NewGroups>
       <View style={styles.page}>
@@ -55,11 +70,46 @@ export function FirstSteps({ card, welcome, failed, onHide, onOpenStep }: Props)
               <Step key={row.key} row={row} onOpen={() => onOpenStep(row.key)} />
             ))}
           </GroupCard>
-          {failed ? <FormNote tone="error">{failed}</FormNote> : null}
+          {note}
           {steps.hasOldJobs ? <FormNote>{t("firstDay.excel")}</FormNote> : null}
         </View>
       </View>
     </NewGroups>
+  );
+}
+
+/** How many are done and what is next. The words show them all, with Hide. */
+function OneLine({
+  steps: { progress, next },
+  onShowAll,
+  onOpenStep,
+}: {
+  steps: Steps;
+  onShowAll: () => void;
+  onOpenStep: Props["onOpenStep"];
+}) {
+  return (
+    <ListRow
+      title={t("firstDay.done", progress)}
+      {...(next && { line: next.line })}
+      isInPlace
+      onPress={onShowAll}
+      end={
+        next ? (
+          <Button
+            variant="soft"
+            size="sm"
+            aria-label={t("getStarted.startStep", { title: next.title })}
+            onPress={() => {
+              onOpenStep(next.key);
+              router.push(next.href as Href);
+            }}
+          >
+            {t("firstDay.open")}
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 

@@ -268,6 +268,8 @@ interface View {
   businessId: string;
   businesses: BusinessActions;
   me: Me;
+  /** Nobody else can go (B1017): a job is theirs to take, with no word of a tech. */
+  worksAlone?: boolean;
 }
 
 const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
@@ -276,7 +278,7 @@ const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
 function needsYouLine(
   job: JobsTableRow,
   { today, timeZone }: JobsTablePage,
-  { now, me }: View,
+  { now, me, worksAlone }: View,
 ): Pick<JobRow, "line" | "tone"> | null {
   const { needsYou, start } = job;
   const isMine = job.techId !== null && job.techId === me?.userId;
@@ -284,7 +286,7 @@ function needsYouLine(
   if (needsYou === "no_tech") {
     const day = job.day === today ? null : dayText(start, timeZone);
     const when = commas([day, timeText(start, timeZone)]);
-    return { line: noTechLine(when), tone: "warning" };
+    return { line: worksAlone ? when : noTechLine(when), tone: "warning" };
   }
   if (needsYou === "not_closed") {
     const day = dayText(start, timeZone);
@@ -355,10 +357,11 @@ function jobPayButton(job: JobListItem, title: string, view: View): RowButton | 
 function reasonButton(job: JobsTableRow, title: string, view: View): RowButton | null {
   if (job.needsYou === "no_tech") {
     const route = whoTakesItRoute(job, view.businessId, view.businesses);
-    const label = t("whoTakesIt.assign");
-    return (
-      route && { kind: "assign", label, name: t("whoTakesIt.assignJob", { job: title }), route }
-    );
+    if (!route) return null;
+    const { worksAlone } = view;
+    const label = t(worksAlone ? "day.take" : "whoTakesIt.assign");
+    const name = worksAlone ? commas([label, title]) : t("whoTakesIt.assignJob", { job: title });
+    return { kind: "assign", label, name, route };
   }
   if ((job.needsYou !== "late" && job.needsYou !== "not_closed") || !job.techPhone) return null;
   return {

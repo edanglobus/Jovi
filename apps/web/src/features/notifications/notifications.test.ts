@@ -69,4 +69,37 @@ describe("plainRow", () => {
 
     expect(row).toMatchObject({ title: "Dana took the job", line: "Rekey, Austin, Urgent" });
   });
+
+  // Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1016)
+  it("Given a new job in the new look, then the title says the work and the line only when it is", () => {
+    const row = plainRow(
+      {
+        id: "01900000-0000-7000-8000-000000000001",
+        businessId: "01900000-0000-7000-8000-000000000002",
+        category: "job_changed",
+        jobId: "01900000-0000-7000-8000-000000000003",
+        createdAt: "2026-12-27T13:00:00.000Z",
+        readAt: null,
+        businessName: "Bright Home",
+        jobTitle: "Rekey",
+        jobNumber: null,
+        amountCents: null,
+        exportId: null,
+        addedJob: null,
+        jobChange: "assigned",
+        job: {
+          area: "Austin",
+          scheduledAt: "2026-12-28T20:00:00.000Z",
+          urgent: false,
+          techFirstName: null,
+        },
+      },
+      false,
+      "America/Chicago",
+      true,
+      new Date("2026-12-27T13:05:00.000Z"),
+    );
+
+    expect(row).toMatchObject({ title: "New job: rekey", line: "Tomorrow, 2:00 PM" });
+  });
 });

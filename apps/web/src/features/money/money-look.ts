@@ -1,6 +1,7 @@
 // The words of Money in the new look (B958, design/v4/servlex-look picture 12): the blue bar, one row per tech and
 // who didn't pay. The numbers come from @jovi/shared (money-now.ts).
 import {
+  aloneTitle,
   type Balance,
   type Cents,
   compareBalances,
@@ -10,6 +11,7 @@ import {
   type JobsToSettle,
   type JobToSettle,
   type ListedBalance,
+  type MoneyPaid,
   moneyNow,
   unpaidDays,
   unpaidJobs,
@@ -58,6 +60,28 @@ export function moneyBar(
         ? []
         : [{ value: String(now.jobsToSettle), label: t("money.bar.toSettle") }]),
     ],
+  };
+}
+
+/** The bar of an owner who works alone (B1018): what customers owe and since when, and what they paid. */
+export function aloneBar(
+  list: JobsToSettle | undefined,
+  paid: MoneyPaid | undefined,
+  look: { timeZone: string; now: Date },
+): Pick<DayCardProps, "title" | "line" | "numbers"> {
+  const owed = list?.totals.customersOweCents;
+  const { title, line } = aloneTitle(list, { ...look, t, money });
+  const numbers = [
+    { label: t("money.bar.paidToday"), cents: paid?.todayCents },
+    { label: t("money.bar.notPaid"), cents: owed },
+    { label: t("money.bar.thisMonth"), cents: paid?.monthCents },
+  ];
+  return {
+    title,
+    line: line ? `${line}.` : undefined,
+    numbers: numbers.flatMap(({ label, cents }) =>
+      cents === undefined || cents === null ? [] : [{ label, value: short(cents) }],
+    ),
   };
 }
 

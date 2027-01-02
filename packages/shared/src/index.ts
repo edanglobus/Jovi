@@ -1234,12 +1234,15 @@ export {
   formatTime,
   weekdayName,
 } from "./format/date";
+export { inLine } from "./format/in-line";
+export { type DayWords, jobWhen } from "./format/job-when";
 export { dateTimeFormat } from "./format/kept-formats";
 export {
   listedJobWords,
   type NoticeJob,
   namedNotice,
   noticeJobWords,
+  workNotice,
 } from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
 export { type FoundPart, foundPart } from "./found-part";
@@ -1438,6 +1441,17 @@ export {
 // An address in two languages, in the order it was written (B996).
 export { directionMark, lineMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
+export {
+  aloneTitle,
+  hasNobodyToSettle,
+  type MoneyPaid,
+  moneyAloneTexts,
+  type PaidRead,
+  type PaidRow,
+  paidRow,
+  readMoneyPaid,
+  worksAlone,
+} from "./money-alone";
 export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";
 // New job's rules, the same on the phone and the web (B379).
 export {

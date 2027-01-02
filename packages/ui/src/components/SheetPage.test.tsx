@@ -48,6 +48,23 @@ describe("@jovi/ui SheetPage", () => {
     view.done();
   });
 
+  // B1013, spec 2027-01-02-0800-built-app-review.
+  it("Given `close`, then an X with its name stands after the title and closes", () => {
+    const onPress = vi.fn();
+    const view = mount(
+      <SheetPage title="Who takes Nina?" bottomInset={0} close={{ label: "Close", onPress }}>
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const button = view.one("button");
+    press(button);
+
+    expect(button.getAttribute("aria-label")).toBe("Close");
+    expect(onPress).toHaveBeenCalledOnce();
+    view.done();
+  });
+
   // B480, spec 2026-12-23-1434-phone-team-invites.
   it("Given an action, then it is a button after the title that can be turned off; given a `SheetPage` without it, then it looks as before", () => {
     const onPress = vi.fn();

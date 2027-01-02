@@ -11,7 +11,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { useOnWhiteCard } from "../group-look";
+import { useNewGroups, useOnWhiteCard } from "../group-look";
 import type { IconName } from "../icons/names";
 import { type ThemeColors, useColors } from "../look";
 import { usePressScale } from "../motion/use-press-scale";
@@ -166,7 +166,9 @@ export function Button({
   ...props
 }: ButtonProps) {
   const press = usePressScale();
-  const isQuiet = useOnWhiteCard() && variant === "secondary";
+  // The Servlex look has no lines around its buttons: gray, on a card and on the page.
+  const isOnGray = useNewGroups();
+  const isQuiet = (useOnWhiteCard() || isOnGray) && variant === "secondary";
   // Both given: it works, and that is what to show.
   const isDisabled = Boolean(disabled) && !loading;
   const isOff = isDisabled && variant === "primary";

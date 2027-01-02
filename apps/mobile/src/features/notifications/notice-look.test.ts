@@ -75,4 +75,16 @@ describe("the notices", () => {
       news: { isNew: true },
     });
   });
+
+  // Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1016)
+  it("Given a notice of today, then when it came stands at the end; beside Assign it is in the line", () => {
+    const one = row("a", new Date(2026, 11, 29, 13, 55));
+
+    expect(noticeRow(one, "today")).toMatchObject({
+      line: "Lockout, Bright Home",
+      when: "1:55 PM",
+    });
+    expect(noticeRow(one, "needsYou").line).toBe("Lockout, Bright Home, 1:55 PM");
+    expect(noticeRow(one, "needsYou")).not.toHaveProperty("when");
+  });
 });

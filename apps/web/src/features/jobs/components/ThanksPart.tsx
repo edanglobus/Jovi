@@ -10,6 +10,7 @@ import {
 } from "@jovi/shared";
 import { Button, DrawerFacts, DrawerNote, DrawerSection, Textarea } from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../new-look";
 import { useGiveThanks } from "../hooks/use-give-thanks";
 
 type Give = ReturnType<typeof useGiveThanks>;
@@ -81,7 +82,13 @@ function Part({
 function Choices({ give, name }: { give: Give; name: string }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" disabled={give.isSending} onClick={give.onNiceWork}>
+      <Button
+        size="sm"
+        // Mark paid can stand beside it: one solid button a page (B1020).
+        variant={useIsNewLook() ? "soft" : "primary"}
+        disabled={give.isSending}
+        onClick={give.onNiceWork}
+      >
         {t("jobs.thanks.plain")}
       </Button>
       <Button size="sm" variant="secondary" disabled={give.isSending} onClick={give.onWrite}>

@@ -64,10 +64,10 @@ describe("compare months", () => {
 
     const months = compareMonths(search, "2026-12");
 
-    expect(months).toEqual({ month: "2026-12", with: "2025-12" });
+    expect(months).toEqual({ month: "2026-12", with: "2026-11" });
   });
 
-  it("Given a `with` that is not `yyyy-mm`, when the page reads the search, then B is A's same month last year; given a wrong `month`, A is the business's current month", () => {
+  it("Given a `with` that is not `yyyy-mm`, when the page reads the search, then B is the month before A; given a wrong `month`, A is the business's current month", () => {
     const wrongWith = [{ with: "nope" }, { with: "2026-13" }, { with: 2025 }, { with: "2025-1" }];
     const wrongMonth = [{ month: "soon" }, { month: "2026-00" }, { month: 202611 }];
 
@@ -79,7 +79,7 @@ describe("compare months", () => {
     );
 
     for (const months of fromWrongWith)
-      expect(months).toEqual({ month: "2026-11", with: "2025-11" });
+      expect(months).toEqual({ month: "2026-11", with: "2026-10" });
     for (const months of fromWrongMonth)
       expect(months).toEqual({ month: "2026-12", with: "2026-10" });
   });

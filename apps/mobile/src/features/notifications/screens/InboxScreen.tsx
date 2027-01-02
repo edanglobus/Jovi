@@ -45,6 +45,7 @@ export function InboxScreen() {
     exportReads,
     Object.keys(businesses).length > 1,
     zones,
+    isNewLook,
   );
   // A failed open shows its words once; the next tap clears them and tries again.
   const openWords = open.data ? exportOpenWords(open.data) : null;
