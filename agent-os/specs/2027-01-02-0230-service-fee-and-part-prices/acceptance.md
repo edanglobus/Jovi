@@ -24,6 +24,7 @@ $17.17, total $276.17. Mike gets $76.65 and his $40.00 back, $116.65. The busine
 - Given a part with no customer price, then it is in no customer line and the job's own line has it inside
 - Given no fee and no customer price, then `customerLines` is null and every answer is as before
 - Given a fee and customer prices above the amount, then 409 `lines_above_amount` and nothing is saved, the key too
+- Given not paid with a fee or a customer price and no amount, then the same 409
 - Given a fee or a customer price of 0 or below, then 400
 - Given a not paid close with lines, when it is marked paid, then the lines are kept and the split is as before
 - Given a mark paid or a corrected amount lower than the fee and parts, then `customerLines` is null; raised again: back

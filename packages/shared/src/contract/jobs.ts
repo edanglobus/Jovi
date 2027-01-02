@@ -711,7 +711,9 @@ export const closeJob = defineRoute({
         ),
       amountCents: closeCents
         .optional()
-        .describe("The price before tax, in cents. Leave out when there is no price yet"),
+        .describe(
+          "The price before tax, in cents. Leave out when there is no price yet, then with no fee and no customerCents",
+        ),
       ...doneExtras,
     }),
     z.object({
@@ -742,7 +744,7 @@ export const closeJob = defineRoute({
     {
       status: 409,
       code: "lines_above_amount",
-      when: "serviceFeeCents and the parts' customerCents together are more than amountCents",
+      when: "serviceFeeCents and the parts' customerCents together are more than amountCents, or amountCents is left out",
     },
     {
       status: 409,

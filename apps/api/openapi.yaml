@@ -9220,7 +9220,9 @@ paths:
                       const: not_paid
                       description: "Done, and the customer pays later: no split and no ledger move until markJobPaid"
                     amountCents:
-                      description: The price before tax, in cents. Leave out when there is no price yet
+                      description:
+                        The price before tax, in cents. Leave out when there is no price yet, then with no fee
+                        and no customerCents
                       type: integer
                       minimum: 0
                       maximum: 10000000
@@ -9739,7 +9741,7 @@ paths:
 
 
             lines_above_amount: serviceFeeCents and the parts' customerCents together are more than
-            amountCents
+            amountCents, or amountCents is left out
 
 
             parts_above_amount_not_confirmed: The parts cost more than the amount and

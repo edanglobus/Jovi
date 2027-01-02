@@ -124,15 +124,36 @@ describe("closeJob", () => {
     }
   });
 
-  it("given a not paid close with no price yet, when it has a fee, then the fee is kept", async () => {
+  it("given not paid with no amount, when a fee or a customer's price is sent, then it is refused before the repo; with neither it closes", async () => {
+    const { closes, writes } = fakeRepo(ann);
+    const close = (extras: Partial<typeof withLines>) =>
+      closeJob({ closes, outbox: quietOutbox })(
+        ANN,
+        done({ ...extras, amountCents: undefined, result: "not_paid" } as Partial<CloseJobInput>),
+        once,
+      );
+
+    for (const extras of [
+      { serviceFeeCents: withLines.serviceFeeCents },
+      { parts: withLines.parts },
+    ]) {
+      expect(await close(extras)).toEqual({ ok: false, error: "lines_above_amount" });
+    }
+    expect(writes).toEqual([]);
+    expect((await close({})).ok).toBe(true);
+  });
+
+  it("given a not paid close with a price, when it has a fee, then the price and the fee are kept", async () => {
     const { closes, writes } = fakeRepo(ann);
     await closeJob({ closes, outbox: quietOutbox })(
       ANN,
-      done({ ...withLines, amountCents: undefined, result: "not_paid" } as Partial<CloseJobInput>),
+      done({ ...withLines, result: "not_paid" } as Partial<CloseJobInput>),
       once,
     );
 
-    expect(writes[0]).toMatchObject({ agreed: { amountCents: null, serviceFeeCents: 4900 } });
+    expect(writes[0]).toMatchObject({
+      agreed: { amountCents: withLines.amountCents, serviceFeeCents: 4900 },
+    });
   });
 
   it("given no paidTo, when the method is card, then the business received the money and owes the tech", async () => {

@@ -97,11 +97,13 @@ function decide(input: CloseJobInput, view: CloseView): CloseWrite {
 
 /** What the typed amount can't hold, or not without the person's yes. */
 function refusedAmount(input: CloseJobInput) {
-  if (input.result === "customer_canceled" || input.amountCents === undefined) return null;
-  const amountCents = input.amountCents as Cents;
-  if (linesAboveAmount(amountCents, input.serviceFeeCents, input.parts)) {
+  if (input.result === "customer_canceled") return null;
+  // Not paid can have no price yet, but then no fee and no customer's price either.
+  if (linesAboveAmount((input.amountCents ?? 0) as Cents, input.serviceFeeCents, input.parts)) {
     return "lines_above_amount" as const;
   }
+  if (input.amountCents === undefined) return null;
+  const amountCents = input.amountCents as Cents;
   return !input.confirmPartsAboveAmount && partsAboveAmount(amountCents, input.parts)
     ? ("parts_above_amount_not_confirmed" as const)
     : null;
