@@ -9,4 +9,4 @@ export {
   lengthText,
 } from "./length";
 export { overlapDialog } from "./overlap";
-export { pickerDate, scheduledAtFromPick, type WallTime } from "./pick";
+export { dayOfPick, pickerDate, scheduledAtFromPick, type WallTime } from "./pick";

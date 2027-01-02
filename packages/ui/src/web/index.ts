@@ -133,7 +133,13 @@ export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { FieldCard } from "./FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
-export { type FilterChoice, FilterFloat, FilterList } from "./FilterFloat";
+export {
+  type FilterChoice,
+  FilterColumn,
+  FilterFloat,
+  FilterList,
+  FilterRange,
+} from "./FilterFloat";
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";

@@ -65,7 +65,7 @@ describe("the list", () => {
   it("Given Customers opens, then each row has the phone to call, the last job, the jobs and what they paid, $0 too (B958)", async () => {
     await openPage("/customers");
     const heads = [...host.querySelectorAll("thead th")].map((one) => words(one));
-    expect(heads).toEqual(["Customer", "Phone", "Last job", "Jobs", "Paid you", "New job"]);
+    expect(heads).toEqual(["Customer", "Phone", "Last job↓", "Jobs", "Paid you", "New job"]);
     const row = rowOf("Sarah Miller");
     expect(row?.querySelector('a[href^="tel:"]')?.textContent).toBe("512-201-4410");
     expect(words(rowOf("James Carter"))).toContain("$0");
@@ -95,7 +95,7 @@ it("Given no match, a failed read or no access, then each shows as today's page 
   world.jobs = [];
   await openPage("/customers");
   world.customers = [];
-  await searchFor("Search name, company, phone or address", "zzz", 400);
+  await searchFor("Name, phone or address", "zzz", 400);
   await calm();
   expect(words(host)).toContain("No customer matches");
   expect(pictureOf(host)).toBe("search");
