@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import type { CallAgainPart } from "../hooks/use-call-again";
 import { callAgainCard, SHORT_LIST } from "../returning-customers";
-import { CardLoading } from "./CardsRow";
+import { asTall, CardLoading } from "./CardsRow";
 import { PartError } from "./PartError";
 
 export function CallAgainCard({
@@ -24,32 +24,34 @@ export function CallAgainCard({
   const { head, rows, seeAll } = callAgainCard(callAgain, isEarlier, new Date());
   const shown = showsAll ? rows : rows.slice(0, SHORT_LIST);
   return (
-    <ChartCard {...head}>
-      {rows.length > 0 ? (
-        <div ref={list}>
-          <PersonList
-            rows={shown.map(({ call, ...row }) => ({
-              ...row,
-              end: (
-                <ButtonLink
-                  href={call.href}
-                  variant="secondary"
-                  size="sm"
-                  icon="phone"
-                  aria-label={call.name}
-                >
-                  {t("insights.call")}
-                </ButtonLink>
-              ),
-            }))}
-          />
-        </div>
-      ) : null}
-      {shown.length < rows.length ? (
-        <TextLink align="start" onClick={() => setShowsAll(true)}>
-          {seeAll}
-        </TextLink>
-      ) : null}
-    </ChartCard>
+    <div style={asTall}>
+      <ChartCard {...head}>
+        {rows.length > 0 ? (
+          <div ref={list}>
+            <PersonList
+              rows={shown.map(({ call, ...row }) => ({
+                ...row,
+                end: (
+                  <ButtonLink
+                    href={call.href}
+                    variant="secondary"
+                    size="sm"
+                    icon="phone"
+                    aria-label={call.name}
+                  >
+                    {t("insights.call")}
+                  </ButtonLink>
+                ),
+              }))}
+            />
+          </div>
+        ) : null}
+        {shown.length < rows.length ? (
+          <TextLink align="start" onClick={() => setShowsAll(true)}>
+            {seeAll}
+          </TextLink>
+        ) : null}
+      </ChartCard>
+    </div>
   );
 }

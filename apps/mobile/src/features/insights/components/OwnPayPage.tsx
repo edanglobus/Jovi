@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsNewLook } from "../../appearance";
+import { ReadNote } from "../../shell";
 import type { failedBody, loadingBody, refusedBody } from "../own-pay";
 
 type Waiting =
@@ -82,6 +83,7 @@ export function WaitingWords({
   isReading: boolean;
   onReadAgain: () => void;
 }) {
+  if (body.kind === "loading") return <ReadNote text={body.text} />;
   if (body.kind !== "failed") return <FormNote announce>{body.text}</FormNote>;
   return (
     <>

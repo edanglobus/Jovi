@@ -1,21 +1,15 @@
 // One business's balances by tech, for the owner (F5, B89). Read again each time the screen
 // shows, so a close or a settlement is there at once. A failed reload keeps the last list, but nothing
 // is settled from it (B711). A refusal is the answer, so it takes the names and amounts away (B731).
-import { codeOf, isRefused, orRefused } from "@jovi/shared";
+import { codeOf, isRefused } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { api, useOffline, useSignedIn, valueOrThrow } from "../../auth";
+import { useOffline, useSignedIn } from "../../auth";
 import { useBusinessTimeZone } from "../../shell";
-import { askBalances, balancesKey, balancesView, techMoneyTitle } from "../owner-balances";
+import { askAll } from "../ask-balances";
+import { balancesKey, balancesView, techMoneyTitle } from "../owner-balances";
 import { savedView } from "../saved";
-
-const askAll = (businessId: string) =>
-  orRefused(
-    async () =>
-      valueOrThrow(await askBalances((route, input) => api.call(route, input), businessId))
-        .balances,
-  );
 
 /** One tech's balance in words, for the tech's own page. An extra: null until it is read. */
 export function useTechMoney(

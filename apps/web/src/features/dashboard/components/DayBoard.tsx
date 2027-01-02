@@ -278,7 +278,7 @@ function NoJobs({
   return (
     <EmptyState
       {...words}
-      className="today-empty"
+      className={hasMascot ? "today-empty" : "today-empty is-low"}
       object={hasMascot ? objects.today : objects.jobs}
     >
       <OpenPage href="/calendar" label={t("dashboard.schedule.openCalendar")} />

@@ -42,7 +42,7 @@ vi.mock("../../api", () => ({
   }),
 }));
 const auth = vi.hoisted(() => ({ businesses: {} as Record<string, string[]> }));
-vi.mock("../auth", () => ({ useBusinesses: () => auth.businesses }));
+vi.mock("../auth", () => ({ useBusinesses: () => auth.businesses, useUserId: () => null }));
 
 const OWNER = ["balance.view_own", "balance.view_all", "settlement.manage"];
 

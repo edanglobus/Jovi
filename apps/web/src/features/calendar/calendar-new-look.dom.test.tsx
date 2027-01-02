@@ -199,7 +199,7 @@ describe("Calendar in the new look: the day", () => {
     expect(names.sort()).toEqual(["Ben Ortiz, 10:30", "Sarah Miller, 10:30"]);
   });
 
-  it("Given one who works alone, then there is no No tech column until such a job is there", async () => {
+  it("Given one who works alone, then a column for a job nobody has comes with such a job, and it says Not taken (B1017)", async () => {
     auth.userId = DANI;
     api.answers.getCalendar = (input) =>
       ok({ ...(calendarAnswer(input).value as object), techs: [{ id: DANI, name: "Dani Reyes" }] });
@@ -209,7 +209,8 @@ describe("Calendar in the new look: the day", () => {
     world.jobs = [day.omar, day.kevin];
     await press(named(host, "Next 7 days"));
     await press(button("Today"));
-    expect(columns()).toEqual(["No tech", "You"]);
+    expect(columns()).toEqual(["Not taken", "You"]);
+    expect(words(host)).not.toContain("needs a tech");
   });
 
   it("Given jobs in each step, then a block is solid in its color and says it in words", async () => {

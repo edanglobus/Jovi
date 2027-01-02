@@ -62,6 +62,8 @@ Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, custo
 `customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B1002).
 `service-fee/` (2027-01-02) has the service fee, a part's two prices and the receipt without "Done by" (B1008 to B1012).
 
+`round-10/` (2027-01-02) has the before and after pictures 60 to 68 of the built app, web and phone (B1013 to B1020).
+
 ## Rules
 
 - **Phone**: a 34 px bold title, grouped lists with 16 px corners on `#F2F3F7`, bottom sheets, light blue pills, a floating tab bar with four

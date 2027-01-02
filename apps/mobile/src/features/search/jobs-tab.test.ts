@@ -354,6 +354,15 @@ describe("the one button", () => {
     });
   });
 
+  it("Given an owner who works alone, then a job nobody has says Take it, with no word of a tech (B1017)", () => {
+    const row = jobGroups(page([noTech]), { ...view(), worksAlone: true })[0]?.rows[0];
+
+    expect(row?.button).toMatchObject({ kind: "assign", label: "Take it" });
+    expect(row?.button?.name).toContain(row?.title);
+    expect(row?.look.line).not.toContain("tech");
+    expect(row?.look.line).toMatch(/\d:\d\d [AP]M$/);
+  });
+
   it("Given a late or not closed job with the tech's phone, when Call is pressed, then it calls that phone; with no phone there is no button", () => {
     const buttons = [late, notClosed].map((item) => rowOf(item).button);
     const noPhone = [late, notClosed].map((item) => rowOf({ ...item, techPhone: null }).button);

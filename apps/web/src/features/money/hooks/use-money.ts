@@ -2,15 +2,23 @@
 // settlements for the history, the open tech's lines a page at a time, the open settlement and
 // the open fix requests (B196) and their Accept and pay (B241).
 // Asked again on window focus and on Try again (TanStack Query); no polling.
-import { type Balance, codeOf, type ListedLedgerEntry, type Settlement } from "@jovi/shared";
+import {
+  type Balance,
+  codeOf,
+  hasNobodyToSettle,
+  type ListedLedgerEntry,
+  type PaidRead,
+  type Settlement,
+} from "@jovi/shared";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useBusinesses } from "../../auth";
+import { useBusinesses, useUserId } from "../../auth";
 import { useBusinessDay, useOnline, useReturnFocus } from "../../ui";
 import { mayAccept } from "../accept";
 import {
   jobsToSettleQuery,
   moneyKey,
+  moneyPaidQuery,
   readBalances,
   readLines,
   readSettlement,
@@ -129,6 +137,22 @@ function useSettlement(businessId: string | null, settlementId: string | null): 
   };
 }
 
+/** Nobody to settle with (B1018): Money is what customers paid and owe. Only the new look says so. False until the
+ * techs and the balances are read: the page is then as for a team. */
+function useAlone(
+  businessId: string | null,
+  balances: Balance[] | undefined,
+  { techs, timeZone }: ReturnType<typeof useBusinessDay>,
+) {
+  const me = useUserId();
+  const isAlone = balances !== undefined && hasNobodyToSettle(techs, balances, me);
+  const { data, isError, refetch } = useQuery(
+    moneyPaidQuery(isAlone ? businessId : null, timeZone),
+  );
+  const paid: PaidRead = { data, onRetry: isError && !data ? () => void refetch() : null };
+  return { isAlone, paid };
+}
+
 export function useMoney(url?: MoneyUrl) {
   const businesses = useBusinesses();
   const businessId = moneyBusiness(businesses);
@@ -174,6 +198,7 @@ export function useMoney(url?: MoneyUrl) {
   }
 
   const toSettle = useQuery(jobsToSettleQuery(businessId)).data;
+  const alone = useAlone(businessId, shown, day);
   const history = useHistory(businessId, shown);
   const techId = selected?.kind === "tech" ? selected.techId : null;
   const lines = useLines(businessId, techId);
@@ -233,6 +258,7 @@ export function useMoney(url?: MoneyUrl) {
     timeZone: day.timeZone,
     history,
     toSettle,
+    ...alone,
     selected,
     lines,
     settlement,

@@ -178,7 +178,7 @@ export function CalendarPage() {
           {...(isNewLook && { tools: toolbar })}
         />
         {isNewLook ? null : toolbar}
-        <DayStrip strip={days.strip} onDay={days.onDay} />
+        <DayStrip strip={days.strip} look={look} onDay={days.onDay} />
         <StateBanner state={state} onRetry={retry} />
         <div className="calendar-body">{body()}</div>
       </div>

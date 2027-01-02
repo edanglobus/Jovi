@@ -72,10 +72,11 @@ export interface ListGroup {
 const NEEDS_YOU = "needs-you";
 const isClosed = ({ status }: JobsTableRow) => status === "done" || status === "canceled";
 
-/** The step in words and color, the same in the list and in the calendar (B932). */
+/** The step in words and color, the same in the list and in the calendar (B932). `isAlone`: nobody else can take it. */
 export function stepCell(
   job: Pick<JobsTableRow, "status" | "start" | "lateSince">,
   now: Date,
+  isAlone = false,
 ): Cell {
   const late = lateNote(job, now);
   if (late?.kind === "late") {
@@ -85,7 +86,8 @@ export function stepCell(
   const step = statusWord(job.status);
   // Gray: red is for what still needs somebody.
   const color = step === "canceled" ? "waiting" : STEP_LOOK[step].color;
-  return { color, words: t(`status.${step}`) };
+  const isOpen = isAlone && step === "needs_tech";
+  return { color, words: t(isOpen ? "day.tile.notTaken" : `status.${step}`) };
 }
 
 function paidCell(job: JobsTableRow): Cell | null {
@@ -192,7 +194,7 @@ function listRow(job: JobsTableRow, timeZone: string, look: ListLook, day?: stri
     ...(line && { line }),
     tech: techOf(job, look),
     canGive: look.canAssign && !isClosed(job) && !(look.worksAlone && job.techId !== null),
-    step: stepCell(job, look.now),
+    step: stepCell(job, look.now, look.worksAlone),
     price: cents === null ? (job.notPaid ? t("jobs.list.noPrice") : null) : dayMoneyText(cents),
     paid: canMarkPaid ? null : paidCell(job),
     canMarkPaid,
