@@ -371,3 +371,38 @@ test("web-drawer new job: Given a page under 600 px, then the panel fills the sc
     await expect(panel.getByRole("button", { name: "Send to 2 free techs" })).toBeInViewport();
   }
 });
+
+test("web-job-list-line: the dots of a line show only under the mouse or from the keyboard (B1027)", async ({
+  page,
+}) => {
+  await open(page, "web-servlex-look--every-job");
+  const dots = page.getByRole("button", { name: "What to do with Owen Clark" }).first();
+  const shown = page.locator("[data-more]").first();
+
+  await expect(shown).toHaveCSS("opacity", "0");
+  await page.getByText("Owen Clark", { exact: true }).first().hover();
+  await expect(shown).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await expect(shown).toHaveCSS("opacity", "0");
+  await page.getByRole("button", { name: "Owen Clark", exact: true }).first().focus();
+  await page.keyboard.press("Tab");
+  await expect(dots).toBeFocused();
+  await expect(shown).toHaveCSS("opacity", "1");
+});
+
+test("web-job-list-line touch: given no mouse, then a line has no dots and no room for them (B1027)", async ({
+  browser,
+  baseURL,
+}) => {
+  const phone = await browser.newContext({
+    baseURL: baseURL ?? "",
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await phone.newPage();
+  await open(page, "web-servlex-look--every-job");
+
+  await expect(page.locator("[data-more]").first()).toBeHidden();
+  await expect(page.locator("li:has([data-more])").first()).toHaveCSS("padding-left", "8px");
+  await phone.close();
+});

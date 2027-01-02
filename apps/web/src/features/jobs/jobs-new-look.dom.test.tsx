@@ -623,7 +623,6 @@ describe("Jobs in the new look: the right button of the mouse", () => {
   it("Given the three dots of a line, then they have the same menu, without Choose, and the job stays shut; Keep it gives the keyboard back to them", async () => {
     await open(<JobsPage />);
     const dots = () => named(lineOf("Kevin Brooks"), "What to do with Kevin Brooks");
-    expect(dots()?.parentElement).toBe(lineOf("Kevin Brooks").firstElementChild);
     await press(dots());
 
     expect(labels()).toEqual(["Open", "Assign", "Copy the address", "Cancel this job"]);
