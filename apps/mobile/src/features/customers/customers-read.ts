@@ -4,12 +4,18 @@ import {
   type ApiClient,
   type CustomerCard,
   type CustomerListItem,
+  type CustomerMix,
   type CustomerSearchPage,
   codeOf,
+  DEFAULT_CUSTOMER_ORDER,
   getCustomer,
+  isCustomerFiltered,
   isRefused,
   type JobSearchPage,
   type JobSearchRow,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  noCustomerFilters,
   orRefused,
   type Refused,
   searchCustomers,
@@ -27,6 +33,8 @@ import { searchTerm } from "./customers";
 type Call = ApiClient["call"];
 
 const PAGE_SIZE = 25;
+
+export const PLAIN_MIX: CustomerMix = { filters: noCustomerFilters, order: DEFAULT_CUSTOMER_ORDER };
 
 /** A refused page takes the pages before it out of memory too; a later read starts at page one. */
 function keepAllowed(held: unknown, read: unknown): unknown {
@@ -49,21 +57,51 @@ const FRESH = { staleTime: 0, gcTime: 0 } as const;
 /** Every read of this feature starts with this key. */
 export const CUSTOMERS_KEY = ["customers"] as const;
 
-export const customerListOptions = (call: Call, q: string | undefined) =>
+export const customerListOptions = (
+  call: Call,
+  q: string | undefined,
+  { filters, order }: CustomerMix = PLAIN_MIX,
+) =>
   infiniteQueryOptions({
-    queryKey: [...CUSTOMERS_KEY, "list", q ?? null],
+    queryKey: [...CUSTOMERS_KEY, "list", q ?? null, filters, order],
     queryFn: async ({ pageParam: cursor }): Promise<CustomerSearchPage | Refused> => {
       const term = searchTerm(q ?? "");
       // No businessId: one list over every business the person sees customers in.
       const body = {
         limit: PAGE_SIZE,
-        order: "last_job" as const,
+        order,
+        ...(isCustomerFiltered(filters) && { filters }),
         ...(term && { q: term }),
         ...(cursor && { cursor }),
       };
       return orRefused(async () => valueOrThrow(await call(searchCustomers, { body })));
     },
     ...paging,
+    ...FRESH,
+    // The rows stay while another filter loads, so the page under the sheet does not blink. Not for another search.
+    placeholderData: (held, before) => (before?.queryKey[2] === (q ?? null) ? held : undefined),
+  });
+
+/** What there is to pick from, over every business the person sees customers in. */
+export const filterChoicesOptions = (call: Call) =>
+  queryOptions({
+    queryKey: [...CUSTOMERS_KEY, "choices"],
+    queryFn: () =>
+      orRefused(async () => valueOrThrow(await call(listCustomerFilterChoices, { query: {} }))),
+    ...FRESH,
+  });
+
+const keptKey = (businessId: string) => [...CUSTOMERS_KEY, "kept", businessId] as const;
+
+export const keptFiltersOptions = (call: Call, businessId: string) =>
+  queryOptions({
+    queryKey: keptKey(businessId),
+    queryFn: () =>
+      orRefused(
+        async () =>
+          valueOrThrow(await call(listSavedCustomerFilters, { query: { businessId } }))
+            .savedFilters,
+      ),
     ...FRESH,
   });
 
@@ -106,7 +144,7 @@ interface ReadState<Data> {
   error: Error | null;
 }
 
-const errorCodeOf = (error: Error | null): string | null =>
+export const errorCodeOf = (error: Error | null): string | null =>
   error && (codeOf(error) ?? "internal_error");
 
 /** One answer as the screens see it: the data, or that it was refused. */

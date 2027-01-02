@@ -1,12 +1,20 @@
 // Test support (B507): a fake API with one world of customers and jobs. A test changes the world,
 // or puts its own answer in place of a route's.
-import type { CustomerCard, CustomerListItem, JobSearchRow } from "@jovi/shared";
+import type {
+  CustomerCard,
+  CustomerFilters,
+  CustomerListItem,
+  JobSearchRow,
+  SavedCustomerFilter,
+} from "@jovi/shared";
 import { bad, good, never, seen } from "../../../test/screen.fake";
 
 export const A = "0193b6a0-7c00-7000-8000-00000000000a";
 export const B = "0193b6a0-7c00-7000-8000-00000000000b";
 export const MARIA = "0193b6a0-7c00-7000-8000-0000000000f1";
 export const TOM = "0193b6a0-7c00-7000-8000-0000000000f2";
+export const LOCKOUT = "0193b6a0-7c00-7000-8000-0000000000d1";
+export const DANI = "0193b6a0-7c00-7000-8000-0000000000e1";
 /** Dec 23, 9 PM in Chicago; already Dec 24 in UTC. */
 export const NOW = "2026-12-24T03:00:00.000Z";
 export const OWNER = ["customer.view", "customer.edit", "job.create", "job.view_all"];
@@ -59,7 +67,13 @@ export { bad, good, never };
 type Input = {
   params?: { customerId?: string; businessId?: string };
   query?: { businessId?: string };
-  body?: { cursor?: string; q?: string; businessId?: string };
+  body?: {
+    cursor?: string;
+    q?: string;
+    businessId?: string;
+    filters?: CustomerFilters;
+    order?: string;
+  };
 };
 type Answer = (input: Input) => unknown;
 
@@ -69,12 +83,25 @@ export function fakeApi() {
     customers: [item()],
     customer: card(),
     jobs: [job(1042)],
+    kept: [] as SavedCustomerFilter[],
     zones: { [A]: "America/Chicago", [B]: "Asia/Tokyo" } as Record<string, string>,
   };
   const jobsPage = () => ({ items: world.jobs, nextCursor: null, totals: [] });
   const routes: Record<string, Answer> = {
     searchCustomers: () =>
       good({ items: world.customers, nextCursor: null, total: world.customers.length }),
+    listCustomerFilterChoices: () =>
+      good({
+        jobTypes: [{ id: LOCKOUT, name: "Lockout" }],
+        cities: ["Dallas", "Plano"],
+        techs: [{ id: DANI, name: "Dani" }],
+      }),
+    listSavedCustomerFilters: () => good({ savedFilters: world.kept }),
+    saveCustomerFilters: ({ body }) => {
+      const savedFilter = { id: TOM, updatedAt: NOW, ...body } as unknown as SavedCustomerFilter;
+      world.kept = [savedFilter];
+      return good({ savedFilter });
+    },
     getCustomer: () => good({ customer: world.customer }),
     searchJobs: () => good(jobsPage()),
     searchJobsTable: () =>

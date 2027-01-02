@@ -1,6 +1,7 @@
 import type { TextEntry } from "@jovi/shared";
 import {
   closeWordTexts,
+  customerFilterTexts,
   dayTexts,
   insightTexts,
   jobPageTexts,
@@ -358,6 +359,8 @@ export const en = {
 
   // The owner's day in the new look, the same in both apps (B904).
   ...closeWordTexts,
+  // The filters of Customers, the same in both apps (B1002).
+  ...customerFilterTexts,
   ...dayTexts,
   ...jobPageTexts,
   "dashboard.day.noJobsLine": "When a customer calls, press New job.",
@@ -1883,6 +1886,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   // Customers table and drawer (B105, design new-customers-owner-and-dispatcher).
   "customers.title": "Customers",
   "customers.subtitle": "Everyone you have worked for.",
+  "customers.searchShort": "Name, phone or address",
   "customers.search": "Search name, company, phone or address",
   "customers.column.customer": "Customer",
   "customers.column.lastJob": "Last job",

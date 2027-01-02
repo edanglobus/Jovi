@@ -31,30 +31,6 @@
   padding: 0;
   border-block-start: 1px solid var(--color-border-default);
 }
-.jobs-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-.jobs-find {
-  display: flex;
-  flex: 0 1 380px;
-  min-inline-size: min(100%, 270px);
-  gap: var(--space-md);
-}
-/* The field first, as in the phone app (B951). */
-@media (width < 600px) {
-  .jobs-find {
-    order: -1;
-    flex-basis: 100%;
-  }
-}
-.jobs-find > :first-child {
-  flex: 1;
-  min-inline-size: 0;
-}
 /* Heard, not read: the bar says it to the eye. */
 .jobs-chosen-said {
   position: absolute;
