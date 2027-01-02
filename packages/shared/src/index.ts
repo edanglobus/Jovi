@@ -1493,6 +1493,31 @@ export {
   LATEST_CUSTOMERS,
   type TypedCustomer,
 } from "./new-job-customer";
+export {
+  type CarField,
+  type CarPart,
+  carWords,
+  jobTypesOnPage,
+  listPriceCents,
+  missingDigits,
+  questionParts,
+  sourceOf,
+  withNoAnswers,
+} from "./new-job-page";
+export {
+  addMonths,
+  CLOCK_MINUTES,
+  type ClockParts,
+  clockHours,
+  clockParts,
+  MINUTE_STEP,
+  minuteOf,
+  type PickMonth,
+  pickMonth,
+  timeAhead,
+  timeToOpen,
+  type WallClock,
+} from "./new-job-time";
 export { pickedWhen, type WhenPart, type WhenTime, whenTimes } from "./new-job-when";
 export {
   MAX_OFFERED_TECHS,

@@ -277,6 +277,20 @@ export function isWhoMissing(view: WhoView): boolean {
   return (pick.who === "one" || pick.who === "few") && techsOfPick(view, pick).length === 0;
 }
 
+/** New job's one page (B1036): "Ask everyone free", "Send to Chris", "Ask Chris and Dana", "Ask all 3". */
+export function askLabel(view: WhoView): string {
+  const pick = settledPick(view);
+  const ask = (techs: readonly PickedTech[]) =>
+    t("newJob.page.ask", { names: namesText(view, techs) });
+  if (pick.who === "free") {
+    const free = freeOf(view);
+    return free?.length === 1 ? ask(free.map(pickOf)) : t("newJob.page.askFree");
+  }
+  if (pick.who !== "few") return mainLabel(view);
+  const picked = techsOfPick(view, pick);
+  return picked.length > 2 ? t("newJob.page.askAll", { count: picked.length }) : ask(picked);
+}
+
 /** The main button: what the press does. */
 export function mainLabel(view: WhoView): string {
   const pick = settledPick(view);

@@ -1,5 +1,5 @@
-// New job: which business it is for, and the form, ../components/NewJobForm.tsx
-// (design/v4/new-job-any-order/phone.png).
+// New job: which business it is for, and the form, ../components/NewJobPage.tsx, or NewJobForm.tsx in the look
+// before Servlex.
 // Business row and sheet (B80): design/mobile/new-new-job-extras-sign-out-and-notices N.1 and N.2; logic
 // in ../hooks/use-business-choice.ts.
 import { themed } from "@jovi/ui";
@@ -11,6 +11,7 @@ import { type CustomerParams, customerFromParams, type SlotParams } from "../ass
 import { BusinessPickerSheet } from "../components/BusinessPickerSheet";
 import { BusinessRow } from "../components/BusinessRow";
 import { NewJobForm } from "../components/NewJobForm";
+import { NewJobPage } from "../components/NewJobPage";
 import { closeSheet } from "../hooks/close-sheet";
 import { useBusinessChoice } from "../hooks/use-business-choice";
 import { useNewJob } from "../hooks/use-new-job";
@@ -118,7 +119,8 @@ function NewJobSheet(props: {
   const { businessRow, ...options } = props;
   const isNewLook = useIsNewLook();
   const form = useNewJob({ ...options, isNewLook, onCreated: closeSheet });
-  return <NewJobForm form={form} businessRow={businessRow} onClose={closeSheet} />;
+  const Form = isNewLook ? NewJobPage : NewJobForm;
+  return <Form form={form} businessRow={businessRow} onClose={closeSheet} />;
 }
 
 const useStyles = themed((colors) => ({

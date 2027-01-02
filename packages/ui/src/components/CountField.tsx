@@ -20,6 +20,8 @@ export type CountFieldProps = {
   more: { label: string; onPress?: (() => void) | undefined };
   /** Under the label, in red. */
   error?: string | undefined;
+  /** A question among others: its name is not the title of anything. */
+  isPlain?: boolean;
 };
 
 /** Three digits; it grows with the text. */
@@ -35,14 +37,18 @@ export function CountField({
   less,
   more,
   error,
+  isPlain = false,
 }: CountFieldProps) {
   const { text } = useColors();
   const { fontScale } = useWindowDimensions();
   return (
-    <View className="min-h-14 flex-row flex-wrap items-center gap-x-3 px-4 py-1.5">
+    <View className="min-h-14 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-1.5">
       <View className="min-w-0 shrink grow">
         {/* The field says its label itself. */}
-        <Text aria-hidden className="font-sans text-body font-[600] text-text-primary">
+        <Text
+          aria-hidden
+          className={`font-sans text-body ${isPlain ? "text-text-secondary" : "font-[600] text-text-primary"}`}
+        >
           {label}
         </Text>
         {error ? (

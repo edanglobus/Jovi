@@ -8,13 +8,43 @@ import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { CustomFields } from "./CustomFields";
 
+/** In place of the job types while there are none to press; null: there are. */
+export function TypesState({
+  form,
+  emptyLine = "newJob.typesEmpty",
+}: {
+  form: Pick<Fields, "jobTypes" | "errors">;
+  emptyLine?: TextKey;
+}) {
+  const { jobTypes, errors } = form;
+  const line = stateLine(form, emptyLine);
+  if (!line) return null;
+  return (
+    <>
+      <FormNote tone={jobTypes.isError ? "error" : "neutral"}>{t(line)}</FormNote>
+      {jobTypes.isError ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          style={START}
+          loading={jobTypes.isFetching}
+          onPress={() => void jobTypes.refetch()}
+        >
+          {t("newJob.retry")}
+        </Button>
+      ) : null}
+      {errors.jobTypeId ? <FormNote tone="error">{errors.jobTypeId}</FormNote> : null}
+    </>
+  );
+}
+
 type Fields = Pick<
   NewJobForm,
   "jobTypes" | "jobType" | "errors" | "pickJobType" | "setCustomField" | "update"
 >;
 
 /** The line in place of the chips while there are none; null: there are. */
-function stateLine({ jobTypes }: Fields, emptyLine: TextKey): TextKey | null {
+function stateLine({ jobTypes }: Pick<Fields, "jobTypes">, emptyLine: TextKey): TextKey | null {
   if (jobTypes.isPending) return "newJob.typesLoading";
   if (jobTypes.isError)
     return isOffline(jobTypes.error) ? "newJob.typesOffline" : "newJob.typesFailed";
@@ -38,23 +68,10 @@ export function JobTypeRow({
 }) {
   const { jobTypes, jobType, errors } = form;
   const [showAll, setShowAll] = useState(false);
-  const line = stateLine(form, emptyLine);
-  if (line) {
+  if (stateLine(form, emptyLine)) {
     return (
       <>
-        <FormNote tone={jobTypes.isError ? "error" : "neutral"}>{t(line)}</FormNote>
-        {jobTypes.isError ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            style={START}
-            loading={jobTypes.isFetching}
-            onPress={() => void jobTypes.refetch()}
-          >
-            {t("newJob.retry")}
-          </Button>
-        ) : null}
-        {errors.jobTypeId ? <FormNote tone="error">{errors.jobTypeId}</FormNote> : null}
+        <TypesState form={form} emptyLine={emptyLine} />
         {onMore ? null : <Description form={form} draft={draft} />}
       </>
     );

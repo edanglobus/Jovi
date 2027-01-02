@@ -5,16 +5,15 @@ import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { assignFailedNote } from "../assign";
 import { draftWords } from "../draft-saver";
-import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { offersNote } from "../offers-state";
-import { whenInLine } from "../when-choices";
-import { mainButton, sendingLabel } from "../who";
+import { nextWords } from "../page";
+import { hasWhoToAsk, mainButton } from "../who";
 import { assigneeName } from "./BusyDialog";
 import { isPickingAddress } from "./NewCustomer";
 
 /** The job is made, but its next step did not go out; null: it is not made, or all is well. */
-function madeJobNote({ assign, offers, draft }: NewJobForm) {
+export function madeJobNote({ assign, offers, draft }: NewJobForm) {
   if (offers) return offersNote(offers);
   const name = assigneeName(draft);
   if (!name || !assign || assign.kind === "tech_busy") return null;
@@ -35,63 +34,94 @@ function nextLabel(part: MissingPart, { draft, customer }: NewJobForm): string {
 /** In the new look: what is still to do, and an address that is being picked is not there yet. */
 const firstOf = (form: NewJobForm): MissingPart | null => {
   if (form.sending) return null;
-  return form.missing !== "phone" && isPickingAddress(form) ? "address" : form.missing;
+  if (form.missing !== "phone" && isPickingAddress(form)) return "address";
+  // Who goes is the next page.
+  return form.missing === "who" ? null : form.missing;
 };
 
 type Props = {
   form: NewJobForm;
-  /** Finish later is in the question after Cancel, so one button stands here. */
-  isNewLook?: boolean;
   onNext: (part: MissingPart) => void;
   onFinishLater: () => void;
   onClose: () => void;
 };
 
-export function NewJobFooter({ form, isNewLook = false, onNext, onFinishLater, onClose }: Props) {
+export function NewJobFooter({ form, onNext, onFinishLater, onClose }: Props) {
   const made = madeJobNote(form);
-  if (made) {
-    return (
-      <>
-        <FormNote tone="error">{made.text}</FormNote>
-        {/* Only the step that failed is sent again, never a second job. */}
-        {made.canRetry ? (
-          <Button
-            loading={form.sending}
-            loadingLabel={t("working.sending")}
-            onPress={form.retryAssign}
-          >
-            {t("newJob.assign.retry")}
-          </Button>
-        ) : null}
-        <Button variant="secondary" onPress={onClose}>
-          {t("newJob.assign.done")}
-        </Button>
-      </>
-    );
-  }
-  return <NextOrSend {...{ form, isNewLook, onNext, onFinishLater }} />;
+  if (made) return <MadeJob {...{ form, made, onClose }} />;
+  return <NextOrSend {...{ form, onNext, onFinishLater }} />;
 }
 
-function NextOrSend({
+/** The job is made and its next step did not go out. */
+export function MadeJob({
   form,
-  isNewLook,
+  made,
+  onClose,
+}: Pick<Props, "form" | "onClose"> & { made: NonNullable<ReturnType<typeof madeJobNote>> }) {
+  return (
+    <>
+      <FormNote tone="error">{made.text}</FormNote>
+      {/* Only the step that failed is sent again, never a second job. */}
+      {made.canRetry ? (
+        <Button
+          loading={form.sending}
+          loadingLabel={t("working.sending")}
+          onPress={form.retryAssign}
+        >
+          {t("newJob.assign.retry")}
+        </Button>
+      ) : null}
+      <Button variant="secondary" onPress={onClose}>
+        {t("newJob.assign.done")}
+      </Button>
+    </>
+  );
+}
+
+/** New job's one button in the new look (B1033): what is still to be said, then who goes. */
+export function NewJobPageFooter({
+  form,
   onNext,
-  onFinishLater,
-}: Omit<Props, "onClose" | "isNewLook"> & { isNewLook: boolean }) {
+  onWho,
+  onClose,
+}: Omit<Props, "onFinishLater"> & { onWho: () => void }) {
+  const made = madeJobNote(form);
   const { problem } = draftWords(form.saveFailed);
-  const { missing } = form;
-  const toDo = isNewLook ? firstOf(form) : null;
+  const { draft, who, sending } = form;
+  const toDo = firstOf(form);
+  const isChoice = who !== null && hasWhoToAsk(who);
+  if (made) return <MadeJob {...{ form, made, onClose }} />;
   return (
     <>
       {form.banner ? <FormNote tone="error">{form.banner}</FormNote> : null}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-      {isNewLook && form.draft ? <SaidSoFar form={form} draft={form.draft} /> : null}
-      {toDo ? (
+      {toDo && draft ? (
         <Button variant="soft" onPress={() => onNext(toDo)}>
-          {t(`newJob.first.${toDo}`)}
+          {nextWords(toDo, draft)}
         </Button>
-      ) : null}
-      {missing && !toDo && !form.sending ? (
+      ) : isChoice ? (
+        <Button loading={sending} loadingLabel={t("working.sending")} onPress={onWho}>
+          {t("newJob.page.choose")}
+        </Button>
+      ) : (
+        <Send form={form} />
+      )}
+    </>
+  );
+}
+
+function NextOrSend({
+  form,
+  onNext,
+  onFinishLater,
+}: Pick<Props, "form" | "onNext" | "onFinishLater">) {
+  const { problem } = draftWords(form.saveFailed);
+  const { missing } = form;
+  return (
+    <>
+      {form.banner ? <FormNote tone="error">{form.banner}</FormNote> : null}
+      {problem ? <FormNote tone="error">{problem}</FormNote> : null}
+      {missing && !form.sending ? (
         <View style={styles.row}>
           {form.isBlank ? null : (
             <Button variant="tertiary" onPress={onFinishLater}>
@@ -103,35 +133,16 @@ function NextOrSend({
           </Button>
         </View>
       ) : null}
-      {form.sending || !(missing || toDo) ? <Send {...{ form, isNewLook }} /> : null}
+      {form.sending || !missing ? <Send form={form} /> : null}
     </>
   );
 }
 
-/** The job in one line, to read back to the customer: "Lockout, Tom Becker, now". */
-function SaidSoFar({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
-  const when = whenInLine(draft, new Date(), form.zone.timeZone);
-  const [lead, ...rest] = [form.jobType?.name, draft.customerName.trim()].filter(Boolean);
-  // Always a line, so the page keeps its height.
-  if (!lead) {
-    const start = when ? t("newJob.line.start", { when }) : t("newJob.line.noTime");
-    return <FormNote align="center">{start}</FormNote>;
-  }
-  return (
-    <FormNote align="center" lead={lead}>
-      {[...rest, when]
-        .filter(Boolean)
-        .map((one) => `, ${one}`)
-        .join("")}
-    </FormNote>
-  );
-}
-
-function Send({ form, isNewLook }: { form: NewJobForm; isNewLook: boolean }) {
+function Send({ form }: { form: NewJobForm }) {
   return (
     <Button
       loading={form.sending}
-      loadingLabel={isNewLook && form.who ? sendingLabel(form.who) : t("working.creating")}
+      loadingLabel={t("working.creating")}
       disabled={!form.who}
       onPress={() => form.submit(form.openJob)}
     >

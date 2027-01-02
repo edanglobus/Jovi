@@ -36,6 +36,8 @@ const TRADE_ICONS = {
   "car-key": "key-square",
   safe: "vault",
   wrench: "wrench",
+  tag: "tag",
+  megaphone: "megaphone",
 };
 
 const NAMES = [

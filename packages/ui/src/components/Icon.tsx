@@ -38,6 +38,7 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 import Lock from "lucide-react-native/icons/lock";
 import Mail from "lucide-react-native/icons/mail";
 import MapPin from "lucide-react-native/icons/map-pin";
+import Megaphone from "lucide-react-native/icons/megaphone";
 import Menu from "lucide-react-native/icons/menu";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
@@ -55,6 +56,7 @@ import Settings from "lucide-react-native/icons/settings";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Snowflake from "lucide-react-native/icons/snowflake";
 import Sparkles from "lucide-react-native/icons/sparkles";
+import Tag from "lucide-react-native/icons/tag";
 import Thermometer from "lucide-react-native/icons/thermometer";
 import Toilet from "lucide-react-native/icons/toilet";
 import TriangleExclamationPoint from "lucide-react-native/icons/triangle-exclamation-point";
@@ -124,6 +126,8 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   copy: Copy,
   pencil: Pencil,
   swap: ArrowLeftRight,
+  tag: Tag,
+  megaphone: Megaphone,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,
