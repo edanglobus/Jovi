@@ -118,10 +118,19 @@ export function AddressCard(props: AddressProps) {
 export const isPickingAddress = ({ addresses }: Pick<Fields, "addresses">): boolean =>
   addresses.rows.some(({ kind }) => kind === "suggestion");
 
-function addressHint({ isOff, isTown, isLast }: Record<"isOff" | "isTown" | "isLast", boolean>) {
-  if (isOff) return t("newJob.address.off");
+/** What is known of the address says more than why the search found none. */
+function addressHint({
+  trouble,
+  isTown,
+  isLast,
+}: {
+  trouble: Fields["addresses"]["trouble"];
+  isTown: boolean;
+  isLast: boolean;
+}) {
+  if (isLast) return t("newJob.address.lastUsed");
   if (isTown) return t("newJob.address.noNumber");
-  return isLast ? t("newJob.address.lastUsed") : undefined;
+  return trouble ? t(`newJob.address.${trouble}`) : undefined;
 }
 
 /** The field and the list under it. Two parts, as they stand in two cards. */
@@ -132,7 +141,7 @@ function useAddress({ form, draft, input, found = null }: AddressProps) {
   const isAsked = draft.street === "" && known.length > 1;
   const isTown = (!isFocused || draft.picked !== null) && lacksStreetNumber(draft.street);
   const hint = addressHint({
-    isOff: addresses.isOff,
+    trouble: addresses.trouble,
     isTown,
     isLast: isLastAddress(draft.street, customer),
   });
@@ -155,7 +164,10 @@ function useAddress({ form, draft, input, found = null }: AddressProps) {
         placeholder={t(isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
         value={draft.street}
         onChangeText={form.typeStreet}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          addresses.resume(draft, customer);
+        }}
         onBlur={() => setFocused(false)}
         hint={hint}
         error={errors.address}

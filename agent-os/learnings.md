@@ -1679,6 +1679,8 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-01 [mobile] (B993) `Image` with `require()` keeps the file's own size and ignores `aspectRatio` -> give a picture its width and height
 - 2027-01-01 [db] (B993) what a notice is about can't be read later: the job moves on and its old tech may not see it -> save it with the notice, in the change's own transaction
 - 2027-01-01 [test] (B993) a part that loads in its own file made tests fail on a slow machine -> wait for it: `vi.dynamicImportSettled()` after the page shows, or its loader in `beforeAll`
+- 2027-01-02 [api] (B1005) a US address found nothing for a business set up in Israel's time zone: the zone chose the only country to search -> use what we guess (zone, area) to order answers, never to leave some out
+- 2027-01-02 [ui] (B1005) a failed address search looked the same as one with no answers, so nobody could tell why the list was empty -> a hidden failure needs its own words on the screen
 - 2027-01-02 [ui] (B1006) a button that does a different thing after its first press takes the second press of a double press too: "On my way" also said "Arrived" when the answer was fast, and a busy flag does not help -> `doublePress()` from `@jovi/shared` where a next step takes the same place
 - 2027-01-02 [mobile] (B1002) Storybook dev fails on `TurboModuleRegistry` (react-native-svg with Uniwind) -> to look at a phone screen, `storybook build` the throwaway config of B352's learning and open the static files
 - 2027-01-02 [web] (B1002) the built page got 400 on every new route because `apps/api/dist` was old -> `pnpm --filter @jovi/api build` before `scripts/e2e/local-stack.mjs`

@@ -10,3 +10,5 @@ the text "kefar tavor". Markets are the US and Israel; the search was fixed to t
 - The check stands where every paid search goes through (`createCountedMaps`), so New job, a customer's address, the settings and the Google review search all follow it
 - The maps port takes a list, `countries`, so a business near a border or a third market is one line
 - A search near the tech's place is another piece of work ("Make tech location optional")
+
+Replaced on 2027-01-02 by `2027-01-02-0230-addresses-both-countries`: both countries are searched, this one is preferred.

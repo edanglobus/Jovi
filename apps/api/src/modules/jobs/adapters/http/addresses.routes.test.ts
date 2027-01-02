@@ -93,8 +93,8 @@ describe("address routes", () => {
     expect(found.suggestions[0]?.placeId).toBe("fake-9-oak-ave");
   });
 
-  // Spec: agent-os/specs/2026-12-27-1830-addresses-by-country (B884)
-  it("Given a business in Israel's time zone, when 'kfar tavor' is typed, then the address in Israel comes, and no US one for 'ave'", async () => {
+  // Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
+  it("Given a business in Israel's time zone, then an address in Israel is found and a US one too, Israel's first", async () => {
     const db = checkedDb(() => "taken", undefined, "Asia/Jerusalem");
     const { suggest } = setup(createFakeMapsProvider(), db);
     const placesOf = async (text: string) =>
@@ -103,7 +103,8 @@ describe("address routes", () => {
     expect((await placesOf("kfar tavor")).map(({ placeId }) => placeId)).toEqual([
       "fake-kfar-tavor",
     ]);
-    expect(await placesOf("ave")).toEqual([]);
+    expect((await placesOf("9 oak ave")).map(({ placeId }) => placeId)).toEqual(["fake-9-oak-ave"]);
+    expect((await placesOf("12 st")).at(0)?.placeId).toBe("fake-kfar-tavor");
   });
 
   it('Given an owner of business A, when they POST /v1/addresses/suggest with "412 7th", then they get 200 with the provider\'s suggestions (at most 5)', async () => {

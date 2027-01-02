@@ -3,9 +3,10 @@
 // it is tested without React; hooks/use-address-suggestions.ts wraps it.
 import {
   type AddressSuggestion,
+  type AddressTrouble,
   ApiFailure,
   addressLanguage,
-  addressSearchOffError,
+  addressTroubleOf,
   keepsPick,
   pickedAddress,
   placeSearchText,
@@ -29,9 +30,12 @@ export interface AddressSearchDeps {
   newSessionToken(): string;
   /** The latest suggestions; [] hides the list. */
   onSuggestions(list: AddressSuggestion[]): void;
-  /** After each answer: address search is off for now, so the field says to type it all (B678). */
-  onSearchOff(isOff: boolean): void;
+  /** After each answer: why there are no rows, which the field says (B678, B1005). */
+  onTrouble(trouble: AddressTrouble | null): void;
 }
+
+const troubleOf = (list: AddressSuggestion[]): AddressTrouble | null =>
+  list.length === 0 ? "none" : null;
 
 export function createAddressSearch(deps: AddressSearchDeps) {
   let typed = "";
@@ -53,24 +57,25 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     latest += 1;
   };
 
-  const show = (list: AddressSuggestion[], isOff = false) => {
+  const show = (list: AddressSuggestion[], trouble: AddressTrouble | null = null) => {
     deps.onSuggestions(list);
-    deps.onSearchOff(isOff);
+    deps.onTrouble(trouble);
   };
 
   async function ask(text: string) {
     const mine = ++latest;
     let list: AddressSuggestion[];
-    let isOff = false;
+    let trouble: AddressTrouble | null;
     try {
       list = await deps.suggest({ text, sessionToken: token() });
       kept.set(text, list);
+      trouble = troubleOf(list);
     } catch (error) {
       // 503, 429 or offline: no list; what was typed stays and can be sent as is.
       list = [];
-      isOff = error instanceof ApiFailure && error.code === addressSearchOffError.code;
+      trouble = addressTroubleOf(error instanceof ApiFailure ? error.code : null);
     }
-    if (mine === latest) show(list, isOff);
+    if (mine === latest) show(list, trouble);
   }
 
   return {
@@ -88,7 +93,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       }
       const known = kept.get(asked);
       if (known) {
-        show(known);
+        show(known, troubleOf(known));
         return;
       }
       timer = setTimeout(() => void ask(asked), ADDRESS_TYPING_WAIT_MS);

@@ -374,4 +374,36 @@ describe("Finish later", () => {
     expect(fields(empty)).toEqual(["", "", ""]);
     expect(fake.closes).toHaveLength(2);
   });
+
+  // Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
+  it("Given a draft with an address typed by hand, when the field is pressed, then it is searched; one of the customer's own is not", async () => {
+    const texts = () => fake.bodies("suggestAddresses").map(({ text }) => text);
+    const press = async (screen: Screen) => {
+      const field = screen.nodes().find(({ props }) => props.label === "Address" && props.onFocus);
+      (field?.props.onFocus as (() => void) | undefined)?.();
+      await pause(screen);
+    };
+    const reopen = async (phone: string, address: string) => {
+      const screen = await open();
+      await screen.type("Phone", phone);
+      await pause(screen);
+      await screen.type("Address", address);
+      await pause(screen);
+      await screen.press("Finish later");
+      await screen.unmount();
+      const id = /"id":"([^"]+)"/.exec([...fake.storage.values.values()].at(-1) ?? "")?.[1] ?? "";
+      const back = await open({ resume: id });
+      await pause(back);
+      expect(back.value("Address")).toBe(address);
+      const before = texts().length;
+      await press(back);
+      await back.unmount();
+      fake.storage.values.clear();
+      return texts().slice(before);
+    };
+
+    expect(await reopen("512-201-9999", "110 Covina Ave")).toEqual(["110 Covina Ave"]);
+    // Their second address, not the last one.
+    expect(await reopen("718-555-0199", "7 Pine St")).toEqual([]);
+  });
 });

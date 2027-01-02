@@ -166,6 +166,7 @@ export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { LogoLine, type LogoLineProps } from "./LogoLine";
 export { LogoPanel, type LogoPanelProps } from "./LogoPanel";
+export { FLOAT_SHADOW } from "./layer";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavButton, NavItem, type NavItemProps } from "./NavItem";

@@ -6,7 +6,7 @@ import {
   pickedAddress,
   withUnit,
 } from "@jovi/shared";
-import { cn, Input, type InputProps } from "@jovi/ui/web";
+import { cn, FLOAT_SHADOW, Input, type InputProps } from "@jovi/ui/web";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -154,9 +154,11 @@ export function AddressField({
   businessId,
   value,
   isKnown,
+  isDraft = false,
   properties = [],
   onType,
   onPick,
+  onFocus,
   onBlur,
   ...input
 }: Omit<InputProps, "value" | "onChange" | "onKeyDown"> & {
@@ -164,6 +166,8 @@ export function AddressField({
   value: string;
   /** Picked or saved: nothing is suggested for it. */
   isKnown: boolean;
+  /** It can open with an address typed by hand, which is searched when the field is pressed. */
+  isDraft?: boolean;
   properties?: readonly CustomerProperty[];
   onType: (address: string) => void;
   /** Called again with the full address once it is read, unless the text was changed since. */
@@ -171,7 +175,7 @@ export function AddressField({
 }) {
   // A street with its typed number has no place to send, but it was picked: no more rows for it.
   const [numbered, setNumbered] = useState<string | null>(null);
-  const { suggestions, isOff, readFull } = useSuggestions(
+  const { suggestions, trouble, start, readFull } = useSuggestions(
     businessId,
     value,
     isKnown || value === numbered,
@@ -210,45 +214,55 @@ export function AddressField({
 
   return (
     <div>
-      <Input
-        {...input}
-        {...(isOff && !input.hint && { hint: t("newJob.address.off") })}
-        autoComplete="off"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={list.isShown}
-        aria-controls={list.isShown ? listId : undefined}
-        aria-activedescendant={list.isShown && list.active >= 0 ? idOf(list.active) : undefined}
-        value={value}
-        onChange={(event) => {
-          list.show(true);
-          onType(event.target.value);
-        }}
-        onKeyDown={list.onKeyDown}
-        onBlur={(event) => {
-          list.show(false);
-          onBlur?.(event);
-        }}
-      />
+      <div className="relative">
+        <Input
+          {...input}
+          {...(trouble && !input.hint && { hint: t(`newJob.address.${trouble}`) })}
+          autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={list.isShown}
+          aria-controls={list.isShown ? listId : undefined}
+          aria-activedescendant={list.isShown && list.active >= 0 ? idOf(list.active) : undefined}
+          value={value}
+          onChange={(event) => {
+            list.show(true);
+            onType(event.target.value);
+          }}
+          onKeyDown={list.onKeyDown}
+          onFocus={(event) => {
+            if (isDraft) start();
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            list.show(false);
+            onBlur?.(event);
+          }}
+        />
+        {list.isShown ? (
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={t("newJob.address.suggestions")}
+            // Over the page, so nothing under the field moves.
+            className={cn(
+              "absolute inset-x-0 top-full z-10 mt-1.5 overflow-clip rounded-control border border-solid border-border-default bg-bg-surface",
+              FLOAT_SHADOW,
+            )}
+          >
+            {suggestions.map((place, at) => (
+              <Suggestion
+                key={place.placeId}
+                id={idOf(at)}
+                place={place}
+                isActive={at === list.active}
+                onPick={() => void pick(place)}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
       <Properties choices={properties} onPick={onType} />
-      {list.isShown ? (
-        <div
-          id={listId}
-          role="listbox"
-          aria-label={t("newJob.address.suggestions")}
-          className="mt-1 overflow-clip rounded-control border border-solid border-border-default bg-bg-surface"
-        >
-          {suggestions.map((place, at) => (
-            <Suggestion
-              key={place.placeId}
-              id={idOf(at)}
-              place={place}
-              isActive={at === list.active}
-              onPick={() => void pick(place)}
-            />
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

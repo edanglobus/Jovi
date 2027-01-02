@@ -78,12 +78,18 @@ function setup({
     logger: { warn: at("warn"), error: at("error") },
   });
   const calls = {
-    suggest: (kind?: PlaceKind) => maps.suggest(BY, { text: TYPED, sessionToken: TOKEN, kind }),
+    suggest: (kind?: PlaceKind, near?: { lat: number; lng: number }) =>
+      maps.suggest(BY, {
+        text: TYPED,
+        sessionToken: TOKEN,
+        kind,
+        ...(near && { near: async () => near }),
+      }),
     resolve: () => maps.resolve(BY, { placeId: PLACE, sessionToken: TOKEN }),
   };
-  /** The countries Google was asked for. */
-  const countries = () => JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).includedRegionCodes;
-  return { calls, uses, steps, lines, countries };
+  /** What Google was asked. */
+  const asked = () => JSON.parse(String(fetch.mock.calls[0]?.[1]?.body));
+  return { calls, uses, steps, lines, asked };
 }
 
 async function failureOf(run: () => Promise<unknown>): Promise<MapsUnavailable> {
@@ -270,39 +276,63 @@ describe("counted maps", () => {
   );
 });
 
-// Spec: agent-os/specs/2026-12-27-1830-addresses-by-country (B884)
-describe("the country an address is looked for in", () => {
-  it.each([
-    ["America/New_York", ["us"]],
-    ["Pacific/Honolulu", ["us"]],
-    ["Asia/Jerusalem", ["il"]],
-    ["Asia/Tel_Aviv", ["il"]],
-    ["Europe/London", ["us"]],
-    [null, ["us"]],
-  ])("Given a business in %s, then Google is asked for places in %j only", async (zone, wanted) => {
-    const { calls, countries } = setup({ timeZoneOf: async () => zone });
+// Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
+describe("the countries an address is looked for in", () => {
+  it.each(["America/New_York", "Asia/Jerusalem", "Europe/London", null])(
+    "Given a business in %s, then Google is asked for the US and Israel in one call, for an address and for its own Google place",
+    async (zone) => {
+      for (const kind of ["address", "business"] as const) {
+        const { calls, asked, uses } = setup({ timeZoneOf: async () => zone });
+
+        await calls.suggest(kind);
+
+        expect([...asked().includedRegionCodes].sort()).toEqual(["il", "us"]);
+        expect(uses.take).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+
+  it.each(["Asia/Jerusalem", "Asia/Tel_Aviv"])(
+    "Given a business in %s with no area to be near, then places in Israel are preferred, not required",
+    async (zone) => {
+      const { calls, asked } = setup({ timeZoneOf: async () => zone });
+
+      await calls.suggest();
+
+      const { low, high } = asked().locationBias.rectangle;
+      const holds = (lat: number, lng: number) =>
+        low.latitude < lat && lat < high.latitude && low.longitude < lng && lng < high.longitude;
+      expect([holds(29.55, 34.95), holds(33.2, 35.57)]).toEqual([true, true]);
+      expect(asked()).not.toHaveProperty("locationRestriction");
+    },
+  );
+
+  it("Given a business in Israel's zone that works near a point, then that point is preferred", async () => {
+    const { calls, asked } = setup({ timeZoneOf: async () => "Asia/Jerusalem" });
+
+    await calls.suggest("address", { lat: 33.77, lng: -118.19 });
+
+    expect(asked().locationBias).toEqual({
+      circle: { center: { latitude: 33.77, longitude: -118.19 }, radius: 50_000 },
+    });
+  });
+
+  it("Given a business in the US with no area, then no place is preferred by us", async () => {
+    const { calls, asked } = setup({ timeZoneOf: async () => "America/Chicago" });
 
     await calls.suggest();
 
-    expect(countries()).toEqual(wanted);
+    expect(asked()).not.toHaveProperty("locationBias");
   });
 
-  it("Given a business in Israel searches its own Google place, then it is Israel too", async () => {
-    const { calls, countries } = setup({ timeZoneOf: async () => "Asia/Jerusalem" });
-
-    await calls.suggest("business");
-
-    expect(countries()).toEqual(["il"]);
-  });
-
-  it("Given the time zone can't be read, then US addresses still come, and a log line says so without the text", async () => {
-    const { calls, countries, lines } = setup({
+  it("Given the time zone can't be read, then both countries are still searched, and a log line says so without the text", async () => {
+    const { calls, asked, lines } = setup({
       timeZoneOf: () => Promise.reject(new Error(`no answer for ${TYPED}`)),
     });
 
     await calls.suggest();
 
-    expect(countries()).toEqual(["us"]);
+    expect(asked().includedRegionCodes).toEqual(["us", "il"]);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.text).not.toContain(TYPED);
   });
