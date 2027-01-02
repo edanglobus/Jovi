@@ -1,14 +1,16 @@
 // Past job (B314, design 73:4165): a done job's header and read-only note, and its close photo
 // card with full size; B316 adds the Money and Timeline cards under it.
 import type { JobDetail } from "@jovi/shared";
-import { FormNote, NewGroups, space } from "@jovi/ui";
+import { FormNote, GroupCard, NewGroups, space } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import { type ComponentProps, type ReactElement, useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
+import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
+import { canSetSource, SourceRow, useJobSource } from "../../job-source";
 import { MarkJobPaid } from "../../not-paid";
 import { BackPage, ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
@@ -153,6 +155,8 @@ function ClosedJob({ businessId, job, timeZone, money, note, photo, action }: Cl
   const { bottom } = useSafeAreaInsets();
   const header = pastJobHeader(job, timeZone);
   const isCanceled = job.status === "canceled";
+  const canSource = canSetSource(useSignedIn()?.businesses[businessId] ?? []);
+  const source = useJobSource(businessId, job.id, job.leadSource);
   return (
     <BackPage title={header.title} subtitle={header.closedLine} parent={PARENT}>
       <ScrollView contentContainerStyle={{ gap: space.lg, paddingBottom: bottom + space.xxl }}>
@@ -170,6 +174,11 @@ function ClosedJob({ businessId, job, timeZone, money, note, photo, action }: Cl
             <ReceiptCard businessId={businessId} job={job} timeZone={timeZone} />
           </>
         )}
+        {canSource ? (
+          <GroupCard>
+            <SourceRow source={source} empty={t("jobPage.source.none")} />
+          </GroupCard>
+        ) : null}
         <TimelineCard card={timelineCard(job, timeZone, money.receiptSentAt)} />
       </ScrollView>
     </BackPage>

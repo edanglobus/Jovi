@@ -21,6 +21,8 @@ export type ChoiceChipsProps<T extends string> = {
   disabled?: boolean;
   /** Beside the label: "Takes about 30 min". */
   aside?: string | undefined;
+  /** Keeps the label for screen readers only: what stands over the chips says it already. */
+  hideLabel?: boolean;
   /** A last chip that brings the rest of the choices ("More"). */
   more?: { label: string; onMore: () => void } | undefined;
 };
@@ -41,6 +43,7 @@ export function ChoiceChips<T extends string>({
   errorPath,
   disabled = false,
   aside,
+  hideLabel = false,
   more,
 }: ChoiceChipsProps<T>) {
   const isPlain = useIsCentered();
@@ -58,7 +61,7 @@ export function ChoiceChips<T extends string>({
   }, [choices.length]);
   return (
     <div className="flex flex-col gap-1.5 font-sans">
-      <span id={id} className="text-label text-text-primary">
+      <span id={id} className={cn("text-label text-text-primary", hideLabel && "sr-only")}>
         {label}
         {aside ? <span className="ms-2 font-[400] text-text-secondary">{aside}</span> : null}
       </span>

@@ -21,6 +21,7 @@ import { laterHint, payAnswers, priceMissing, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
 import { CloseSplit, CustomerPart } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
+import { SourceRow } from "./SourcePart";
 import { TWO } from "./two-fields";
 
 export function CloseJobForm({ close }: { close: CloseJobView }) {
@@ -95,6 +96,9 @@ export function CloseJobForm({ close }: { close: CloseJobView }) {
       <DrawerSection>
         <PartsEditor close={close} draft={draft} />
         <PhotoRow close={close} />
+        {close.sourceJob ? (
+          <SourceRow key={close.sourceJob.id} job={close.sourceJob} hasIcon disabled={off} />
+        ) : null}
       </DrawerSection>
       <DrawerSection>
         <Textarea

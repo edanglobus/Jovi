@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
+import { useJobSource } from "../../job-source";
 import { readSavedJobWork } from "../../my-schedule";
 import {
   answeredWith,
@@ -44,6 +45,8 @@ export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"
   jobType?: { name: string };
   /** Null: not theirs to see. */
   customer?: { name: string | null } | null;
+  /** Null: nobody said where they came from. */
+  leadSource?: JobWork["job"]["leadSource"];
 };
 
 export function useClosePage(
@@ -90,6 +93,7 @@ export function useClosePage(
   const names = useNames(pageJob, work);
   const preview = useClosePreview(businessId, jobId, toPreview(filled, isAsking), techId);
   const photo = useClosePhoto();
+  const source = useSource(businessId, jobId, pageJob ?? work?.job);
 
   const sendClose = (confirmed: boolean, done = filled) => {
     const choice: CloseChoice =
@@ -134,6 +138,7 @@ export function useClosePage(
     reasonNeeded: triedReason && cleanLines(reason) === "",
     preview,
     photo,
+    source,
     outcome,
     savedBody,
     savedState,
@@ -161,6 +166,17 @@ export function useClosePage(
       if (yes) sendClose(true);
     },
   };
+}
+
+/** Saved by itself (B1050). Null: not known here, so it isn't asked over one that may be there. */
+function useSource(
+  businessId: string,
+  jobId: string,
+  job: Pick<PageJob, "leadSource"> | undefined,
+) {
+  const read = job?.leadSource;
+  const source = useJobSource(businessId, jobId, read ?? null);
+  return read === undefined ? null : source;
 }
 
 const askedKey = ({ amountText, feeText }: CloseForm) => `${amountText} ${feeText}`;

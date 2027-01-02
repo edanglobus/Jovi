@@ -18,8 +18,8 @@ export type ClosePage = ComponentType<{
   jobId: string;
   mode: "done";
   number: number;
-  /** The job's tax rate (B720) and told price as they saw them. */
-  job: Pick<JobDetail, "quotedPriceCents" | "taxBasisPoints">;
+  /** The job's tax rate (B720), told price and source as they saw them. */
+  job: Pick<JobDetail, "quotedPriceCents" | "taxBasisPoints" | "leadSource">;
   /** Null: the person closes their own job. */
   owner: { tech: { techId: string; name: string }; onLeave: () => void } | null;
 }>;

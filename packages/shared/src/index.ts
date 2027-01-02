@@ -901,6 +901,7 @@ export {
   searchJobs,
   searchJobsTable,
   setJobPercent,
+  setJobSource,
   setJobTypePercent,
   statusPointSchema,
   suggestAddresses,

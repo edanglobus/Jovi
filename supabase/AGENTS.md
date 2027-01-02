@@ -50,6 +50,8 @@
   `jobs.offer_money` (B898, granted to no one, read by `dispatch.offer_card` while the offer is open) gives one tech their own percents only.
   `dispatch.undo_accept` (`jovi_api`, job.accept live) takes an accept back for 30 seconds: also `UNDO_ACCEPT_SECONDS`, change both.
   Only the person whose own event took the job (`jobs.took_job`): an assign by the office leaves the same offer answer
+- A job's source (B1050): `jobs.set_lead_source` (`jovi_api`, `job.close`, own job or `job.view_all`) is the one write of a closed job
+  that isn't its money. `jobs.edit_job` still refuses a closed job
 - "Nice work" (B867): `jobs.job_thanks`, `jobs.give_thanks`, `jobs.my_thanks`, `jobs.thanks_seen` (`jovi_api`, rights live) are the
   only way to `jobs.thanks`. `jobs.erase_member_points` and `jobs.erase_customer_details` wipe the words
 - Canceled and deleted invoices (B591): the status `canceled` stays in the database: `documents.invoice_answer` answers it as

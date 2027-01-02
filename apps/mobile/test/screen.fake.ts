@@ -864,7 +864,9 @@ function page(root: Root) {
     all().filter(
       ({ props, kids }) =>
         typeof props.onPress === "function" &&
-        (props.accessibilityLabel === label || wordsOf(kids).includes(label)),
+        (props.accessibilityLabel === label ||
+          props["aria-label"] === label ||
+          wordsOf(kids).includes(label)),
     );
   const field = (label: string) =>
     all().find((node) => FIELDS.includes(node.type) && node.props.label === label);

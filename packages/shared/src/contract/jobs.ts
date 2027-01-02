@@ -558,6 +558,28 @@ export const removeNextTimeNote = defineRoute({
   ],
 });
 
+// Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050). Apart from the close, which never waits for it.
+export const setJobSource = defineRoute({
+  id: "setJobSource",
+  method: "put",
+  path: "/v1/jobs/{jobId}/source",
+  tag: "jobs",
+  summary:
+    "Set where the customer of a job came from, in any state of the job, also closed; null clears it. The job's own tech, or who sees every job. Nothing else changes and nobody is told. Sending it again answers the same",
+  access: "job.close",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({ businessId: z.uuid(), leadSource: z.enum(leadSources).nullable() }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such job in this business, not the caller's, or a job from a file",
+    },
+    passedJobRefusal,
+  ],
+});
+
 // Spec: agent-os/specs/2026-12-27-1520-nice-work (B867)
 export const MAX_THANKS = 300;
 const thanksText = z.string().nullable().describe('null: one press, "Nice work"');
@@ -2852,6 +2874,7 @@ export const jobRoutes = [
   editJob,
   getJobWork,
   removeNextTimeNote,
+  setJobSource,
   giveThanks,
   listMyThanks,
   markThanksSeen,
