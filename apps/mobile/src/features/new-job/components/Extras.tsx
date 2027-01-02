@@ -1,6 +1,6 @@
 // What a job may also have (B1000, design/v4/servlex-look, picture 69): Price, Note and More as small buttons, each
 // one opens its field in place. A field with something in it, or with a problem, is always open.
-import { centsOfText } from "@jovi/shared";
+import { centsOfText, saidLength } from "@jovi/shared";
 import { Button, FieldBox, space } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -44,12 +44,14 @@ const Add = ({ label, onPress }: { label: string; onPress: () => void }) => (
 
 function Price({ form, draft, isAsked }: Part) {
   const { errors, jobType } = form;
+  const said = jobType && saidLength(draftLength(draft, jobType), jobType.durationMinutes);
   return (
     <FieldBox
       icon="wallet"
       label={t("newJob.priceToSay")}
       labelNote={
-        jobType && t("newJob.priceToSay.about", { length: lengthText(draftLength(draft, jobType)) })
+        // Only a length the owner set: nobody has to say one (B1024).
+        said ? t("newJob.priceToSay.about", { length: lengthText(said) }) : undefined
       }
       placeholder={usualPrice(jobType) || t("newJob.price.placeholder")}
       value={draft.price}

@@ -272,7 +272,7 @@ select results_eq(
            concat(answer -> 'job', answer -> 'money', answer -> 'in_business'), before = pg_temp.rows_of('open') from opened, before_open$$,
   $$values ('open', true, 'Key Pro',
      '{"job_type": "Rekey", "city": "Austin", "postal_code": "78702", "starts_at": null,
-       "duration_minutes": 30, "tech_percent": 55, "name": null}'::jsonb, false, 'nullnullnull', true)$$,
+       "duration_minutes": 30, "usual_minutes": 30, "tech_percent": 55, "name": null}'::jsonb, false, 'nullnullnull', true)$$,
   'Given an open link, when it opens, then it asks for a name and phone, has no Accept, and shows no customer, address, notes or price, and nothing in the database changed'
 );
 

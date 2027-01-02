@@ -1,7 +1,7 @@
 // The page of an estimate or an invoice while it is made, in the new look (B959, picture 40): where it goes, its options
 // as lines that open, and the bar with the one button. Spec: agent-os/specs/2026-12-28-1400-servlex-look
 import { basisPointsOfText, firstNameOf } from "@jovi/shared";
-import { Button, Input, Textarea } from "@jovi/ui/web";
+import { Button, Input, RowButton, Textarea } from "@jovi/ui/web";
 import { type ReactNode, useState } from "react";
 import { t } from "../../i18n";
 import type { PricedFields } from "./PricedFields";
@@ -91,14 +91,13 @@ export function OptionLine({
         <p style={strong}>{title}</p>
         <p style={{ ...quiet, overflowWrap: "anywhere" }}>{value}</p>
       </div>
-      <Button
-        variant="tertiary"
-        size="sm"
+      <RowButton
+        icon={isEmpty ? "plus" : "pencil"}
         aria-label={`${word}, ${title}`}
         onClick={() => setOpen(true)}
       >
         {word}
-      </Button>
+      </RowButton>
     </div>
   );
 }

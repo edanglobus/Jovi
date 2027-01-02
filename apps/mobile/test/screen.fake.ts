@@ -344,7 +344,7 @@ const UI_PARTS = (
   "FieldCard FilterChips FormNote FormPage FormScroll FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
   "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture PersonCard " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField RowButton TextLink WelcomePage"
 ).split(" ");
 
 /** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
@@ -412,7 +412,7 @@ const listParts = {
     (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
       host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [
         copy?.done,
-        link && host("TextLink", { ...link, accessibilityLabel: link.spoken }, null),
+        link && host("RowButton", { ...link, accessibilityLabel: link.spoken }, null),
       ]),
     ),
   HistoryLine: ({ events }: Props) =>

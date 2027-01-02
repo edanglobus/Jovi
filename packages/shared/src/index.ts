@@ -1606,6 +1606,7 @@ export {
   receiptView,
 } from "./receipt-rules";
 export { runningLateText } from "./running-late-text";
+export { saidLength } from "./said-length";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

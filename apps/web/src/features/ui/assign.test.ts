@@ -141,7 +141,7 @@ describe("shared assign helpers (B263)", () => {
     expect(move).toEqual({ label: "Move to Dani", disabled: false });
   });
 
-  it('Given a busy tech with a clash and another free tech, when the shared busyText runs, then it gives the title, the overlap body, "Free at" the job\'s time and the free tech; with no clash, then the short body', () => {
+  it('Given a busy tech with a clash and another free tech, when the shared busyText runs, then it gives the title, what they are booked with, "Free at" the job\'s time and the free tech; with no clash, then the short body', () => {
     const dani = tech();
     const mikeNoClash = tech({ id: MIKE, name: "Mike", overlapMinutes: 30 });
 
@@ -161,9 +161,7 @@ describe("shared assign helpers (B263)", () => {
     });
 
     expect(busy.title).toBe("Mike is busy then");
-    expect(busy.body).toBe(
-      "Mike has Outlet repair 4:30–5:30 PM. This job is 5:00–6:00 PM, so they overlap by 30 min.",
-    );
+    expect(busy.body).toBe("Mike has Outlet repair 4:30–5:30 PM.");
     expect(busy.freeAt).toBe("Free at 5:00 PM");
     expect(busy.free.map((one) => one.name)).toEqual(["Dani"]);
     expect(short.body).toBe("Mike has another job then.");

@@ -196,6 +196,7 @@ export const ui = (() => {
     "SheetPage",
     "Spinner",
     "StateCard",
+    "RowButton",
     "TextLink",
   ];
   const tokens = new Proxy(

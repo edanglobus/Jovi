@@ -361,7 +361,10 @@ export interface LinkPageView {
   /** Null when no name may show. */
   business: { id: string; name: string; phone: string | null; logoId: string | null } | null;
   /** Only while waiting, in the browser that has the job, or on a link for anyone that works. */
-  facts: (LinkFacts & { durationMinutes: number; techPercent: number; name: string | null }) | null;
+  /** `saidMinutes`: a length somebody set; null for the usual one (B1024). */
+  facts:
+    | (LinkFacts & { saidMinutes: number | null; techPercent: number; name: string | null })
+    | null;
   /** Null in every state but `taken`. */
   job: HeldJob | null;
   /** Only in the state `done`; null there for a job closed with no split. */

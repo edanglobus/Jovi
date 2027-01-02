@@ -29,9 +29,13 @@ const baseJob: Job = {
   stuck: false,
   durationMinutes: 60,
 };
-const workWith = (job: Partial<Job> = {}, name: string | null = "Sarah Miller"): JobWork => ({
+const workWith = (
+  job: Partial<Job> = {},
+  name: string | null = "Sarah Miller",
+  usual: number | undefined = 30,
+): JobWork => ({
   job: { ...baseJob, ...job },
-  jobType: { name: "Lockout", icon: "lock" },
+  jobType: { name: "Lockout", icon: "lock", durationMinutes: usual },
   customFieldList: [{ key: "lock", label: "Lock", value: "Deadbolt" }],
   customer: { name, phone: "+15555550100", email: null },
 });
@@ -79,7 +83,15 @@ describe("the steps", () => {
 });
 
 describe("the customer's name and the line under it", () => {
-  it('Given a customer, a time today and 60 minutes, then the line under their name reads "Lockout, Today 10:30 AM, about 1 hour"; on another day it has the date', () => {
+  it("Given the usual length of the job type, or a copy that doesn't say it, then no length is said (B1024)", () => {
+    const usual = workWith({}, "Sarah Miller", 60);
+    const old = { ...usual, jobType: { name: "Lockout", icon: "lock" } };
+
+    expect(headLine(usual, zone, now)).toBe("Lockout, Today 10:30 AM");
+    expect(headLine(old, zone, now)).toBe("Lockout, Today 10:30 AM");
+  });
+
+  it('Given a customer, a time today and 60 minutes, more than the usual 30, then the line under their name reads "Lockout, Today 10:30 AM, about 1 hour"; on another day it has the date', () => {
     const today = headLine(workWith(), zone, now);
     const tomorrow = headLine(workWith({ scheduledAt: "2026-12-24T15:30:00.000Z" }), zone, now);
 

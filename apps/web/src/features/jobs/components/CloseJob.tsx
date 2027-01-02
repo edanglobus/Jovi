@@ -9,6 +9,7 @@ import {
   DrawerSection,
   FormNote,
   Input,
+  RowButton,
   Segmented,
   Textarea,
   TextLink,
@@ -149,9 +150,13 @@ function PhotoRow({ close }: { close: CloseJobView }) {
                 {t("jobs.close.remove")}
               </TextLink>
             ) : null}
-            <TextLink onClick={() => input.current?.click()} disabled={off}>
+            <RowButton
+              icon={photo ? "pencil" : "plus"}
+              onClick={() => input.current?.click()}
+              disabled={off}
+            >
               {t(photo ? "jobs.close.photoChange" : "jobs.close.add")}
-            </TextLink>
+            </RowButton>
           </>
         }
       />

@@ -81,6 +81,7 @@ const NAMES = [
   "link",
   "clock",
   "copy",
+  "pencil",
   "swap",
 ];
 

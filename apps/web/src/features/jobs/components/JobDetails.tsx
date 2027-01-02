@@ -2,7 +2,14 @@
 // nothing in it is left out. Open goes to the customer on the customers page (B255). The phone, the
 // address and all of it can be copied (B789).
 import { callUrl, type JobDetail, jobCopyText } from "@jovi/shared";
-import { type DrawerFact, DrawerFacts, DrawerNote, DrawerSection, TextLink } from "@jovi/ui/web";
+import {
+  type DrawerFact,
+  DrawerFacts,
+  DrawerNote,
+  DrawerSection,
+  RowButton,
+  TextLink,
+} from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { AppLink, phoneText, useCopy } from "../../ui";
 import { addedByText, customFieldText } from "../detail";
@@ -107,7 +114,9 @@ export function JobDetails({
         phone || address ? (
           <>
             <span role="status">{copying.copied ? t(COPIED[copying.copied]) : ""}</span>{" "}
-            <TextLink onClick={onCopyAll}>{t("jobs.copy.all")}</TextLink>
+            <RowButton icon="copy" onClick={onCopyAll}>
+              {t("jobs.copy.all")}
+            </RowButton>
           </>
         ) : undefined
       }

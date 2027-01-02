@@ -9,7 +9,7 @@ import {
   ListRow,
   NewGroups,
   PageFooter,
-  TextLink,
+  RowButton,
 } from "@jovi/ui";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
@@ -66,7 +66,7 @@ function Page({ title, subtitle, onEdit, footer, children }: PageProps & { child
       {...(subtitle && { subtitle })}
       parent={{ label: t("customers.title"), href: customersRoute }}
       footer={footer}
-      end={onEdit ? <TextLink onPress={onEdit}>{t("customers.edit")}</TextLink> : null}
+      end={onEdit ? <RowButton onPress={onEdit}>{t("customers.edit")}</RowButton> : null}
     >
       {children}
     </BackPage>

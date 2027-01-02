@@ -1,10 +1,11 @@
 // Close the job, the parts row: how many and what they cost, and the lines under it once it is open.
 import { type Cents, formatMoney } from "@jovi/shared";
-import { ListRow, TextLink } from "@jovi/ui";
+import { ListRow, RowButton } from "@jovi/ui";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { partsTotals } from "../close-form";
 import type { ClosePage } from "../hooks/use-close-page";
+import { ROW_ICONS } from "../row-icons";
 import { PartsEditor } from "./PartsEditor";
 
 export function PartsRow({ page }: { page: ClosePage }) {
@@ -32,13 +33,14 @@ export function PartsRow({ page }: { page: ClosePage }) {
               : t("close.partsCount", { count: lines, cost: formatMoney(totalCents as Cents) })
         }
         end={
-          <TextLink
+          <RowButton
+            icon={ROW_ICONS[word]}
             aria-label={`${t(word)}: ${t("close.parts")}`}
             disabled={sending}
             onPress={() => page.setPartsOpen(!isOpen)}
           >
             {t(word)}
-          </TextLink>
+          </RowButton>
         }
       />
       {isOpen ? (

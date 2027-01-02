@@ -47,12 +47,12 @@ export function PictureChoices<T extends string>({
       >
         {groups ? (
           groups.map((group) => (
-            <section key={group.title} aria-label={group.title}>
+            <div key={group.title}>
               <h3 className="m-0 mb-3.5 text-body font-[600] text-text-primary">{group.title}</h3>
               <div className={GRID}>
                 <Pictures choices={group.choices} picked={picked} />
               </div>
-            </section>
+            </div>
           ))
         ) : (
           <Pictures choices={choices} picked={picked} />

@@ -230,8 +230,6 @@ describe("I'll take it", () => {
       self: true,
       busyJobIds: [],
       calendar: undefined,
-      scheduledAt: "2026-12-11T22:00:00.000Z",
-      durationMinutes: 60,
     });
     await flow.assignAnyway();
 

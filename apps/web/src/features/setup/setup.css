@@ -739,8 +739,7 @@
 
 [data-new-look="on"] .setup-add-price {
   grid-column: 3;
-  font-size: 14px;
-  color: var(--color-text-link);
+  justify-self: start;
 }
 
 [data-new-look="on"] .setup-usual button {
@@ -793,8 +792,12 @@
   color: var(--color-text-secondary);
 }
 
+/* As the phone's own button beside a row. */
 .setup-phone-answer b {
-  font-size: 16px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--color-text-link);
+  color: var(--color-text-primary);
 }
