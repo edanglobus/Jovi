@@ -15,7 +15,10 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("../brand", () => ({ AppLogo: "AppLogo", MascotWithApp: "MascotWithApp" }));
-vi.mock("../appearance", () => ({ useIsNewLook: () => seen.isNewLook }));
+vi.mock("../appearance", async () => ({
+  ...(await vi.importActual<object>("../appearance/components/LightClock")),
+  useIsNewLook: () => seen.isNewLook,
+}));
 vi.mock("./device-storage", () => ({ deviceStorage: {} }));
 vi.mock("./app-auth", async () => ({
   ...(await (await import("../../../test/screen.fake")).auth()),

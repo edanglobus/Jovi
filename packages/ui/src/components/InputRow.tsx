@@ -1,13 +1,14 @@
 // Phone InputRow (design/v4/new-job-any-order/phone.png): InfoRow's look for a value you type. An icon and a
 // small label over the field, as one row of a GroupCard.
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, type TextInput, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
+import { PlainInput } from "./PlainInput";
 
 export type InputRowProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -85,8 +86,7 @@ export function InputRow({
         </Text>
         <View className="flex-row items-center gap-2" style={ltr ? LTR : undefined}>
           {start}
-          {/* Size without line height: iOS draws a one-line field with a line height too low. */}
-          <TextInput
+          <PlainInput
             {...props}
             multiline={multiline}
             aria-label={spokenLabel ?? words}

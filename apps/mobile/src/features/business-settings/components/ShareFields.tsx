@@ -6,13 +6,14 @@ import {
   FormNote,
   Icon,
   PageSection,
+  PlainInput,
   radius,
   space,
   textStyles,
   themed,
   useColors,
 } from "@jovi/ui";
-import { Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { t } from "../../../i18n";
 import type { ShareExample, SharePartKey } from "../tech-share";
 import type { FieldsProps } from "./EditFields";
@@ -55,7 +56,7 @@ function Percent({
   const width = Math.max(1, value.length) * DIGIT * fontSize;
   return (
     <View style={styles.percent}>
-      <TextInput
+      <PlainInput
         aria-label={t("businessSettings.techShare.title")}
         value={value}
         onChangeText={(percent) => onChange({ percent })}
