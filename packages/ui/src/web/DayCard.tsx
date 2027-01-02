@@ -59,12 +59,7 @@ export function DayCard({ progress, title, line, action, numbers = [] }: DayCard
                 )}
               >
                 <dt className="m-0 text-body-small text-day-soft">
-                  {label}
-                  {notes.map((note) => (
-                    <span key={note} className="block text-caption">
-                      {note}
-                    </span>
-                  ))}
+                  {[label, ...notes].join(", ")}
                 </dt>
                 <dd className="m-0 text-body leading-[22px] font-[600] text-day-text tabular-nums">
                   {value}
