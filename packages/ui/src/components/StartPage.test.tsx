@@ -23,4 +23,15 @@ describe("@jovi/ui StartPage", () => {
     expect(readAloud(view.host)).toBe("Servlex Getting your day ready");
     view.done();
   });
+
+  // B1030, spec 2027-01-02-0900-opening-the-app.
+  it("Given the day is there, then it lets presses through and is silent", () => {
+    const view = mount(
+      <StartPage picture={null} logo={null} line="Getting your day ready" isLeaving />,
+    );
+
+    expect(readAloud(view.host)).toBe("");
+    expect(view.host.innerHTML).toMatch(/pointer-?events/i);
+    view.done();
+  });
 });

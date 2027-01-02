@@ -1686,3 +1686,5 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-02 [web] (B1002) the built page got 400 on every new route because `apps/api/dist` was old -> `pnpm --filter @jovi/api build` before `scripts/e2e/local-stack.mjs`
 - 2027-01-02 [db] (B1002) a limit shared by two contract files made an import cycle ("before initialization") -> give a shared constant its own small file
 - 2027-01-02 [db] (B1002) a CTE read once in a subquery of every row was run again for each row: 20 s on 20,000 customers -> `as materialized` for a set-returning read joined per row, and filter before a function that prices a job
+- 2027-01-02 [mobile] (B1030) auth-js's `getSession` waits for a refresh and answers null with no network, so an hour after the last use the app showed log in offline -> start from `heldSession`, and only a session that is gone from the phone is a log out
+- 2027-01-02 [mobile] (B1030) TanStack Query says `isPending` again when a read that never worked is asked again, so an offline note and gray rows took turns -> look at `errorUpdateCount` with the offline signal

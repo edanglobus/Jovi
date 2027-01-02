@@ -17,7 +17,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { useSignedIn } from "../../auth";
-import { BackPage, NotLoaded, useBusinessNames, useTabBarRoom } from "../../shell";
+import { BackPage, NotLoaded, titleLine, useBusinessNames, useTabBarRoom } from "../../shell";
 import { useTimeOff } from "../../team";
 import { backToToday, businessChips, moveWeek, pickBusiness, pickDay, pickTech } from "../calendar";
 import { type CalendarState, pageParts, stateWords } from "../calendar-read";
@@ -107,7 +107,7 @@ function CalendarPage({
     <BackPage
       isTab
       title={title}
-      subtitle={line}
+      subtitle={titleLine(line, state === "loading")}
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
       end={
         hasStrip ? (

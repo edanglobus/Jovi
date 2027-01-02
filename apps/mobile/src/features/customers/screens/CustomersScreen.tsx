@@ -28,7 +28,7 @@ import { useSignedIn } from "../../auth";
 import { ThingCard } from "../../brand";
 import { useNewJobAction } from "../../new-job";
 import { createSearchBox, SearchBox } from "../../search";
-import { BackPage } from "../../shell";
+import { BackPage, titleLine } from "../../shell";
 import { CustomerFilterSheet } from "../components/CustomerFilterSheet";
 import { CustomerPills } from "../components/CustomerPills";
 import { CustomersNote } from "../components/CustomersNote";
@@ -109,7 +109,7 @@ function Customers({ onOpenCustomer }: Props) {
   const words = partWords(items, filters.mix, q);
 
   return (
-    <Page subtitle={isQuiet ? t("customers.none") : count}>
+    <Page subtitle={isQuiet ? t("customers.none") : titleLine(count, !isReady)}>
       {/* One list for every state, so the search box keeps its keyboard while an answer loads. */}
       <FlatList
         style={styles.list}

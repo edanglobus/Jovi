@@ -8,6 +8,16 @@ import { refreshEvery } from "./schedule";
 /** Every read of the schedule and of the jobs before it: invalidate with it. */
 export const scheduleKey = ["mySchedule"];
 
+export const scheduleKeyOf = (userId: string | undefined) => [...scheduleKey, userId];
+
+export const workKeyOf = (userId: string, job: { id: string; businessId: string }) => [
+  ...scheduleKey,
+  "work",
+  userId,
+  job.businessId,
+  job.id,
+];
+
 /**
  * The customer of one job on it. Under the schedule's key, so it is read again with the schedule after a
  * change, and like it when the screen comes to the front: an edited phone must not stay on Call.
@@ -19,7 +29,7 @@ export const scheduledWorkOptions = <Work = JobWork>(
   view: { focused: boolean; appActive: boolean },
 ) =>
   queryOptions({
-    queryKey: [...scheduleKey, "work", userId, businessId, id],
+    queryKey: workKeyOf(userId, { id, businessId }),
     queryFn: () => orRefused(() => read(userId, businessId, id)),
     enabled: view.focused && view.appActive,
     staleTime: 0,
@@ -32,7 +42,7 @@ export const scheduleOptions = (
   view: { focused: boolean; appActive: boolean },
 ) =>
   queryOptions({
-    queryKey: [...scheduleKey, userId],
+    queryKey: scheduleKeyOf(userId),
     // No `from`: the API starts at each business's today; days default to 7.
     queryFn: userId ? () => orRefused(() => read(userId)) : skipToken,
     // Back in front or back on screen: read at once, don't wait for the next tick.

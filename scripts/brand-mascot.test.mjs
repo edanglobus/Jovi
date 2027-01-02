@@ -91,12 +91,13 @@ test("Given all code, then his name is written only in MASCOT_NAME, and only fea
 test("Given the phone's own start screen, then the app's loading page after it has the same picture size and color, so nothing jumps", () => {
   const { expo } = JSON.parse(readFileSync(`${root}apps/mobile/app.json`, "utf8"));
   const [, screen] = expo.plugins.find((one) => one[0] === "expo-splash-screen");
-  const theme = readFileSync(`${root}packages/tokens/src/theme.css`, "utf8");
+  // The page of the Servlex look, which the app opens with (spec 2027-01-02-0900-opening-the-app).
+  const looks = readFileSync(`${root}packages/tokens/src/looks.ts`, "utf8");
   assert.deepEqual(screen, {
     image: "./assets/splash-mascot.png",
     imageWidth: MASCOT_START.ios,
     android: { imageWidth: MASCOT_START.android },
-    backgroundColor: theme.match(/--color-bg-page: (#\w+);/)?.[1],
+    backgroundColor: looks.match(/"servlex": \{\s+"light": \{.*?"page": "(#\w+)"/s)?.[1],
   });
 });
 

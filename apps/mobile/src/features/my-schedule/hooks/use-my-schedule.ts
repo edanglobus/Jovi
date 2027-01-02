@@ -10,7 +10,7 @@ import {
 } from "@jovi/shared";
 import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { api, isOffline, useSignedIn, valueOrThrow } from "../../auth";
+import { api, isOffline, useOffline, useSignedIn, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
 import { earlierRowsKey } from "../earlier-rows";
 import { earlierJobs, earlierJobsSearch, earlierQueryTiming, scheduleState } from "../schedule";
@@ -47,10 +47,12 @@ export function useMySchedule(works = true) {
     schedule.data && earlierRows.data && userId
       ? earlierJobs(schedule.data, earlierRows.data, userId)
       : undefined;
+  // Asked again with no connection: the words stay, or they and the gray rows would take turns.
+  const isStillOffline = useOffline() && read.isPending && read.errorUpdateCount > 0;
   const state = scheduleState({
-    isPending: read.isPending,
+    isPending: read.isPending && !isStillOffline,
     hasData: schedule.data !== undefined,
-    offline: answer?.saved === true || isOffline(read.error),
+    offline: answer?.saved === true || isOffline(read.error) || isStillOffline,
   });
   return { schedule, earlier, state };
 }

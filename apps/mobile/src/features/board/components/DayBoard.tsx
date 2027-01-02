@@ -88,7 +88,8 @@ export function DayBoard({
         </Day>
       ) : (
         <>
-          {children}
+          {/* What comes first would be pushed down by the day. */}
+          {state === "loading" ? null : children}
           {state === "loading" ? (
             <Loading />
           ) : state === "failed" && !name ? (
