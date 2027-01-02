@@ -251,24 +251,16 @@ export function editBusyText(input: {
   job: JobDetail;
   busyJobIds: readonly string[];
   start: string;
-  minutes: number;
   timeZone: string;
   calendarJobs: readonly CalendarJob[];
 }): { title: string; body: string } {
-  const { job, start, minutes, timeZone } = input;
+  const { job, start, timeZone } = input;
   const busy = input.calendarJobs.filter((one) => input.busyJobIds.includes(one.id));
-  const startMs = Date.parse(start);
-  const endMs = startMs + minutes * 60_000;
-  const overlap = busy.reduce((sum, one) => {
-    const from = Date.parse(one.start);
-    const to = from + one.minutes * 60_000;
-    return sum + Math.max(0, Math.min(endMs, to) - Math.max(startMs, from)) / 60_000;
-  }, 0);
   const tech: FreeTech = {
     id: job.techId ?? "",
     name: job.techName ?? "",
     current: true,
-    overlapMinutes: Math.round(overlap),
+    overlapMinutes: 0, // nor this
     freeFrom: null,
     freeUntil: null,
     jobsThatDay: 0, // busyText does not read it
@@ -277,7 +269,7 @@ export function editBusyText(input: {
   const { title, body } = busyText({
     tech,
     techs: [],
-    job: { start, minutes },
+    job: { start },
     timeZone,
     jobs: input.calendarJobs,
   });

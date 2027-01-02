@@ -1,6 +1,6 @@
 // The emailed code of a new email and of Delete account (B354): where it went, the boxes, and a new code.
 import { tokens } from "@jovi/shared";
-import { CodeBoxes, FormNote, TextLink, themed } from "@jovi/ui";
+import { CodeBoxes, FormNote, RowButton, TextLink, themed } from "@jovi/ui";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 
@@ -24,7 +24,7 @@ export function EmailedCode(props: Props) {
     <View style={styles.step}>
       <View style={styles.sent}>
         <Text style={styles.text}>{sentTo}</Text>
-        {edit ? <TextLink onPress={edit.onPress}>{edit.label}</TextLink> : null}
+        {edit ? <RowButton onPress={edit.onPress}>{edit.label}</RowButton> : null}
       </View>
       <CodeBoxes
         digits={digits}

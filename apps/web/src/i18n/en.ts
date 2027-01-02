@@ -626,10 +626,8 @@ export const en = {
   "calendar.assign.preview": "{name}, {time}, preview",
   "calendar.assign.overlapsPreview": "{name}, {time}, overlaps",
   "calendar.assign.busyTitle": "{name} is busy then",
-  "calendar.assign.busyBody":
-    "{name} has {job} {range}. This job is {jobRange}, so they overlap by {minutes} min.",
-  "calendar.assign.busyBodyTime":
-    "{name} has a job {range}. This job is {jobRange}, so they overlap by {minutes} min.",
+  "calendar.assign.busyBody": "{name} has {job} {range}.",
+  "calendar.assign.busyBodyTime": "{name} has a job {range}.",
   "calendar.assign.busyShort": "{name} has another job then.",
   "calendar.assign.freeAt": "Free at {time}",
   "calendar.assign.pickAnother": "Pick another tech",

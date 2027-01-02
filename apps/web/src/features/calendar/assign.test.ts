@@ -258,7 +258,7 @@ describe("assign pick and preview", () => {
 });
 
 describe("assign tech busy dialog", () => {
-  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM and they overlap by 30 min', () => {
+  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM', () => {
     const dialog = busyDialog({
       tech: mikeBusy,
       techs: [mikeBusy],
@@ -269,8 +269,8 @@ describe("assign tech busy dialog", () => {
 
     expect(dialog.title).toBe("Mike is busy then");
     expect(dialog.body).toContain("Mike has Outlet repair 4:30–5:30 PM");
-    expect(dialog.body).toContain("5:00–6:00 PM");
-    expect(dialog.body).toContain("overlap by 30 min");
+    // No guessed length (B1024).
+    expect(dialog.body).not.toContain("overlap");
   });
 
   it('Given that dialog and Dani, Carlos and Sara free in the list, when it shows, then "Free at 5:00 PM" lists Dani, Carlos and Sara; with no free tech the line does not show', () => {

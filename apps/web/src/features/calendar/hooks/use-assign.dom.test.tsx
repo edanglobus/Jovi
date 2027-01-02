@@ -709,7 +709,7 @@ describe("calendar assign assign and move", () => {
 });
 
 describe("calendar assign tech busy", () => {
-  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM and they overlap by 30 min', async () => {
+  it('Given the assign answers 409 `tech_busy` for Mike whose Outlet repair is 4:30–5:30 PM and the job is 5:00–6:00 PM, when it lands, then a dialog reads "Mike is busy then" and says Mike has Outlet repair 4:30–5:30 PM', async () => {
     world.assign = busyAnswer;
     await open();
     await openJob(DRAIN);
@@ -720,8 +720,7 @@ describe("calendar assign tech busy", () => {
     const words = clean(busy());
     expect(words).toContain("Mike is busy then");
     expect(words).toContain("Mike has Outlet repair 4:30–5:30 PM");
-    expect(words).toContain("5:00–6:00 PM");
-    expect(words).toContain("overlap by 30 min");
+    expect(words).not.toContain("overlap by");
   });
 
   it('Given that dialog and Dani, Carlos and Sara free in the list, when it shows, then "Free at 5:00 PM" lists Dani, Carlos and Sara; with no free tech the line does not show', async () => {
