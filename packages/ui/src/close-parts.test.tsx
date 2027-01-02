@@ -66,7 +66,7 @@ describe("AnswerTiles", () => {
     vi.advanceTimersByTime(200);
     press(who.all("button")[0] as HTMLElement);
     expect(onWho).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(600);
     press(who.all("button")[0] as HTMLElement);
     expect(onWho).toHaveBeenCalledWith("cash");
     who.done();

@@ -1,6 +1,7 @@
 // Phone AnswerTiles (design/v4/servlex-look 9-tech, "Closing a job"): the answers to one question, big
 // and two in a row, or three when there are many. A press is the answer. On
 // a form the answer stays `picked`.
+import { DOUBLE_PRESS_MS } from "@jovi/shared";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
@@ -30,7 +31,6 @@ export type AnswerTilesProps<Id extends string> = {
 
 /** The last answer given by a press: the next question may stand in the same place. */
 const last = { question: "", at: 0 };
-const DOUBLE_PRESS_MS = 400;
 
 /** False for the second press of a fast double press that lands on the next question. */
 function isMeant(question: string): boolean {

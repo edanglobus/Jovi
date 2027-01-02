@@ -26,7 +26,7 @@ export const plainProblem: z.core.$ZodErrorMap = (issue) => {
     if (issue.origin !== "string") return `Use at least ${least}.`;
     return issue.minimum === 1 ? "Fill this in." : `Too short. Use at least ${least} characters.`;
   }
-  return issue.code === "invalid_format" && issue.format === "email"
-    ? "Enter an email like name@example.com."
-    : "Check this.";
+  if (issue.code !== "invalid_format") return "Check this.";
+  const { format } = issue;
+  return format === "email" ? "Enter an email like name@example.com." : "Check this.";
 };

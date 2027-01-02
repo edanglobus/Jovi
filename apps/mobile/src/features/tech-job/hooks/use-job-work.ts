@@ -149,6 +149,8 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     moveTo: (to: MovableStatus) => {
       if (!presses.isSecond(jobId)) void withReading(to, () => planMove(to, phoneLocation));
     },
+    /** True right after a step: for Close the job, which takes the place of I'm here. */
+    isSecondPress: () => presses.isSecond(jobId),
     moving: reading || move.isPending,
     moved,
     movedTo,
