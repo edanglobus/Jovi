@@ -1564,6 +1564,7 @@ export const en = {
   "calendar.hourPm": "{hour} PM",
   "calendar.freeDay": "A free day",
   "calendar.freeDayOver": "No jobs on this day",
+  "calendar.freeDayMe": "You have no jobs.",
   "calendar.freeDayOne": "{name} has no jobs.",
   "calendar.freeDayTwo": "{one} and {two} have no jobs.",
   "calendar.freeDayThree": "{one}, {two} and {three} have no jobs.",

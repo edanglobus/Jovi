@@ -32,7 +32,7 @@ export function StartPage({ picture, logo, line, isLeaving = false }: StartPageP
       accessibilityViewIsModal={!isLeaving}
       aria-hidden={isLeaving}
     >
-      <View className="flex-1 items-center justify-center bg-bg-page">
+      <View className="flex-1 items-center justify-center overflow-hidden bg-bg-page">
         <View>
           <View aria-hidden>{picture}</View>
           <View className="absolute -inset-x-16 top-full items-center gap-2.5">

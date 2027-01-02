@@ -632,6 +632,12 @@ export const en = {
   "calendar.assign.busyBody": "{name} has {job} {range}.",
   "calendar.assign.busyBodyTime": "{name} has a job {range}.",
   "calendar.assign.busyShort": "{name} has another job then.",
+  // The owner takes the job themselves (B1017).
+  "calendar.assign.busySelfTitle": "You're busy then",
+  "calendar.assign.busySelfBody": "You have a job {range}.",
+  "calendar.assign.busySelfShort": "You have another job then.",
+  "calendar.assign.takeAnyway": "Take it anyway",
+  "calendar.assign.notNow": "Not now",
   "calendar.assign.freeAt": "Free at {time}",
   "calendar.assign.pickAnother": "Pick another tech",
   "calendar.assign.assignAnyway": "Assign to {name} anyway",
