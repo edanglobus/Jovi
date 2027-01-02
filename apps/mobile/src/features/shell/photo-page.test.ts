@@ -10,7 +10,7 @@ vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
-vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
+vi.mock("../appearance", () => ({ LightClock: "LightClock" }));
 
 const VIEW = {
   close: "Close",
@@ -41,9 +41,9 @@ it("Given a photo opens big, then the X is first, then what it is, the photo, an
   const order = page
     .all()
     .map(({ type }) => type)
-    .filter((type) => ["IconButton", "Image", "StatusBar"].includes(type as string));
+    .filter((type) => ["IconButton", "Image", "LightClock"].includes(type as string));
 
-  expect(order).toEqual(["StatusBar", "IconButton", "Image"]);
+  expect(order).toEqual(["LightClock", "IconButton", "Image"]);
   expect(page.words()).toEqual(expect.arrayContaining([VIEW.title, VIEW.taken, VIEW.hint]));
   expect(page.parts("Image")[0]?.source).toEqual({ uri: VIEW.url });
   const [x] = page.parts("IconButton") as unknown as [{ onPress: () => void }];

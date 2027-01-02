@@ -22,6 +22,7 @@ vi.mock("expo-secure-store", () => ({
   setItem: (key: string, word: string) => void kept.set(key, word),
 }));
 vi.mock("expo-router", async () => (await fake()).expoRouter());
+vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("../brand", () => ({
   MascotStreet: "MascotStreet",
   Scene: "Scene",

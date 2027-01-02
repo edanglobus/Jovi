@@ -1,13 +1,6 @@
 import { tokens } from "@jovi/shared";
 import { Button, FormNote, Input, NewGroups, themed, useColors } from "@jovi/ui";
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
@@ -26,11 +19,12 @@ export function DeleteAccountScreen() {
   return (
     <NewGroups isOn={useIsNewLook()}>
       <SafeAreaView style={ground}>
-        <KeyboardAvoidingView
-          style={ground}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={ground}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
             <Words title={view.title} body={view.body} />
             {view.isLoading ? (
               <ActivityIndicator
@@ -88,7 +82,7 @@ export function DeleteAccountScreen() {
               </Button>
             ) : null}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
     </NewGroups>
   );

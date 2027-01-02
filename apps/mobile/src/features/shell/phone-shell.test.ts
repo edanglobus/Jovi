@@ -218,7 +218,7 @@ describe("sheet and links", () => {
     const sheet = read("../../../packages/ui/src/components/SheetPage.tsx");
 
     expect(form).toContain("<SheetPage");
-    expect(tagOf(sheet, "ScrollView")).toContain("nestedScrollEnabled");
+    expect(tagOf(sheet, "FormScroll")).toContain("nestedScrollEnabled");
   });
 
   it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {
