@@ -66,4 +66,6 @@
 - [x] Given today's jobs, then Booked counts only those not finished yet; a closed one is in Paid so far once it is paid
 - [x] Given tax, then Booked and Paid so far are with tax, one number each; Left for you is before tax, as tax is no one's income
 - [x] Given the web, then the blue card says the same
-- [x] Given tax, then the amount before it is not shown on Today (Edan, 2027-01-02: "None, with tax is enough")
+- [x] Given tax, then the amount before it is not shown on Today (pictures 70 to 72 were turned down; Edan, 2027-01-02:
+      "leave the tax thing")
+- [x] Given $10,000 or more, then the phone's low card leaves the cents out, so each amount stays on one line

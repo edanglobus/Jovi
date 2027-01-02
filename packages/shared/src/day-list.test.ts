@@ -147,4 +147,14 @@ describe("Booked", () => {
     ]);
     expect(dayBooked(totals)).toBe("$325.50");
   });
+
+  it("Given $10,000 or more, then the low card leaves the cents out so the amount stays on one line", () => {
+    const totals = { bookedCents: 5_287_650, leftCents: 999_950, paidCents: 1_000_000 };
+
+    expect(
+      dayNumbers({ totals: totals as Board["totals"], revenueCents: 0 }, { t }).map(
+        ({ value }) => value,
+      ),
+    ).toEqual(["$52,877", "$10,000", "$9,999.50"]);
+  });
 });

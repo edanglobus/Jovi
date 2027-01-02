@@ -68,17 +68,26 @@ export interface DayNumberWords {
  * Booked is what today's jobs that are not finished will bring, with tax (B1004); a closed one is in Paid so far once
  * it is paid. An API from before it counts the finished ones too.
  */
-export const dayBooked = ({ booked, bookedCents }: Board["totals"]): string =>
-  dayMoneyText(booked?.withTaxCents ?? bookedCents);
+const bookedOf = ({ booked, bookedCents }: Board["totals"]): number =>
+  booked?.withTaxCents ?? bookedCents;
+export const dayBooked = (totals: Board["totals"]): string => dayMoneyText(bookedOf(totals));
+
+const paidOf = ({
+  totals: { paidCents },
+  revenueCents,
+}: Pick<Board, "totals" | "revenueCents">): number | null =>
+  paidCents === undefined ? revenueCents : paidCents;
 
 /** What came in, with tax, or null for who may not see it. */
-export function dayPaid({
-  totals,
-  revenueCents,
-}: Pick<Board, "totals" | "revenueCents">): string | null {
-  const { paidCents = revenueCents } = totals;
-  return paidCents === null ? null : dayMoneyText(paidCents);
+export function dayPaid(board: Pick<Board, "totals" | "revenueCents">): string | null {
+  const paid = paidOf(board);
+  return paid === null ? null : dayMoneyText(paid);
 }
+
+/** From here up the cents are left out of the low card: three amounts stand side by side on a phone. */
+const LONG_CENTS = 10_000_00;
+const shortMoney = (cents: number): string =>
+  dayMoneyText(Math.abs(cents) < LONG_CENTS ? cents : Math.round(cents / 100) * 100);
 
 /** Booked, paid so far and left for the owner; the last two only for who may see them. */
 export function dayNumbers(
@@ -86,13 +95,13 @@ export function dayNumbers(
   { t }: Pick<DayTools, "t">,
 ): DayNumberWords[] {
   const { leftCents } = board.totals;
-  const paid = dayPaid(board);
+  const paid = paidOf(board);
   return [
-    { label: t("day.money.booked"), value: dayBooked(board.totals) },
-    ...(paid ? [{ label: t("day.money.paid"), value: paid }] : []),
+    { label: t("day.money.booked"), value: shortMoney(bookedOf(board.totals)) },
+    ...(paid === null ? [] : [{ label: t("day.money.paid"), value: shortMoney(paid) }]),
     ...(leftCents === null
       ? []
-      : [{ label: t("day.money.left"), value: dayMoneyText(leftCents), isTheirs: true }]),
+      : [{ label: t("day.money.left"), value: shortMoney(leftCents), isTheirs: true }]),
   ];
 }
 
