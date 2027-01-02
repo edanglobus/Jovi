@@ -58,6 +58,7 @@ const NAMES = [
   "wifi-off",
   "x",
   "plus",
+  "receipt",
   "minus",
   "search",
   "sliders",

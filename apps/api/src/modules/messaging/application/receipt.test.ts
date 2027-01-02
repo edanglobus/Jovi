@@ -5,7 +5,7 @@
 // wrapped like app.ts wraps it (no send inside a transaction). receipt.db.test.ts runs the real
 // close through createApp.
 // Spec: agent-os/specs/2026-12-19-0135-receipt-email
-import { PRODUCT_NAME } from "@jovi/shared";
+import { type Cents, PRODUCT_NAME } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { createFakeDb } from "../../../platform/db";
 import { createInMemoryEventBus } from "../../../platform/events";
@@ -21,6 +21,7 @@ import {
   readUnsubscribeToken,
   subscribeMessaging,
 } from "../index";
+import { paidLines } from "./receipt";
 
 type EmailFailReason = "rejected" | "not_allowed" | "unavailable";
 
@@ -82,6 +83,7 @@ const sendFacts = (change: Record<string, unknown> = {}) => ({
   number: 1042,
   title: "Lockout",
   amountCents: 37000,
+  lines: null,
   taxCents: 0,
   paymentMethod: "card",
   closedAt: "2026-12-18T03:30:00+00:00",
@@ -287,6 +289,32 @@ const footerOf = (name: string, url: string) =>
     `Privacy: ${PUBLIC_API_URL}/privacy`,
     `Unsubscribe: ${url}`,
   ].join("\n");
+
+// Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1009)
+describe("paidLines", () => {
+  const cents = (amount: number) => amount as Cents;
+  const job = { title: "Lockout", amountCents: cents(25900) };
+
+  it("Given no lines, then it is the job with the whole amount", () => {
+    expect(paidLines({ ...job, lines: null })).toEqual([{ label: "Lockout", value: "$259.00" }]);
+  });
+
+  it("Given a fee and two of a part, then the job's own price, the fee and the part; with no fee there is no fee line", () => {
+    const parts = [{ name: "Deadbolt", quantity: 2, amountCents: cents(7500) }];
+    const lines = { jobCents: cents(13500), serviceFeeCents: cents(4900), parts };
+
+    expect(paidLines({ ...job, lines })).toEqual([
+      { label: "Lockout", value: "$135.00" },
+      { label: "Service fee", value: "$49.00" },
+      { label: "Deadbolt x2", value: "$75.00" },
+    ]);
+    const noFee = { ...lines, serviceFeeCents: cents(0) };
+    expect(paidLines({ ...job, lines: noFee }).map(({ label }) => label)).toEqual([
+      "Lockout",
+      "Deadbolt x2",
+    ]);
+  });
+});
 
 describe("receipt email", () => {
   it('Given a customer with an email and a done job "Lockout" of $370.00 in business "Lock Pros", when JobDone is delivered, then one email goes to that address with subject "Your receipt from Lock Pros", senderName "Lock Pros", and text that greets her and thanks her for choosing Lock Pros', async () => {

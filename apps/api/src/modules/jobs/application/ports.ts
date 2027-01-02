@@ -8,6 +8,7 @@ import type {
   Cents,
   CloseResult,
   Customer,
+  CustomerLines,
   CustomFields,
   Estimate,
   EstimateDecision,
@@ -235,6 +236,8 @@ export interface SavedJobMoney {
   businessName: string;
   techShareCents: number;
   businessShareCents: number;
+  customerLines: CustomerLines | null;
+  parts: PartLine[];
   partsByTechCents: number;
   partsByBusinessCents: number;
   /** B319: when the receipt email went out (ISO UTC); null when none was sent. */
@@ -327,6 +330,8 @@ export interface CloseView extends SplitView {
 export interface CloseMoney {
   amountCents: Cents;
   parts: PartLine[];
+  /** Set by a close only: Mark paid keeps the close's (B1008). */
+  serviceFeeCents?: number | null;
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
   techPercent: number;
@@ -343,6 +348,7 @@ export interface NotPaidClose {
   /** Null: no price yet. */
   amountCents: Cents | null;
   parts: PartLine[];
+  serviceFeeCents: number | null;
   taxBasisPoints: number | null;
   techPercent: number;
   techSharesTax: boolean;

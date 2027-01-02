@@ -35,6 +35,7 @@ const CANCELED_JOB = "0193b6a0-7c00-7000-8000-0000000000d2";
 const OTHER_BUSINESS_JOB = "0193b6a0-7c00-7000-8000-0000000000d3";
 const MISSING_JOB = "0193b6a0-7c00-7000-8000-0000000000d9";
 const RECEIPT_SENT_JOB = "0193b6a0-7c00-7000-8000-0000000000e1";
+const LOWERED_JOB = "0193b6a0-7c00-7000-8000-0000000000e3";
 const OTHER_BUSINESS_RECEIPT_JOB = "0193b6a0-7c00-7000-8000-0000000000e2";
 // As Postgres writes a timestamptz in jsonb; the API answers it as ISO UTC.
 const RECEIPT_SENT_AT_SQL = "2026-12-18T03:31:05.123+00:00";
@@ -122,6 +123,14 @@ const savedMoney: Record<string, ReturnType<typeof saved>> = {
   [CARD_JOB]: saved({ payment_method: "card", paid_to: "business" }),
   [LEFT_TECH_JOB]: saved({ tech_name: null }),
   [PERCENT_40_JOB]: saved({ tech_percent: 40, tech_share_cents: 7000, business_share_cents: 8000 }),
+  // A fee and a priced part, then an amount too low to hold them (B1008).
+  [LOWERED_JOB]: {
+    ...saved(),
+    customer_lines: null,
+    parts: [
+      { name: "Deadbolt", quantity: 1, cost_cents: 2500, paid_by: "tech", customer_cents: 20000 },
+    ],
+  } as ReturnType<typeof saved>,
   [RECEIPT_SENT_JOB]: saved({ receipt_sent_at: RECEIPT_SENT_AT_SQL }),
 };
 
@@ -169,6 +178,14 @@ const moneyOf = async (response: Response) => ((await response.json()) as MoneyA
 const errorOf = async (response: Response) => ((await response.json()) as ApiError).error;
 
 describe("GET /v1/jobs/{jobId}/money (B316)", () => {
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  it("Given the amount is too low for its fee and parts, then no part sold for more than it cost", async () => {
+    const { ask } = setup();
+    const money = await moneyOf(await ask(LOWERED_JOB));
+    expect(money).toMatchObject({ customerLines: null, partsAboveCostCents: 0 });
+    expect(money.parts).toHaveLength(1);
+  });
+
   it("Given a done job of $150, parts $25 paid by the tech, cash, tech percent 35%, when the owner asks for its money, then the answer is 200 with amount 15000, `cash`, paid to `tech`, percent 35, the tech's and the business's names, parts by tech 2500, parts by business 0, tech cut 4375 and business cut 8125", async () => {
     const { ask, db } = setup();
 
@@ -187,6 +204,9 @@ describe("GET /v1/jobs/{jobId}/money (B316)", () => {
         businessPercent: 65,
         techName: "Dani",
         businessName: "Bright Home",
+        customerLines: null,
+        parts: [],
+        partsAboveCostCents: 0,
         partsByTechCents: 2500,
         partsByBusinessCents: 0,
         techCutCents: 4375,
@@ -398,6 +418,9 @@ describe("GET /v1/jobs/{jobId}/money receiptSentAt (B319)", () => {
       businessPercent: 65,
       techName: "Dani",
       businessName: "Bright Home",
+      customerLines: null,
+      parts: [],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       partsByBusinessCents: 0,
       techCutCents: 4375,

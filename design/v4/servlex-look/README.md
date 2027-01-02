@@ -60,6 +60,7 @@ Where a screen is in two sections, the later one in this list wins:
 
 Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, customer places and codes, with its own rules.
 `customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B1002).
+`service-fee/` (2027-01-02) has the service fee, a part's two prices and the receipt without "Done by" (B1008 to B1012).
 
 ## Rules
 

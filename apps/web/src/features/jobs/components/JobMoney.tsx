@@ -1,10 +1,18 @@
 // Money in the job panel (B374, design/v4/side-panel): a done job's saved split as the API sent it
 // (B240), an open job's price and tech share (B296), or only the payment when the split is not theirs.
-import type { JobDetail, JobListItem, NotPaid } from "@jovi/shared";
+import {
+  type ClosedJobMoney,
+  closedJobMoney,
+  type JobDetail,
+  type JobListItem,
+  type JobMoney as JobMoneyRead,
+  type NotPaid,
+} from "@jovi/shared";
 import {
   Button,
   DrawerAmount,
   DrawerFacts,
+  type DrawerLine,
   DrawerLines,
   DrawerNote,
   DrawerSection,
@@ -81,41 +89,71 @@ function Owed({
   );
 }
 
+const linesOf = (rows: ClosedJobMoney["paid"]): DrawerLine[] =>
+  rows.map(({ key, label, value, isTotal }) => ({
+    key,
+    label,
+    value,
+    ...(isTotal && { tone: "strong" as const }),
+  }));
+
 function DoneMoney({
   job,
   toldCents,
   preview,
+  lined,
 }: {
   job: JobListItem;
+  /** With a service fee or a part price (B1011): what the customer paid, and how it splits. */
+  lined: ClosedJobMoney | null;
   toldCents: number | null;
   preview: CorrectionPreviewView;
 }) {
   const money = preview.state === "ready" ? doneMoney(job, preview.preview, toldCents) : null;
   return (
-    <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
-      {preview.state === "loading" ? (
-        <DrawerNote role="status">{t("jobs.money.loading")}</DrawerNote>
+    <>
+      <DrawerSection title={t("jobs.money.title")} aside={money?.who}>
+        {preview.state === "loading" ? (
+          <DrawerNote role="status">{t("jobs.money.loading")}</DrawerNote>
+        ) : null}
+        {preview.state === "error" ? (
+          <DrawerNote
+            role="alert"
+            action={
+              <Button variant="secondary" size="sm" onClick={preview.onRetry}>
+                {t("ui.error.retry")}
+              </Button>
+            }
+          >
+            {t("jobs.money.error")}
+          </DrawerNote>
+        ) : null}
+        {money ? (
+          <>
+            <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
+            <DrawerLines items={lined ? linesOf(lined.paid) : money.lines} />
+          </>
+        ) : null}
+      </DrawerSection>
+      {money && lined ? (
+        <DrawerSection title={t("jobPage.split.title")}>
+          <DrawerLines items={linesOf(lined.split)} />
+          {lined.note ? <DrawerNote>{lined.note}</DrawerNote> : null}
+        </DrawerSection>
       ) : null}
-      {preview.state === "error" ? (
-        <DrawerNote
-          role="alert"
-          action={
-            <Button variant="secondary" size="sm" onClick={preview.onRetry}>
-              {t("ui.error.retry")}
-            </Button>
-          }
-        >
-          {t("jobs.money.error")}
-        </DrawerNote>
-      ) : null}
-      {money ? (
-        <>
-          <DrawerAmount note={money.told}>{money.amount}</DrawerAmount>
-          <DrawerLines items={money.lines} />
-        </>
-      ) : null}
-    </DrawerSection>
+    </>
   );
+}
+
+/** Only of the amount that shows: after a correction one of the two reads comes first. */
+function linedMoney(
+  { jobType, customer }: JobDetail,
+  preview: CorrectionPreviewView,
+  saved: JobMoneyRead | null,
+): ClosedJobMoney | null {
+  if (preview.state !== "ready" || saved?.amountCents !== preview.preview.now.amountCents)
+    return null;
+  return closedJobMoney(saved, { jobName: jobType.name, customerName: customer?.name ?? null }, t);
 }
 
 export function JobMoney({
@@ -125,9 +163,12 @@ export function JobMoney({
   correction,
   share,
   timeZone,
+  saved,
 }: {
   job: JobListItem;
   detail: JobDetail;
+  /** The done job's saved money, with the customer's lines (B1011). */
+  saved: JobMoneyRead | null | undefined;
   /** The person who looks. */
   me: string | null;
   correction: CorrectionView;
@@ -138,7 +179,14 @@ export function JobMoney({
     return <Owed job={job} detail={detail} notPaid={detail.notPaid} {...{ me, timeZone }} />;
   }
   if (correction.shown)
-    return <DoneMoney job={job} toldCents={detail.quotedPriceCents} preview={correction.preview} />;
+    return (
+      <DoneMoney
+        job={job}
+        toldCents={detail.quotedPriceCents}
+        preview={correction.preview}
+        lined={linedMoney(detail, correction.preview, saved ?? null)}
+      />
+    );
   if (job.status === "done") return <Payment job={job} detail={detail} timeZone={timeZone} />;
   return share?.row ? <OpenMoney detail={detail} share={share} row={share.row} /> : null;
 }

@@ -7,11 +7,13 @@ import {
   type CloseBody,
   type ClosePlan,
   centsAsTyped,
+  chargedCents,
   cleanLines,
   customerEmailSchema,
   MAX_CLOSE_CENTS,
   type MethodPick,
   type MoneyParty,
+  needsOwnPrice,
   needsPartsConfirm,
   oneLine,
   type PartDraft,
@@ -44,6 +46,8 @@ export {
 export interface CloseForm extends MethodPick {
   /** The price, before tax. */
   amountText: string;
+  /** The service fee as typed (B1010); empty: none. */
+  feeText: string;
   /** Until it is typed, the price told on the phone shows, also when that is read late. */
   amountTyped: boolean;
   /** Tax in percent as typed (B720); null: not touched, the job's or the business's rate shows. */
@@ -61,6 +65,7 @@ export interface CloseForm extends MethodPick {
 
 export const emptyCloseForm = (): CloseForm => ({
   amountText: "",
+  feeText: "",
   amountTyped: false,
   taxText: null,
   paymentMethod: null,
@@ -105,12 +110,30 @@ const taxPart = ({ taxText }: CloseForm) => {
 export const withTax = (cents: number, rate: number | null | undefined): number =>
   cents + taxOf(cents as Cents, rate);
 
+/** What stands beside the job's price for the customer (B1010). */
+export const extrasOf = ({ feeText, parts }: CloseForm) => ({
+  serviceFeeCents: amountCents(feeText),
+  parts,
+});
+
+/** The price, the fee and the parts with a price of their own, before tax; null: not paid, and nothing typed yet. */
+const chargedOf = (form: CloseForm): number | null =>
+  chargedCents(
+    form.notPaid && form.amountText === "" ? null : amountCents(form.amountText),
+    extrasOf(form),
+  );
+
+/** Not paid, with a fee or a part's price, and no price of the job itself. */
+export const priceMissing = (form: CloseForm): boolean =>
+  needsOwnPrice({ amount: form.amountText, notPaid: form.notPaid }, extrasOf(form));
+
 export const customerPays = (form: CloseForm): number =>
-  withTax(amountCents(form.amountText), taxPart(form).taxBasisPoints);
+  withTax(chargedOf(form) ?? 0, taxPart(form).taxBasisPoints);
 
 /** What the API splits, for the preview and the close. The method is picked. */
 export const doneParts = (form: CloseForm) => ({
-  amountCents: amountCents(form.amountText),
+  amountCents: chargedOf(form) ?? 0,
+  serviceFeeCents: amountCents(form.feeText),
   parts: form.parts,
   paidTo: form.paidTo,
   ...taxPart(form),
@@ -119,6 +142,7 @@ export const doneParts = (form: CloseForm) => ({
 /** A close can send only with an amount and a method, or as not paid, a right tax and no bad email: never a silent no-op. */
 export const canGoOn = (form: CloseForm): boolean =>
   (form.notPaid || (form.amountText !== "" && form.paymentMethod !== null)) &&
+  !priceMissing(form) &&
   !taxInvalid(form) &&
   emailProblem(form.email) === null;
 
@@ -141,10 +165,6 @@ export const pickNotPaid = (form: CloseForm, notPaid: boolean): CloseForm => ({
   ...(notPaid && { other: false, paymentMethod: null }),
 });
 
-/** The price of a close: null when it is not paid and has none yet. */
-const priceOf = ({ amountText, notPaid }: CloseForm): number | null =>
-  notPaid && amountText === "" ? null : amountCents(amountText);
-
 /** The one answer of the question sheet, as the full form would hold it if it opens after all. */
 export const answeredWith = (form: CloseForm, method: PaymentMethod): CloseForm => ({
   ...pickMethod(form, method),
@@ -155,22 +175,34 @@ export const answeredWith = (form: CloseForm, method: PaymentMethod): CloseForm 
 /** A part being typed, before it is added. */
 export interface TypedPart {
   name: string;
+  /** What one cost. */
   price: string;
+  /** What the customer pays for one (B1010); empty: it is inside the job's price. */
+  customerPrice: string;
   paidBy: MoneyParty;
 }
 
-export const noPart = (): TypedPart => ({ name: "", price: "", paidBy: "business" });
+export const noPart = (): TypedPart => ({
+  name: "",
+  price: "",
+  customerPrice: "",
+  paidBy: "business",
+});
 
 /** The name as it is added: one clean line, "" when nothing readable is typed (B552). */
 export const partName = (part: TypedPart): string => oneLine(part.name);
 
 export const isPartTyped = (part: TypedPart): boolean =>
-  partName(part) !== "" || oneLine(part.price) !== "";
+  partName(part) !== "" || oneLine(part.price) !== "" || oneLine(part.customerPrice) !== "";
+
+/** What the customer pays for one, in cents: undefined when left empty, null when it is not a price. */
+export const customerEach = ({ customerPrice }: TypedPart): number | null | undefined =>
+  customerPrice.trim() === "" ? undefined : priceCents(customerPrice);
 
 /** What Close job does: a part that is typed but not added first, then the F4 question, then send. */
 export function nextAction(form: CloseForm, part: TypedPart): "part_waits" | "confirm" | "send" {
   if (isPartTyped(part)) return "part_waits";
-  return needsPartsConfirm(priceOf(form), form.parts) ? "confirm" : "send";
+  return needsPartsConfirm(chargedOf(form), form.parts) ? "confirm" : "send";
 }
 
 export type CloseChoice = { kind: "done"; form: CloseForm } | { kind: "canceled"; reason: string };
@@ -187,7 +219,14 @@ function planOf(businessId: string, form: CloseForm, userId: string | null): Clo
   const { parts, paymentMethod, notPaid, nextTime: nextTimeNote } = form;
   const all = { businessId, ...ownId(userId), nextTimeNote };
   if (notPaid) {
-    return { ...all, amountCents: priceOf(form), parts, paymentMethod: null, ...taxPart(form) };
+    return {
+      ...all,
+      amountCents: chargedOf(form),
+      serviceFeeCents: amountCents(form.feeText),
+      parts,
+      paymentMethod: null,
+      ...taxPart(form),
+    };
   }
   return paymentMethod && { ...all, paymentMethod, ...doneParts(form) };
 }

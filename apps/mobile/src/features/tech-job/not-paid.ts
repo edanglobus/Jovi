@@ -18,8 +18,8 @@ export const splitLater = (whose: WhoseJob): string =>
     : t(`close.notPaid.later.${whose.kind}`);
 
 /** Under Not paid yet on the form. */
-export const notPaidHint = (amountText: string, whose: WhoseJob): string =>
-  amountText === "" ? t("close.notPaid.noPrice") : splitLater(whose);
+export const notPaidHint = (hasPrice: boolean, whose: WhoseJob): string =>
+  hasPrice ? splitLater(whose) : t("close.notPaid.noPrice");
 
 const owedLine = (owedCents: number | null): string =>
   owedCents === null

@@ -4,6 +4,7 @@ import { moneyParties, paymentMethods } from "@jovi/shared";
 import { z } from "zod";
 import type { Db } from "../../../../platform/db";
 import type { JobMoneyOutcome, JobMoneyRepo } from "../../application/ports";
+import { customerLinesRow, partRow } from "./job-close.repo";
 
 const moneyRow = z.object({
   amount_cents: z.int(),
@@ -16,6 +17,8 @@ const moneyRow = z.object({
   business_name: z.string(),
   tech_share_cents: z.int(),
   business_share_cents: z.int(),
+  customer_lines: customerLinesRow,
+  parts: z.array(partRow).default([]),
   parts_by_tech_cents: z.int(),
   parts_by_business_cents: z.int(),
   // B319: Postgres writes "+00:00"; the contract answers ISO UTC ("Z").
@@ -41,6 +44,8 @@ const moneyAnswer = z.discriminatedUnion("outcome", [
         businessName: m.business_name,
         techShareCents: m.tech_share_cents,
         businessShareCents: m.business_share_cents,
+        customerLines: m.customer_lines,
+        parts: m.parts,
         partsByTechCents: m.parts_by_tech_cents,
         partsByBusinessCents: m.parts_by_business_cents,
         receiptSentAt: m.receipt_sent_at,

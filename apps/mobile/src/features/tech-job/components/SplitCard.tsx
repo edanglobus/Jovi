@@ -12,13 +12,16 @@ type SplitLines = Extract<Shown, { kind: "split" }> & { view: PreviewView };
 export function SplitCard({
   view,
   techName,
+  title,
   onRetry,
 }: {
   view: PreviewView;
   techName: string | null;
+  /** Set under the customer's card (B1010), which has the tax and the total: who sees this one. */
+  title?: string;
   onRetry: () => void;
 }) {
-  const now = splitCard(view, techName);
+  const now = splitCard(view, techName, title !== undefined);
   const [last, setLast] = useState<SplitLines | null>(null);
   if (now.kind === "split" && last?.view !== view) setLast({ ...now, view });
   else if (now.kind !== "split" && now.kind !== "loading" && last) setLast(null);
@@ -26,7 +29,7 @@ export function SplitCard({
   const isOld = now.kind === "loading" && last !== null;
   const card = isOld ? last : now;
   if (card.kind === "none") return null;
-  return (
+  const body = (
     <Card aria-live="polite" aria-busy={isOld} style={isOld && styles.old}>
       {card.kind === "split" ? <MoneyLines lines={card.lines} note={card.note} /> : null}
       {card.kind === "loading" ? <FormNote>{t("close.preview.loading")}</FormNote> : null}
@@ -42,6 +45,17 @@ export function SplitCard({
       ) : null}
     </Card>
   );
+  if (title === undefined) return body;
+  return (
+    <View style={styles.titled}>
+      <FormNote>{title}</FormNote>
+      {body}
+    </View>
+  );
 }
 
-const styles = StyleSheet.create({ message: { gap: tokens.space[3] }, old: { opacity: 0.5 } });
+const styles = StyleSheet.create({
+  message: { gap: tokens.space[3] },
+  old: { opacity: 0.5 },
+  titled: { gap: tokens.space[2] },
+});
