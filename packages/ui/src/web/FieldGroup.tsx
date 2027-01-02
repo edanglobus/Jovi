@@ -14,7 +14,7 @@ const CARD =
   "rounded-sheet bg-bg-surface font-sans dark:border dark:border-solid dark:border-border-default";
 /** A line over each row but the first, from where the words start. */
 const LINES =
-  "*:relative *:not-first:before:pointer-events-none *:not-first:before:absolute *:not-first:before:top-0 *:not-first:before:end-4 *:not-first:before:h-px *:not-first:before:bg-border-default";
+  "*:relative *:not-first:before:absolute *:not-first:before:top-0 *:not-first:before:inset-x-4 *:not-first:before:h-px *:not-first:before:bg-border-default";
 
 /** The rows. No clipping: the list of a field lies over the page. */
 export function FieldGroup({ children }: { children: ReactNode }) {
@@ -23,7 +23,7 @@ export function FieldGroup({ children }: { children: ReactNode }) {
       className={cn(
         CARD,
         LINES,
-        "*:not-first:before:start-4 *:not-first:has-[>[data-row-icon]]:before:start-12 [&>*:first-child]:rounded-t-sheet [&>*:last-child]:rounded-b-sheet",
+        "*:not-first:has-[>[data-row-icon]]:before:start-12 [&>*:first-child]:rounded-t-sheet [&>*:last-child]:rounded-b-sheet",
       )}
     >
       {children}
@@ -35,15 +35,16 @@ export function FieldGroup({ children }: { children: ReactNode }) {
 export function SideGroup({ children }: { children: ReactNode }) {
   return (
     <SideFields>
-      <div className={cn(CARD, LINES, "overflow-hidden *:not-first:before:start-4")}>
-        {children}
-      </div>
+      <div className={cn(CARD, LINES, "overflow-hidden")}>{children}</div>
     </SideFields>
   );
 }
 
-/** The car is a job type's picture. */
-type RowIconName = IconName | "car";
+/** These three are not in the web's first load: JobTypeIcon draws them. */
+type LateIconName = "car" | "tag" | "megaphone";
+type RowIconName = IconName | LateIconName;
+const isLate = (name: RowIconName): name is LateIconName =>
+  name === "car" || name === "tag" || name === "megaphone";
 
 const RowIcon = ({ name }: { name: RowIconName }) => (
   <span
@@ -51,7 +52,7 @@ const RowIcon = ({ name }: { name: RowIconName }) => (
     aria-hidden="true"
     className="pointer-events-none absolute start-4 top-0 flex h-11 items-center text-fg-brand"
   >
-    {name === "car" ? <JobTypeIcon name={name} size={20} /> : <Icon name={name} size={20} />}
+    {isLate(name) ? <JobTypeIcon name={name} size={20} /> : <Icon name={name} size={20} />}
   </span>
 );
 
@@ -72,7 +73,7 @@ export function IconField({
   add,
   children,
 }: {
-  icon: IconName;
+  icon: RowIconName;
   /** "Add", at the end while the field is empty and has no focus. */
   add?: string | undefined;
   children: ReactNode;
@@ -220,7 +221,7 @@ export function CountRow({
           aria-describedby={error ? `${id}-line` : undefined}
           value={value}
           onChange={(event) => onValueChange(event.target.value.replace(/\D/g, ""))}
-          className="m-0 box-border h-8 w-10 rounded-control border-0 bg-transparent p-0 text-center font-sans text-body-small font-[600] text-text-primary tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-border-brand"
+          className="m-0 box-border h-8 w-10 rounded-control border-0 bg-transparent p-0 text-center font-sans text-body-small font-[600] text-text-primary tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-focus-ring"
         />
         <button
           type="button"
@@ -274,7 +275,7 @@ export function SwitchRow({
         onCheckedChange={(next) => onCheckedChange(next)}
         className="m-0 box-border flex h-7 w-12 cursor-pointer items-center rounded-full border-0 bg-border-strong p-0.5 outline-none transition-colors focus-visible:ring-4 focus-visible:ring-focus-ring data-checked:bg-status-success motion-reduce:transition-none"
       >
-        <Switch.Thumb className="size-6 rounded-full bg-white shadow-sm transition-transform data-checked:translate-x-5 motion-reduce:transition-none rtl:data-checked:-translate-x-5" />
+        <Switch.Thumb className="size-6 rounded-full bg-white shadow-sm transition-all data-checked:ms-5 motion-reduce:transition-none" />
       </Switch.Root>
       <div className="basis-full empty:hidden">
         <FieldLine id={undefined} hint={undefined} error={error} errorPath={errorPath} />

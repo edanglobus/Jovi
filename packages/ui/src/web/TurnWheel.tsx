@@ -87,7 +87,7 @@ function Column({ label, values, picked, onPick }: Omit<WheelColumn, "id" | "joi
         rest.current = setTimeout(() => turn(Math.round(currentTarget.scrollTop / ROW)), REST);
       }}
       style={{ blockSize: ROW * 3, paddingBlock: ROW }}
-      className="relative box-border w-18 snap-y snap-mandatory overflow-y-auto rounded-control outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-border-brand"
+      className="relative box-border w-18 snap-y snap-mandatory overflow-y-auto rounded-control outline-none [scrollbar-width:none] focus-visible:ring-4 focus-visible:ring-focus-ring"
     >
       {values.map((value, index) => (
         // The column has the keys and the name: this is for the mouse.

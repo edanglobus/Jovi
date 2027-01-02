@@ -36,6 +36,8 @@ const TRADE_ICONS = {
   "car-key": "key-square",
   safe: "vault",
   wrench: "wrench",
+  tag: "tag",
+  megaphone: "megaphone",
 };
 
 const NAMES = [
@@ -83,8 +85,6 @@ const NAMES = [
   "copy",
   "pencil",
   "swap",
-  "tag",
-  "megaphone",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */

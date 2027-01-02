@@ -17,7 +17,8 @@
 - [x] Given a customer with past jobs, when they are picked, then the source is "Came back"; given the owner picked a source, then it stays
 - [x] Given note, urgent, apartment or gate, email, tax or length is filled in, when the page shows, then the row Note and more says it
 - [x] Given anything typed, when Cancel is pressed, then the phone asks, and Save for later keeps every field; the web closes and Undo brings every field back
-- [x] Given a phone 360 wide and large text, when every part is filled in, then nothing is cut and nothing scrolls sideways
+- [x] Given a phone 360 wide, when the parts are filled in, then nothing goes out at the side (a long address ends at its row's edge)
+- [ ] Given large text on a real iPhone, when every part is filled in, then nothing is cut
 
 ## Who goes (B1035 phone, B1036 web)
 

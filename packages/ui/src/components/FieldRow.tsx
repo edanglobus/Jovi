@@ -3,6 +3,7 @@
 import { directionMark } from "@jovi/shared";
 import { type ComponentProps, type ComponentRef, type RefObject, useRef, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
+import type { JobTypeIconName } from "../icons/job-type-names";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
@@ -16,7 +17,7 @@ export type FieldRowProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
   "style" | "editable" | "children" | "placeholderTextColor" | "multiline" | "ref"
 > & {
-  icon: IconName;
+  icon: IconName | JobTypeIconName;
   label: string;
   /** A short line under the value. */
   hint?: string | undefined;

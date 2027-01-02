@@ -15,10 +15,12 @@ import KeyRound from "lucide-react/icons/key-round";
 import KeySquare from "lucide-react/icons/key-square";
 import Lightbulb from "lucide-react/icons/lightbulb";
 import Lock from "lucide-react/icons/lock";
+import Megaphone from "lucide-react/icons/megaphone";
 import Microwave from "lucide-react/icons/microwave";
 import Plug from "lucide-react/icons/plug";
 import Refrigerator from "lucide-react/icons/refrigerator";
 import Snowflake from "lucide-react/icons/snowflake";
+import Tag from "lucide-react/icons/tag";
 import Thermometer from "lucide-react/icons/thermometer";
 import Toilet from "lucide-react/icons/toilet";
 import Vault from "lucide-react/icons/vault";
@@ -57,6 +59,8 @@ const GLYPHS: Record<JobTypeIconName, LucideIcon> = {
   "car-key": KeySquare,
   safe: Vault,
   wrench: Wrench,
+  tag: Tag,
+  megaphone: Megaphone,
 };
 
 /** Decorative: the name next to it carries the meaning. Takes the text color. */
