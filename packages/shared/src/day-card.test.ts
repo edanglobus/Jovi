@@ -124,8 +124,8 @@ describe("what the blue card says", () => {
     expect([dayMoneyText(157500), dayMoneyText(157550)]).toEqual(["$1,575", "$1,575.50"]);
     expect(words({ kind: "allDone", jobs: 8 })).toEqual({
       title: "No jobs ahead",
-      line: "8 jobs done, $1,575.50 booked",
+      line: "8 jobs done, $1,575.50 in all",
     });
-    expect(words({ kind: "allDone", jobs: 1 }).line).toBe("1 job done, $1,575.50 booked");
+    expect(words({ kind: "allDone", jobs: 1 }).line).toBe("1 job done, $1,575.50 in all");
   });
 });

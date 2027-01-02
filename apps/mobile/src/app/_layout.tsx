@@ -87,9 +87,9 @@ export default function RootLayout() {
               <Stack.Screen name="invoice/[jobId]" />
               <Stack.Screen name="past-job/[jobId]" />
               <Stack.Screen name="past-job/fix/[jobId]" options={closeOptions} />
-              <Stack.Screen name="calendar" />
               <Stack.Screen name="choose-jobs" />
               <Stack.Screen name="find" />
+              <Stack.Screen name="more" options={overPageOptions} />
               <Stack.Screen name="insights/index" />
               <Stack.Screen name="insights/techs/[techId]" />
               <Stack.Screen name="insights/parts/[part]" />
@@ -105,7 +105,6 @@ export default function RootLayout() {
                 name="question-line/[jobId]"
                 options={isNewLook ? overPageOptions : {}}
               />
-              <Stack.Screen name="my-schedule" />
               <Stack.Screen name="notifications" />
               <Stack.Screen name="customers/index" />
               <Stack.Screen name="customers/[customerId]" />

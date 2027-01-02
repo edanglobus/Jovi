@@ -106,7 +106,23 @@ async function change(screen: Screen, what: string) {
   (link?.onPress as (() => void) | undefined)?.();
   await screen.settle();
 }
-const REST = ["What is it?", "When?", "Price to say", "Before you go in"];
+const REST = ["What is it?", "When?", "Who goes?"];
+const latest = (screen: Screen) => {
+  const row = screen.nodes().find(({ props }) => props.label === "Lately")?.props;
+  return ((row?.choices ?? []) as { label: string }[]).map(({ label }) => label);
+};
+/** Who can go: a name, its line, and if it is picked. */
+const tiles = (screen: Screen) => {
+  const all = screen.nodes().find(({ type }) => type === "PersonTiles")?.props.tiles ?? [];
+  return (all as { title: string; line: string; picked: boolean }[]).map(
+    ({ title, line, picked }) => [title, line, picked],
+  );
+};
+const button = (screen: Screen) =>
+  screen
+    .nodes()
+    .filter(({ type, props }) => type === "Button" && props.size !== "sm")
+    .at(-1)?.children[0];
 const restOf = (screen: Screen) => {
   const words = screen.words();
   return words.filter((one) => REST.includes(one));
@@ -131,15 +147,16 @@ afterEach(() => {
 });
 
 describe("who is it for", () => {
-  it("Given New job opens, then phone, name and address are fields of their own over the latest customers, and nothing else to fill in", async () => {
+  it("Given New job opens, then phone, name and address are fields of their own over the latest customers, and the whole job shows (B1000)", async () => {
     const screen = await open();
 
     expect(fieldsOf(screen)).toEqual(["", "", ""]);
-    expect(screen.words()).toContain("Lately");
-    expect(rows(screen)).toContainEqual(["Tom Becker", "88 Bay Ridge Pkwy, Brooklyn"]);
-    expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
-    expect(restOf(screen)).toEqual([]);
-    expect(screen.nodes().some(({ type }) => type === "Button")).toBe(false);
+    expect(latest(screen)).toContain("Tom Becker");
+    expect(rows(screen)).toEqual([]);
+    expect(restOf(screen)).toEqual(REST);
+    expect(button(screen)).toBe("Next: phone");
+    const lit = screen.nodes().filter(({ props }) => props.isStart === true);
+    expect(lit.map(({ props }) => props.label)).toEqual(["Phone"]);
   });
 
   it("Given the digits of a phone, then who fits shows by number, the typed part is known, and New customer is first", async () => {
@@ -157,7 +174,9 @@ describe("who is it for", () => {
     ]);
     const typed = screen.nodes().find(({ props }) => props.title === "Tom Becker")?.props.typed;
     expect(typed).toBe("718-555-01");
-    expect(restOf(screen)).toEqual([]);
+    // Nothing under the list moves while it is open.
+    expect(restOf(screen)).toEqual(REST);
+    expect(latest(screen)).toContain("Tom Becker");
   });
 
   it("Given one letter of a name, then nothing is asked and the latest ones that fit stay", async () => {
@@ -176,10 +195,8 @@ describe("who is it for", () => {
     found = [];
 
     await screen.type("Name", "Dan Moss");
-    const during = restOf(screen);
     await pause(screen);
 
-    expect(during).toEqual([]);
     expect(rows(screen).map(([title]) => title)).not.toContain("New customer");
     expect(restOf(screen)).toEqual(REST);
     expect(screen.value("Name")).toBe("Dan Moss");
@@ -194,11 +211,10 @@ describe("who is it for", () => {
     expect(words).toEqual(
       expect.arrayContaining([
         "Tom Becker",
-        "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn",
-        "Mike goes",
+        "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn\n3 past jobs, last $180",
       ]),
     );
-    expect(words).toContain("3 past jobs, last $180");
+    expect(latest(screen)).toEqual([]);
     expect(restOf(screen)).toEqual(REST);
     expect(screen.value("Phone")).toBeUndefined();
   });
@@ -215,7 +231,7 @@ describe("who is it for", () => {
 
     expect([field, typed]).toEqual(["88 Bay Ridge Pkwy, Brooklyn", "88 Bay Ridge Pkwy, Apt 2"]);
     expect(fieldsOf(screen)).toEqual(["", "", ""]);
-    expect(restOf(screen)).toEqual([]);
+    expect(restOf(screen)).toEqual(REST);
   });
 
   it("Given they have a job that is not over, then it says when before a second one is made", async () => {
@@ -291,7 +307,7 @@ describe("who is it for", () => {
     await screen.press("Tom Becker");
     expect(rows(screen)).toContainEqual([
       "Tom Becker",
-      "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn",
+      "718-555-0142\n88 Bay Ridge Pkwy, Brooklyn\n3 past jobs, last $180",
     ]);
   });
 
@@ -300,12 +316,12 @@ describe("who is it for", () => {
     await screen.press("Ann Park");
     await screen.type("Address", "9 m");
     await pause(screen);
-    const during = restOf(screen);
+    const during = rows(screen).map(([title]) => title);
 
     await screen.press("Someone else");
     await screen.press("Tom Becker");
 
-    expect(during).toEqual([]);
+    expect(during).toContain("9 Meisel Ave");
     expect(rows(screen).map(([title]) => title)).not.toContain("9 Meisel Ave");
     expect(restOf(screen)).toEqual(REST);
   });
@@ -345,18 +361,18 @@ describe("the address of someone new", () => {
     return screen;
   };
 
-  it("Given suggestions, then only they show under the fields, and the button says the address comes first; a pressed one fills it in and the rest shows", async () => {
+  it("Given suggestions, then they show under the field, and the button says the address is next; a pressed one fills it in", async () => {
     const screen = await typeAddress();
-    const during = { rest: restOf(screen), rows: rows(screen), words: screen.words() };
+    const during = { rows: rows(screen), button: button(screen) };
 
     await screen.press("9 Meisel Ave");
 
-    expect(during.rest).toEqual([]);
     expect(during.rows).toEqual([
       ["9 Meisel Ave", "Springfield, NJ"],
       ["Use it as I wrote it", "9 m"],
     ]);
-    expect(during.words).toContain("Add the address first");
+    expect(during.button).toBe("Next: address");
+    expect(rows(screen)).toEqual([]);
     expect(screen.value("Address")).toContain("9 Meisel Ave");
     expect(restOf(screen)).toEqual(REST);
   });
@@ -391,50 +407,80 @@ describe("the rest", () => {
     expect(fake.pickers).toEqual([{ when: "scheduled", timeZone: "America/New_York" }]);
   });
 
-  it("Given a job type, then the price row says how long it takes; given a price, then it is one line, with Change", async () => {
+  it("Given a job type, when Price is pressed, then its field opens and says how long the job takes, and what is typed stays there", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
     await screen.press("Lockout");
+    expect(screen.value("Price to say")).toBeUndefined();
+    await screen.press("Price");
     const note = screen.nodes().find(({ props }) => props.label === "Price to say")
       ?.props.labelNote;
 
     await screen.type("Price to say", "150");
 
     expect(note).toBe("about 30 min");
-    expect(rows(screen)).toContainEqual(["$150", "Price to say, about 30 min"]);
-    expect(screen.value("Price to say")).toBeUndefined();
-
-    await change(screen, "the price");
     expect(screen.value("Price to say")).toBe("150");
+    expect(screen.words()).not.toContain("Price");
+    await screen.press("Note");
+    expect(screen.value("Before you go in")).toBe("");
   });
 
-  it("Given who goes, when Change is pressed, then every choice is in one list, and the picked one is said in the row", async () => {
+  it("Given who goes, then each tech says if they are free, and You and Later are there too; a press picks (B1000)", async () => {
+    const dana = { ...mike, id: "0193b6a0-7c00-7000-8000-000000000202", name: "Dana Lee" };
+    const busy = { ...dana, id: "0193b6a0-7c00-7000-8000-000000000203", name: "Chris Ortiz" };
+    const techs = [mike, dana, { ...busy, now: { jobId: "x" } }];
+    const board = ok({ timeZone: "America/New_York", techs, columns: [] });
+    fake.answerWith((route, input) => (route === "getBoard" ? board : answers(route, input)));
     const screen = await open();
-    await screen.press("Tom Becker");
-    expect(rows(screen)).toContainEqual(["Mike goes", "Free now"]);
+    const picked = () =>
+      tiles(screen)
+        .filter(([, , on]) => on)
+        .map(([title]) => title);
+    expect(tiles(screen)).toEqual([
+      ["Everyone free", "Mike and Dana", true],
+      ["Mike", "Free now", false],
+      ["Dana", "Free now", false],
+      ["Chris", "On a job now", false],
+      ["You", "Goes to your jobs", false],
+      ["Later", "No tech yet", false],
+    ]);
 
-    await change(screen, "who goes");
-    expect(screen.words()).toEqual(
-      expect.arrayContaining(["Who goes?", "I'll do it", "Decide later", "Mike Tan"]),
-    );
-    await screen.press("Decide later");
-    await screen.press("Done");
-
-    expect(rows(screen)).toContainEqual(["No tech yet", "Stays under Needs a tech"]);
+    await screen.press("Mike");
+    await screen.press("Dana");
+    expect(picked()).toEqual(["Mike", "Dana"]);
+    await screen.press("Later");
+    expect(picked()).toEqual(["Later"]);
+    await screen.press("Chris");
+    expect(picked()).toEqual(["Chris"]);
+    expect(screen.words()).toContain("Chris is busy now");
   });
 
-  it("Given the only other tech is busy, then the row still says it, with Change", async () => {
+  it("Given the only other tech is busy, then it says nobody is free, and the button asks who goes", async () => {
     const busy = { ...mike, now: { jobId: "x" } };
     const board = ok({ timeZone: "America/New_York", techs: [busy], columns: [] });
     fake.answerWith((route, input) => (route === "getBoard" ? board : answers(route, input)));
     const screen = await open();
     await screen.press("Tom Becker");
-    expect(rows(screen)).toContainEqual([
-      "Nobody is free now",
-      "Pick someone anyway, or decide later",
-    ]);
-    await change(screen, "who goes");
-    expect(screen.words()).toContain("Who goes?");
+    await screen.press("Lockout");
+    expect(screen.words()).toContain("Nobody is free now");
+    expect(button(screen)).toBe("Next: who goes?");
+    await screen.press("Mike");
+    expect(button(screen)).toBe("Send to Mike");
+  });
+
+  it("Given what is said so far, then a line over the button says the job back", async () => {
+    const screen = await open();
+    const line = () => {
+      const note = screen.nodes().find(({ props }) => props.align === "center");
+      return `${note?.props.lead ?? ""}${note?.children.join("") ?? ""}`;
+    };
+    expect(line()).toBe("A job for now. Fill it in any order.");
+    await screen.press("Tom Becker");
+    expect(line()).toBe("Tom Becker, now");
+    await screen.press("Lockout");
+    expect(line()).toBe("Lockout, Tom Becker, now");
+    await screen.press("Tomorrow, 8:00 AM");
+    expect(line()).toBe("Lockout, Tom Becker, tomorrow, 8:00 AM");
   });
 
   it("Given the techs can't be read, then it says so, with Try again", async () => {
@@ -450,7 +496,7 @@ describe("the rest", () => {
   it("Given More, then Urgent is first and the rest is in one card", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
-    await screen.press("Add email, source or tax");
+    await screen.press("More");
 
     const words = screen.words();
     const at = [
@@ -493,16 +539,15 @@ describe("the rest", () => {
   it("Given a part is missing, then the one button says which; at the end it sends the job for the picked time", async () => {
     const screen = await open();
     await screen.press("Tom Becker");
-    const buttons = () => screen.nodes().filter(({ type }) => type === "Button");
-    const first = buttons().map(({ children }) => children[0]);
+    const first = button(screen);
 
     await screen.press("Lockout");
     await screen.press("Tomorrow, 8:00 AM");
     await pause(screen);
-    const last = String(buttons().at(-1)?.children[0]);
+    const last = String(button(screen));
     await screen.press(last);
 
-    expect(first).toEqual(["Pick the job first"]);
+    expect(first).toBe("Next: what is it?");
     expect(last).toBe("Send to Mike");
     expect(fake.bodies("createJob")[0]).toMatchObject({
       phone: "+17185550142",

@@ -1,9 +1,9 @@
 // Spec: agent-os/specs/2026-12-27-0200-phone-getting-around (B820): the way back on real pages.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeRoutes, leave, never, open, type Page, seen, start } from "../../../test/screen.fake";
+import CalendarRoute from "../../app/(tabs)/calendar";
 import TechBalanceRoute from "../../app/balances/[businessId]/[techId]";
 import BusinessRoute from "../../app/business/[businessId]";
-import CalendarRoute from "../../app/calendar";
 import CustomersRoute from "../../app/customers";
 import HelpRoute from "../../app/help";
 import HistoryRoute from "../../app/history";
@@ -153,13 +153,13 @@ const PAGES: Row[] = [
     parent: "Business",
     href: `/business/${A}`,
   },
-  { page: "Help", route: HelpRoute, title: "Help", parent: "Me", href: "/me" },
+  { page: "Help", route: HelpRoute, title: "Help", parent: "Settings", href: "/me" },
   {
     page: "Business",
     route: BusinessRoute,
     params: { businessId: A },
     title: null,
-    parent: "Me",
+    parent: "Settings",
     href: "/me",
   },
   {
@@ -178,7 +178,7 @@ const PAGES: Row[] = [
     parent: "Jobs",
     href: "/jobs",
   },
-  { page: "Customers", route: CustomersRoute, title: "Customers", parent: "Me", href: "/me" },
+  { page: "Customers", route: CustomersRoute, title: "Customers", parent: "Settings", href: "/me" },
 ];
 
 const frame = (page: Page) =>

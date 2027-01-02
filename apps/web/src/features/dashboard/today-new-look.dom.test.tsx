@@ -937,7 +937,7 @@ describe("Today in the new look: a quiet day and trouble", () => {
 
     const words = wordsOf(host);
     expect(words).toContain("No jobs today When a customer calls, press New job.");
-    expect(words).toMatch(/jobs today 0 .*booked today \$0 .*paid so far \$0/);
+    expect(words).toMatch(/jobs today 0 .*booked \$0 .*paid so far \$0/);
     expect(wordsOf(host.querySelector('[aria-label="Show only"]'))).toBe(
       "Needs a tech 0 Accepted 0 On the way 0 Arrived 0 Done 0",
     );
@@ -1086,7 +1086,7 @@ describe("Today in a phone's window", () => {
     expect(pageButton("Needs a tech, 1 job")).toBeTruthy();
     expect(pageButton("Under way, 2 jobs")).toBeTruthy();
     expect(words).toContain("Booked $1,575 Paid so far $335 Left for you $977");
-    expect(words).not.toContain("booked today");
+    expect(words).not.toContain("paid so far");
     expect(team()).toBeNull();
   });
 
@@ -1128,7 +1128,7 @@ describe("Today in a phone's window", () => {
     expect(row("Nina Patel")).toBeUndefined();
     expect(row("Lucy Hale")).toBeTruthy();
     await press(pageButton("Done, 0 jobs"));
-    expect(wordsOf(host)).toContain("No jobs here now.");
+    expect(wordsOf(host)).toContain("No jobs done yet Closed jobs come here");
     await press(pageButton("Done, 0 jobs"));
     expect(row("Nina Patel")).toBeTruthy();
   });

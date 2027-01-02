@@ -15,7 +15,7 @@ import {
   signInAs,
   start,
 } from "../../../test/screen.fake";
-import ScheduleRoute from "../../app/my-schedule";
+import ScheduleRoute from "../../app/(tabs)/my-schedule";
 
 vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());

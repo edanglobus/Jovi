@@ -145,7 +145,7 @@ describe("the blue card", () => {
     const all = { ...totals, jobs: 3, done: 3, bookedCents: 157_500 };
     expect(cardOf({ closed: [done], totals: all })).toMatchObject({
       title: "No jobs ahead",
-      line: "3 jobs done, $1,575 booked",
+      line: "3 jobs done, $1,575 in all",
     });
     expect(cardOf({}).title).toBe("No jobs today");
     expect(cardOf({}, { businesses: without("job.create") }).line).toBeUndefined();

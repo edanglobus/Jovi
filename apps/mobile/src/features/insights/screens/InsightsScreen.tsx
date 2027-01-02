@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { newJobRoute } from "../../new-job";
+import { usePageBack } from "../../shell";
 import { FirstJobs } from "../components/FirstJobs";
 import { OwnerCards } from "../components/OwnerCards";
 import { OwnPayPage, WaitingWords } from "../components/OwnPayPage";
@@ -25,7 +26,7 @@ function Insights({ userId, access }: { userId: string; access: InsightsAccess |
   return (
     <OwnPayPage
       title={t("insights.title")}
-      back={{ label: t("tabs.money"), onPress: () => router.dismissTo("/money") }}
+      back={usePageBack({ label: t("tabs.money"), href: "/money" })}
       stepper={
         month && {
           steps: month,

@@ -88,7 +88,6 @@ export function NewJobForm({
   const types = jobTypes.data ?? [];
   const isNewLook = useIsNewLook();
   const whoPart = useWhoPart(form);
-  const isFinding = isNewLook && whoPart.isFinding;
 
   const hasOpenJob = form.openJob;
   useEffect(() => {
@@ -103,14 +102,15 @@ export function NewJobForm({
       case "address":
         return address.current?.focus();
       case "jobType":
-        return types.length > 0 ? setSheet("types") : goTo("jobType");
+        // In the new look the page moves there: the usual ones are on it.
+        return types.length > 0 && !isNewLook ? setSheet("types") : goTo("jobType");
       case "questions":
         goTo("jobType");
         return form.showProblems();
       case "time":
         return form.showProblems();
       case "who":
-        return isNewLook ? setSheet("techs") : goTo("who");
+        return goTo("who");
     }
   };
   // The job is made, or nothing is typed: there is nothing to ask.
@@ -130,24 +130,20 @@ export function NewJobForm({
         title={t("newJob.title")}
         // An empty form has no draft to keep.
         titleEnd={form.isBlank || isNewLook ? undefined : draftWords(form.saveFailed).titleEnd}
-        // Also once the rest shows, so the fields stay where they are.
-        {...(isNewLook && whoPart.part === "fields" && { subtitle: t("newJob.find.label") })}
+        isForm
         action={{
           label: t(isNewLook ? "newJob.cancel" : "newJob.close"),
           onPress: close,
           disabled: form.sending,
         }}
         footer={
-          // Nothing to go on with before it is said who it is for; the job may be made already.
-          isFinding && !form.assign && !form.offers ? undefined : (
-            <NewJobFooter
-              form={form}
-              isNewLook={isNewLook}
-              onNext={goOn}
-              onFinishLater={() => void finishLater()}
-              onClose={onClose}
-            />
-          )
+          <NewJobFooter
+            form={form}
+            isNewLook={isNewLook}
+            onNext={goOn}
+            onFinishLater={() => void finishLater()}
+            onClose={onClose}
+          />
         }
         ground="page"
         scrollRef={scroll}

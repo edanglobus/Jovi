@@ -158,7 +158,7 @@ export function quietTech(
       line: isTaking ? t("techDay.tomorrowLine", { place }) : place,
     };
   }
-  if (!isTaking) return { title: t("day.tech.off"), line: t("techDay.offLine") };
+  if (!isTaking) return { title: t("day.quiet"), line: t("techDay.offLine") };
   return done > 0
     ? { title: t("day.quietMore"), line: t("day.quietLine") }
     : { title: t("nothingToday.title"), line: t("techDay.quietLine") };

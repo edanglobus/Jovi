@@ -1,7 +1,7 @@
 // Who the job is for in the new look: phone, name and address as fields of their own, in any order (B998), with the
 // customers who fit under them, then a card with what the business knows of the one who is picked.
 import { isTooShortToAsk } from "@jovi/shared";
-import { FormNote, GroupCard, ListRow, space, TextLink } from "@jovi/ui";
+import { ChoiceChips, DropList, FormNote, GroupCard, ListRow, space, TextLink } from "@jovi/ui";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -37,7 +37,7 @@ function foundFor({ draft, latest, matches }: NewJobForm) {
 
 /** Which part shows: the three fields, or the card of who was found; and whether the rest of the job waits. */
 export function useWhoPart(form: NewJobForm) {
-  const { draft, customer, canSeeCustomers, isNewCustomer, isLookingUp } = form;
+  const { draft, customer, canSeeCustomers, isNewCustomer, isLookingUp, latest } = form;
   // Said by a press stays; found by a number goes with that number.
   const [asNew, setNew] = useState<"said" | "found" | null>(null);
   const isNew = asNew !== null;
@@ -61,13 +61,12 @@ export function useWhoPart(form: NewJobForm) {
     if (isBlank) setNew(null);
   }, [isBlank]);
   const isOver = isNew || isKnown || !canSeeCustomers;
-  const found = isOver ? null : foundFor(form);
-  const isWaiting = found !== null && (form.isSearching || (isLookingUp && !draft?.street));
+  const found = isOver || isBlank ? null : foundFor(form);
   return {
     part: isKnown ? ("known" as const) : ("fields" as const),
     found: found && found.shown.length > 0 ? found : null,
-    /** Nothing else is asked yet: nobody is said, or there are customers to pick from. */
-    isFinding: found !== null && (isBlank || isWaiting || found.shown.length > 0),
+    /** In a row to press. They stay while more is typed, so nothing under them moves. */
+    latest: isKnown || isNew || !canSeeCustomers ? [] : latest,
     isNew,
     pick: (one: NewJobForm["latest"][number]) => {
       setPicked(true);
@@ -93,13 +92,30 @@ export function WhoIsIt({ form, draft, fields, who }: Props & { who: WhoPart }) 
     return <Known form={form} draft={draft} fields={fields} onChange={who.someoneElse} />;
   }
   return (
-    <NewCustomer
-      form={form}
-      draft={draft}
-      fields={fields}
-      isAsked={who.isNew}
-      found={<Found form={form} who={who} />}
-    />
+    <>
+      <NewCustomer
+        form={form}
+        draft={draft}
+        fields={fields}
+        isAsked={who.isNew}
+        found={who.found && { by: who.found.by, list: <Found form={form} who={who} /> }}
+      />
+      {who.latest.length > 0 ? (
+        <ChoiceChips
+          label={t("newJob.lately")}
+          choices={who.latest.map((one) => {
+            const label = customerTitle(one);
+            return { value: one.id, label, avatar: label };
+          })}
+          picked={null}
+          onPick={(id) => {
+            const one = who.latest.find((customer) => customer.id === id);
+            if (one) who.pick(one);
+          }}
+          oneLine
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -109,33 +125,35 @@ function Found({ form, who }: { form: NewJobForm; who: WhoPart }) {
   const { typed, shown, by } = found;
   const { more } = form.matches;
   return (
-    <>
-      <GroupCard title={typed === "" ? t("newJob.lately") : undefined}>
-        {/* First: most calls are from someone new (Edan, 2027-01-01). A street's own list has this already. */}
-        {typed !== "" && by !== "address" ? (
-          <ListRow
-            icon="plus"
-            title={t("newJob.find.new")}
-            line={typed}
-            picked={false}
-            isFound
-            onPress={who.sayNew}
-          />
-        ) : null}
-        {shown.map((one) => (
-          <ListRow
-            key={one.id}
-            title={customerTitle(one)}
-            line={findLine(one, by)}
-            typed={typed}
-            picked={false}
-            isFound
-            onPress={() => who.pick(one)}
-          />
-        ))}
-      </GroupCard>
-      {more > 0 ? <FormNote>{t("newJob.match.more", { count: more })}</FormNote> : null}
-    </>
+    <DropList>
+      {/* First: most calls are from someone new (Edan, 2027-01-01). A street's own list has this already. */}
+      {by !== "address" ? (
+        <ListRow
+          icon="plus"
+          title={t("newJob.find.new")}
+          line={typed}
+          picked={false}
+          isFound
+          onPress={who.sayNew}
+        />
+      ) : null}
+      {shown.map((one) => (
+        <ListRow
+          key={one.id}
+          title={customerTitle(one)}
+          line={findLine(one, by)}
+          typed={typed}
+          picked={false}
+          isFound
+          onPress={() => who.pick(one)}
+        />
+      ))}
+      {more > 0 ? (
+        <View key="more" style={styles.more}>
+          <FormNote>{t("newJob.match.more", { count: more })}</FormNote>
+        </View>
+      ) : null}
+    </DropList>
   );
 }
 
@@ -148,6 +166,8 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
     errors.address !== undefined ||
     isPickingAddress(form) ||
     (customer !== null && draft.street === "");
+  const past =
+    customer && (customer.pastJobCount === 0 ? t("newJob.found.new") : customerNote(customer));
   // Once touched it stays a field: it must not go away under the person's hands.
   const kept = {
     ...form,
@@ -168,7 +188,8 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
       <GroupCard>
         <ListRow
           title={draft.customerName}
-          line={[draft.phone, isField ? "" : draft.street].filter(Boolean).join("\n")}
+          avatar={draft.customerName}
+          line={[draft.phone, isField ? "" : draft.street, past].filter(Boolean).join("\n")}
           end={
             // First the address, as the customer is mostly the right one; then somebody else.
             <TextLink
@@ -180,19 +201,12 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
           }
         />
       </GroupCard>
-      {customer ? (
-        <View style={styles.note}>
-          <FormNote>
-            {customer.pastJobCount === 0 ? t("newJob.found.new") : customerNote(customer)}
-          </FormNote>
-        </View>
-      ) : null}
       {isField ? <AddressCard form={kept} draft={draft} input={fields.address} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  part: { gap: space.md },
-  note: { paddingHorizontal: space.xs },
+  part: { gap: space.sm, zIndex: 1 },
+  more: { padding: space.md },
 });

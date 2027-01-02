@@ -2,7 +2,7 @@
 import type { MySchedule, NotificationSetting, ScheduleJob } from "@jovi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bad, fakeRoutes, good, leave, open, seen, start } from "../../../test/screen.fake";
-import ScheduleRoute from "../../app/my-schedule";
+import ScheduleRoute from "../../app/(tabs)/my-schedule";
 
 vi.mock("expo-status-bar", () => ({ StatusBar: "StatusBar" }));
 vi.mock("react", async () => (await import("../../../test/screen.fake")).react());

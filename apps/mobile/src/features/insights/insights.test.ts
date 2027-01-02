@@ -30,7 +30,14 @@ import {
   SAFE,
   threeJobs,
 } from "./fake-owner";
-import { insightsAccess, insightsLookBack, insightsPage, partOf, partPage } from "./insights";
+import {
+  insightsAccess,
+  insightsLookBack,
+  insightsPage,
+  monthSoFar,
+  partOf,
+  partPage,
+} from "./insights";
 import { myMonthLookBack } from "./my-month";
 
 // For the one test that opens the page; the others only call insights.ts.
@@ -95,6 +102,13 @@ const numberOf = (data: OwnerInsights, label: string) =>
 const december = decemberValue();
 
 describe("Insights", () => {
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B997)
+  it("Given the row in More, then it is the same amount as the first card; refused or not read yet, nothing", () => {
+    const read = { errorCode: null, isPending: false };
+    expect(monthSoFar({ ...read, data: december })).toBe("$10,474 this month");
+    expect(monthSoFar({ ...read, data: undefined, isPending: true })).toBeNull();
+  });
+
   it("Given Insights, then the first card is what the owner kept", () => {
     const [firstCard] = Object.entries(cards(december)).filter(
       ([, one]) => one && typeof one === "object",

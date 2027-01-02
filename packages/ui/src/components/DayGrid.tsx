@@ -58,7 +58,6 @@ export type DayGridProps = {
   now: number | null;
   columns: readonly DayGridColumn[];
   before?: ReactNode;
-  after?: ReactNode;
   bottomInset?: number;
 };
 
@@ -76,7 +75,6 @@ export function DayGrid({
   now,
   columns,
   before,
-  after,
   bottomInset = 0,
 }: DayGridProps) {
   const { bg } = useColors();
@@ -158,7 +156,6 @@ export function DayGrid({
             </View>
           </Animated.ScrollView>
         </View>
-        {after ? <View className="gap-4 px-4 pt-4">{after}</View> : null}
       </ScrollView>
     </View>
   );

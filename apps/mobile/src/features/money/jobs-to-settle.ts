@@ -5,6 +5,7 @@ import {
   businessClock,
   type Cents,
   DEFAULT_LOCALE,
+  dayMoneyText,
   formatDay,
   formatMoney,
   getJobsToSettle,
@@ -51,6 +52,15 @@ export type SettleLook = {
   /** The person's actions in this business. */
   actions: readonly string[];
 };
+
+/** What waits in Money over every business the person owns. */
+export function moneyWaiting(lists: readonly JobsToSettle[]) {
+  const cents = lists.reduce((sum, { totals }) => sum + (totals.customersOweCents ?? 0), 0);
+  return {
+    isWaiting: lists.some((list) => !isAllSettled(list)),
+    toCollect: cents > 0 ? t("more.toCollect", { amount: dayMoneyText(cents) }) : null,
+  };
+}
 
 /** The row in Money that opens the list. */
 export function toSettleRow(list: JobsToSettle | Refused | undefined): {

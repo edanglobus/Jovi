@@ -6,6 +6,7 @@ export { EarnedThisWeek } from "./components/EarnedThisWeek";
 export { MyMonthTab } from "./components/MyMonthTab";
 export type { EarnedToday } from "./earned-today";
 export { useEarnedToday } from "./hooks/use-earned-today";
+export { useMonthSoFar } from "./hooks/use-month-so-far";
 export { insightsLookBack } from "./insights";
 export { myMonthLookBack } from "./my-month";
 export { CallAgainScreen } from "./screens/CallAgainScreen";

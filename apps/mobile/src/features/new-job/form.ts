@@ -284,7 +284,7 @@ export function withPhone(
  * Is something typed in the part under one link? New job shows Price by itself; a tech's Add a job
  * (`isOwn`) has it in that part.
  */
-const hasMore = ({ price, ...draft }: NewJobDraft, isOwn: boolean): boolean =>
+export const hasMore = ({ price, ...draft }: NewJobDraft, isOwn = false): boolean =>
   hasMoreValue({ ...draft, email: draft.customerEmail, ...(isOwn && { price }) });
 
 /** Open when it was pressed open; before any press, only with something typed in it. */

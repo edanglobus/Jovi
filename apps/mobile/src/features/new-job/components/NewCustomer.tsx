@@ -7,7 +7,7 @@ import {
   lacksStreetNumber,
   placeSearchText,
 } from "@jovi/shared";
-import { GroupCard, InputRow, ListRow, space } from "@jovi/ui";
+import { DropList, FieldBox, ListRow, space } from "@jovi/ui";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -34,13 +34,15 @@ export function NewCustomer({
   fields?: CustomerFields;
   /** They are new: the keyboard goes on to what is still to be said. */
   isAsked?: boolean;
-  /** The customers to pick from, under the fields. */
-  found?: ReactNode;
+  /** The customers to pick from, under the field they were found by. */
+  found?: { by: "phone" | "name" | "address"; list: ReactNode } | null;
 }) {
   const { errors } = form;
   const name = useRef<FieldRef>(null);
   const isWhole = lookupPhone(draft.phone) !== null;
   const isNamed = draft.customerName !== "";
+  const isBlank = draft.phone === "" && !isNamed && draft.street === "";
+  const under = (field: "phone" | "name" | "address") => (found?.by === field ? found.list : null);
   // A phone's number pad has no Next key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once they turn out to be new
   useEffect(() => {
@@ -52,35 +54,37 @@ export function NewCustomer({
   const address = useAddress({ form, draft, input: fields?.address });
   return (
     <View style={styles.part}>
-      <GroupCard>
-        <InputRow
-          ref={fields?.phone}
-          icon="phone"
-          label={t("newJob.phone")}
-          placeholder={t("newJob.phone.placeholderFull")}
-          value={draft.phone}
-          onChangeText={(text) => form.typePhone(phoneFieldText(text))}
-          hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : undefined}
-          error={errors.phone}
-          keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          ltr
-        />
-        <InputRow
-          ref={name}
-          icon="user"
-          label={t("newJob.name")}
-          placeholder={t("newJob.name.placeholder")}
-          value={draft.customerName}
-          onChangeText={(value) => form.update("customerName", value)}
-          error={errors.customerName}
-          textContentType="name"
-          autoCapitalize="words"
-        />
-        {address.field}
-      </GroupCard>
-      {found}
-      {address.list}
+      <FieldBox
+        ref={fields?.phone}
+        isStart={isBlank}
+        isDone={isWhole}
+        icon="phone"
+        label={t("newJob.phone")}
+        placeholder={t("newJob.phone.placeholderFull")}
+        value={draft.phone}
+        onChangeText={(text) => form.typePhone(phoneFieldText(text))}
+        hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : undefined}
+        error={errors.phone}
+        keyboardType="phone-pad"
+        textContentType="telephoneNumber"
+        ltr
+      />
+      {under("phone")}
+      <FieldBox
+        ref={name}
+        isDone={isNamed}
+        icon="user"
+        label={t("newJob.name")}
+        placeholder={t("newJob.name.placeholder")}
+        value={draft.customerName}
+        onChangeText={(value) => form.update("customerName", value)}
+        error={errors.customerName}
+        textContentType="name"
+        autoCapitalize="words"
+      />
+      {under("name")}
+      {address.field}
+      {under("address") ?? address.list}
     </View>
   );
 }
@@ -96,7 +100,7 @@ export function AddressCard(props: AddressProps) {
   const { field, list } = useAddress(props);
   return (
     <View style={styles.part}>
-      <GroupCard>{field}</GroupCard>
+      {field}
       {list}
     </View>
   );
@@ -131,8 +135,7 @@ function useAddress({ form, draft, input }: AddressProps) {
   };
   return {
     field: (
-      <InputRow
-        key="address"
+      <FieldBox
         ref={input}
         icon="map"
         label={t("newJob.address")}
@@ -143,12 +146,13 @@ function useAddress({ form, draft, input }: AddressProps) {
         onBlur={() => setFocused(false)}
         hint={hint}
         error={errors.address}
+        isDone={draft.street !== "" && !isTown && rows.length === 0}
         textContentType="fullStreetAddress"
       />
     ),
     list:
       rows.length === 0 ? null : (
-        <GroupCard>
+        <DropList>
           {rows.map((row) => (
             <ListRow
               key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${row.text}`}
@@ -169,7 +173,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               onPress={keepAsTyped}
             />
           ) : null}
-        </GroupCard>
+        </DropList>
       ),
   };
 }
@@ -184,5 +188,6 @@ function addressWords(row: AddressRow): { title: string; line?: string } {
 }
 
 const styles = StyleSheet.create({
-  part: { gap: space.md },
+  // Over the rest of the page, for the lists that lie on it.
+  part: { gap: space.sm, zIndex: 1 },
 });

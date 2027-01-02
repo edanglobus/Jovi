@@ -371,7 +371,7 @@ export const en = {
   "dashboard.day.findCustomer": "Find a customer",
   "dashboard.day.addAt": "Add a job at {time}",
   "dashboard.day.pressHour": "Press an hour to add a job.",
-  "dashboard.day.booked": "booked today",
+  "dashboard.day.booked": "booked",
   "dashboard.day.paid": "paid so far",
   "dashboard.day.onMyWay": "On my way",
   "dashboard.day.imHere": "I'm here",

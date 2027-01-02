@@ -1082,12 +1082,15 @@ export {
 } from "./day-card";
 // The day on a phone, in both apps (B951).
 export {
+  type DayNumberWords,
   type DayRowOf,
   type DayRowWords,
   type DayTile,
   type DayTileId,
+  dayBooked,
   dayNumbers,
   dayOwnRowWords,
+  dayPaid,
   dayRowTime,
   dayRowWords,
   dayTileSteps,
