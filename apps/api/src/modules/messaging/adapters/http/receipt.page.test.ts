@@ -40,6 +40,7 @@ const found = (change: Record<string, unknown> = {}) => ({
   address: "412 7th Ave, Park Slope",
   title: "Lockout",
   amountCents: 37000,
+  lines: null,
   taxBasisPoints: 0,
   taxCents: 0,
   paymentMethod: "cash",
@@ -250,6 +251,37 @@ describe("receipt page", () => {
 
     expect(shownText(html)).toContain("$400.00");
     expect(html).not.toContain("$370.00");
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1009)
+  it("Given a fee and parts with a customer price, then the page says each on its line and the total, and never a cost the database might send", async () => {
+    const { app } = setup({
+      answer: found({
+        amountCents: 25900,
+        lines: {
+          jobCents: 13500,
+          serviceFeeCents: 4900,
+          parts: [
+            {
+              name: "Deadbolt <b>",
+              quantity: 2,
+              amountCents: 7500,
+              costCents: 4012,
+              paidBy: "tech",
+            },
+          ],
+        },
+      }),
+    });
+
+    const { html } = await open(app, goodToken());
+    const text = shownText(html);
+
+    for (const line of ["Lockout $135.00", "Service fee $49.00", "$75.00", "Total paid $259.00"]) {
+      expect(text.replace(/\s+/g, " ")).toContain(line);
+    }
+    expect(html).toContain("Deadbolt &lt;b&gt; x2");
+    expect(html).not.toContain("40.12");
   });
 
   // Spec: agent-os/specs/2026-12-26-0900-tax-on-top (B718)

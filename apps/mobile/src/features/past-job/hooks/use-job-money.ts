@@ -9,7 +9,17 @@ import { jobMoneyQuery, moneyCard } from "../past-job";
 export function useJobMoney(
   businessId: string,
   jobId: string,
-  { toldCents, hasMoney }: { toldCents: number | null; hasMoney: boolean },
+  {
+    toldCents,
+    hasMoney,
+    ...names
+  }: {
+    toldCents: number | null;
+    hasMoney: boolean;
+    /** For the customer's own lines (B1010). */
+    jobName: string;
+    customerName: string | null;
+  },
 ) {
   const read = jobMoneyQuery(api, { jobId, businessId });
   const query = useQuery({ ...read, enabled: hasMoney, queryFn: () => orRefused(read.queryFn) });
@@ -22,6 +32,7 @@ export function useJobMoney(
         data,
       },
       toldCents,
+      names,
     ),
     /** Null while loading or failed. */
     data: data ?? null,

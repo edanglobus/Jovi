@@ -21,6 +21,8 @@ const refusals: Record<CloseError, () => AppError> = {
     conflict("job_tech_changed", "Another tech has this job now. Read the job again"),
   invoice_paid: () =>
     conflict("invoice_paid", "The customer paid this job's invoice. Close it as paid"),
+  lines_above_amount: () =>
+    conflict("lines_above_amount", "The service fee and the parts are more than the whole amount"),
   parts_above_amount_not_confirmed: () =>
     conflict(
       "parts_above_amount_not_confirmed",

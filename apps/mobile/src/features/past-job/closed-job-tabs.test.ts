@@ -272,6 +272,49 @@ describe("a closed job", () => {
     expect(page.parts("PhotoFullScreen")).toEqual([expect.objectContaining({ zoom: 1 })]);
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1010)
+  it("Given a service fee and a part with a price, then Money says the customer's lines, then the cost and the shares", async () => {
+    const lined = {
+      ...money,
+      customerLines: {
+        jobCents: 9_600,
+        serviceFeeCents: 4_900,
+        parts: [{ name: "Deadbolt", quantity: 1, customerCents: 7_500 }],
+      },
+      parts: [
+        {
+          name: "Deadbolt",
+          quantity: 1,
+          costCents: 2_000,
+          customerCents: 7_500,
+          paidBy: "tech",
+        },
+      ],
+      partsAboveCostCents: 5_500,
+    };
+    const { page, tab, facts } = await openClosed(
+      {},
+      { getJobMoney: () => good({ money: lined }) },
+    );
+    await tab("money");
+
+    expect(facts().slice(0, 7)).toEqual([
+      ["Lock change", "$96.00"],
+      ["Service fee", "$49.00"],
+      ["Deadbolt", "$75.00"],
+      ["Maria paid, cash", "$220.00"],
+      ["Deadbolt cost, back to Dani", "-$20.00"],
+      ["Dani's share (35%)", "$50.00"],
+      ["Your share (65%)", "$130.00"],
+    ]);
+    expect(page.words()).toEqual(
+      expect.arrayContaining([
+        "How it splits",
+        "Deadbolt sold for $55 more than it cost. That is split too.",
+      ]),
+    );
+  });
+
   it("Given no parts and no photo, then the tab says so for each", async () => {
     const none = { ...money, partsByTechCents: 0 };
     const { page, tab } = await openClosed({}, { getJobMoney: () => good({ money: none }) });

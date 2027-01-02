@@ -72,7 +72,13 @@ function CloseOnPage({
     return owner && close.money ? (
       <OwnerClosed lines={ownerClosedLines(close, owner.tech.name)} onDone={leave} />
     ) : (
-      <Closed summary={closedSummary(close)} number={page.number} whose={whose} onDone={leave} />
+      <Closed
+        summary={closedSummary(close)}
+        jobName={page.jobName}
+        number={page.number}
+        whose={whose}
+        onDone={leave}
+      />
     );
   }
   // Saved with no network, or opened again while it waits: no second close can start (F15).

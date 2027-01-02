@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useBusinesses, useUserId } from "../../auth";
 import { useIsNewLook } from "../../new-look";
 import { myBusinessesQuery } from "../../ui";
+import { jobMoneyQuery } from "../api";
 import { chooseTechShown, holderOf, mayMove } from "../assign";
 import { type CancelView, useCancel } from "./use-cancel";
 import { type ChooseTechView, useChooseTech } from "./use-choose-tech";
@@ -45,6 +46,21 @@ const closedIn = (
   read: ReturnType<typeof readJob>,
 ) => (row?.imported || read?.imported ? null : businessId);
 
+/** Null: no money yet, not theirs to see, or not read. */
+function useSavedMoney(
+  businessId: string | null,
+  jobId: string | null,
+  detail: JobDetailView,
+  correction: CorrectionView,
+) {
+  const isRead = detail.state === "ready" && !isRefused(detail) && !detail.job.notPaid;
+  const { data } = useQuery({
+    ...jobMoneyQuery(businessId, jobId),
+    enabled: correction.shown && isRead,
+  });
+  return (isRead && data) || null;
+}
+
 type Checks = {
   choose: ChooseTechView;
   cancel: CancelView;
@@ -78,6 +94,8 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
   const read = readJob(detail);
   const closedBusinessId = closedIn(businessId, selected, read);
   const correction = useCorrection(closedBusinessId, selected, actions);
+  // B1011: the customer's own lines of a done job; the same read as an open job's row makes (use-open-job.ts).
+  const savedMoney = useSavedMoney(closedBusinessId, selectedId, detail, correction);
   // B296: an open job's tech share; `team.manage` is for display only, the API decides.
   const status = (read ?? selected)?.status;
   const techId = (read ?? selected)?.techId ?? null;
@@ -122,6 +140,7 @@ export function useJobPanel({ businessId, selectedId, listed, listedAt, timeZone
     openJob: selected,
     detail,
     correction,
+    savedMoney,
     share,
     canAssign,
     resend,

@@ -9,6 +9,7 @@ import {
 } from "@jovi/shared";
 import {
   type CloseDraft,
+  customerPriceCents,
   EMPTY_PART,
   type PayAnswer,
   partPriceCents,
@@ -20,6 +21,7 @@ export type Change = (next: (now: CloseDraft) => CloseDraft) => void;
 
 export const fieldsOf = (change: Change) => ({
   onAmount: (amount: string) => change((now) => ({ ...now, amount, amountTyped: true })),
+  onFee: (fee: string) => change((now) => ({ ...now, fee })),
   onTax: (tax: string) => change((now) => ({ ...now, tax, taxTyped: true })),
   onNextTime: (nextTime: string) => change((now) => ({ ...now, nextTime })),
   onHow: (how: PayAnswer) => change((now) => payWith(now, how)),
@@ -36,7 +38,17 @@ export const fieldsOf = (change: Change) => ({
       if (now.part === null) return now;
       const { name, paidBy } = now.part;
       const eachCents = partPriceCents(now.part) ?? 0;
-      const parts = addPart(now.parts, { name: oneLine(name), eachCents, count: 1, paidBy });
+      const customerEachCents = customerPriceCents(now.part);
+      const parts =
+        customerEachCents === null
+          ? now.parts
+          : addPart(now.parts, {
+              name: oneLine(name),
+              eachCents,
+              customerEachCents,
+              count: 1,
+              paidBy,
+            });
       return parts === now.parts
         ? { ...now, part: { ...now.part, tried: true } }
         : { ...now, parts, part: null };

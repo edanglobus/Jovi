@@ -221,11 +221,13 @@ describe("Close the job", () => {
   });
 
   // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices
-  it("Given a part to type, then its price field says it is the cost and that the customer doesn't see it (B1007)", async () => {
+  it("Given a part to type, then what one cost and what the customer pays are two fields, and it says the cost is never seen (B1007, B1010)", async () => {
     const { page } = await openClose();
     await page.press("Add");
-    const cost = page.parts("Input").find(({ label }) => label === "Cost of one");
-    expect(cost).toMatchObject({ hint: "What was paid for it. The customer doesn't see this." });
+    const labels = page.parts("Input").map(({ label }) => String(label));
+    expect(labels.some((label) => label.startsWith("One cost"))).toBe(true);
+    expect(labels.some((label) => label.endsWith("pays for one"))).toBe(true);
+    expect(page.words().join(" ")).toContain("never sees the cost");
   });
 
   it("Given no price was told, or the tax rate can't be read, then the full form opens at once", async () => {

@@ -1,9 +1,9 @@
 // Money card: what was collected, parts by payer, and both sides. Words in ../past-job.ts.
-import { Button, GroupCard, MoneyLines, space } from "@jovi/ui";
+import { Button, FormNote, GroupCard, MoneyLines, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { ReadNote } from "../../shell";
-import type { MoneyCard as Card } from "../past-job";
+import type { MoneyCard as Card, MoneyRow } from "../past-job";
 
 /** What is left to do with its money: mark it paid (B933), or fix the amount. */
 export interface ClosedAction {
@@ -16,6 +16,18 @@ export const ActionButton = ({ action: { label, isMain, onPress } }: { action: C
   <Button variant={isMain ? "primary" : "secondary"} onPress={onPress}>
     {label}
   </Button>
+);
+
+const Rows = ({ rows }: { rows: readonly MoneyRow[] }) => (
+  <MoneyLines
+    lines={rows.map(({ label, value }, at) => ({
+      // Two parts rows read the same when the tech and the business share a name.
+      key: `${at} ${label}`,
+      label,
+      amount: value,
+      look: at === rows.length - 1 ? "neutral" : "quiet",
+    }))}
+  />
 );
 
 export function MoneyCard({
@@ -42,15 +54,16 @@ export function MoneyCard({
   return (
     <GroupCard title={card.title} line={card.told}>
       <View style={styles.room}>
-        <MoneyLines
-          lines={card.rows.map(({ label, value }, at) => ({
-            // Two parts rows read the same when the tech and the business share a name.
-            key: `${at} ${label}`,
-            label,
-            amount: value,
-            look: at === card.rows.length - 1 ? "neutral" : "quiet",
-          }))}
-        />
+        {card.lined ? (
+          <>
+            <Rows rows={card.lined.paid} />
+            <FormNote>{t("jobPage.split.title")}</FormNote>
+            <Rows rows={card.lined.split} />
+            {card.lined.note ? <FormNote>{card.lined.note}</FormNote> : null}
+          </>
+        ) : (
+          <Rows rows={card.rows} />
+        )}
         {action ? <ActionButton action={action} /> : null}
       </View>
     </GroupCard>

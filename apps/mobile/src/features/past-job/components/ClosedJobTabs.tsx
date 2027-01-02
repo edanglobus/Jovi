@@ -1,8 +1,9 @@
 // A closed job in the new look (B902): the page of the open job, with what is left to do on it. ../screens/PastJobScreen
 // reads it; the two looks stand side by side until B920.
-import type { JobDetail } from "@jovi/shared";
-import { FactRows, FormNote, GroupCard, HistoryLine, StepLine } from "@jovi/ui";
+import type { ClosedJobMoney, JobDetail } from "@jovi/shared";
+import { FactRows, FormNote, GroupCard, HistoryLine, StepLine, space } from "@jovi/ui";
 import { type ReactElement, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
@@ -112,14 +113,18 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
     <>
       {card.kind === "money" ? (
         <>
-          <FactRows
-            rows={card.rows.map((row, at) => ({
-              // Two parts rows read the same when the tech and the business share a name.
-              key: `${at} ${row.label}`,
-              ...row,
-              isTotal: at === card.rows.length - 1,
-            }))}
-          />
+          {card.lined ? (
+            <LinedMoney lined={card.lined} />
+          ) : (
+            <FactRows
+              rows={card.rows.map((row, at) => ({
+                // Two parts rows read the same when the tech and the business share a name.
+                key: `${at} ${row.label}`,
+                ...row,
+                isTotal: at === card.rows.length - 1,
+              }))}
+            />
+          )}
           {card.told ? <GroupCard note={card.told} /> : null}
         </>
       ) : (
@@ -130,6 +135,18 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
     </>
   );
 }
+
+/** What the customer paid as the receipt says it, then what only the business sees (B1010). */
+const LinedMoney = ({ lined: { paid, split, note } }: { lined: ClosedJobMoney }) => (
+  <>
+    <FactRows rows={paid} />
+    <View style={styles.split}>
+      <GroupCard title={t("jobPage.split.title")} />
+      <FactRows rows={split} />
+      {note ? <FormNote>{note}</FormNote> : null}
+    </View>
+  </>
+);
 
 function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
   const parts = money.data ? partsRows(money.data) : [];
@@ -163,3 +180,5 @@ function MoneyNote({ money: { card, retry } }: Pick<Props, "money">) {
     />
   );
 }
+
+const styles = StyleSheet.create({ split: { gap: space.sm } });

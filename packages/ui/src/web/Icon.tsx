@@ -31,6 +31,7 @@ import Minus from "lucide-react/icons/minus";
 import Navigation from "lucide-react/icons/navigation";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
+import Receipt from "lucide-react/icons/receipt-text";
 import Search from "lucide-react/icons/search";
 import Settings from "lucide-react/icons/settings";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
@@ -56,6 +57,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   users: Users,
   user: User,
   wallet: Wallet,
+  receipt: Receipt,
   chart: ChartColumn,
   settings: Settings,
   "chevron-back": ChevronLeft,

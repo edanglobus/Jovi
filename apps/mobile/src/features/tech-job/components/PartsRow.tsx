@@ -9,7 +9,7 @@ import { PartsEditor } from "./PartsEditor";
 
 export function PartsRow({ page }: { page: ClosePage }) {
   const { form, part, sending, techName, partsOpen: isOpen } = page;
-  const { lines, totalCents, businessPaidCents } = partsTotals(form.parts);
+  const { lines, totalCents, customerCents, businessPaidCents } = partsTotals(form.parts);
   const isAllTechs = lines > 0 && businessPaidCents === 0;
   const techsParts = techName
     ? t("close.owner.partsTheyPaid", { name: techName })
@@ -23,7 +23,13 @@ export function PartsRow({ page }: { page: ClosePage }) {
         line={
           lines === 0
             ? t("close.optional")
-            : t("close.partsCount", { count: lines, cost: formatMoney(totalCents as Cents) })
+            : customerCents > 0
+              ? t("close.partsPriced", {
+                  count: lines,
+                  price: formatMoney(customerCents as Cents),
+                  cost: formatMoney(totalCents as Cents),
+                })
+              : t("close.partsCount", { count: lines, cost: formatMoney(totalCents as Cents) })
         }
         end={
           <TextLink
@@ -41,6 +47,7 @@ export function PartsRow({ page }: { page: ClosePage }) {
           part={part}
           techName={techName}
           asksWho={page.asksWhoPaid}
+          customerName={page.customerName}
           disabled={sending}
           onChange={(parts) => page.setForm({ ...form, parts })}
           onPart={page.setPart}
