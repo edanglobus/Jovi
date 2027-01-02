@@ -1,9 +1,11 @@
 // The end of New job: what the draft or the last send said, and the buttons for it.
 import { Button, Dialog } from "@jovi/ui/web";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
+import type { WhenAsked } from "../hooks/use-when-asked";
 import { outcomeLine } from "../outcome";
+import { whenInLine } from "../when-choices";
 
 export function footerLine(form: NewJobForm): string | null {
   const said = outcomeLine(form.outcome, form.who.who);
@@ -14,6 +16,22 @@ export function footerLine(form: NewJobForm): string | null {
   if (said) return said;
   if (Object.keys(form.errors).length > 0) return t("newJob.check");
   return form.saved === "saved" && !form.clears ? t("newJob.draftSaved") : null;
+}
+
+/** The job in one line, to read back to the customer: "Rekey, Grace Kim, now" (B1000). */
+export function SaidSoFar({ form, when: { now, part } }: { form: NewJobForm; when: WhenAsked }) {
+  const when = whenInLine(part, now, form.zone.timeZone);
+  const [lead, ...rest] = [form.jobType?.name, form.draft.customerName.trim()].filter(Boolean);
+  if (!lead) return when ? t("newJob.line.start", { when }) : t("newJob.line.noTime");
+  return (
+    <>
+      <b style={{ fontWeight: 600, color: "var(--color-ink)" }}>{lead}</b>
+      {[...rest, when]
+        .filter(Boolean)
+        .map((one) => `, ${one}`)
+        .join("")}
+    </>
+  );
 }
 
 /** 409 tech_busy: the job is made, so the only choice left is who has it. */
@@ -73,20 +91,26 @@ function MadeJobButtons({ form }: { form: NewJobForm }) {
 }
 
 /** What is missing ("Next: which job?"), else what the press does. */
-function mainLabel({ missing, outcome, who, draft, addresses }: NewJobForm): string {
+function mainLabel({ missing, outcome, who, draft, addresses, clears }: NewJobForm): string {
+  if (missing && clears) return t(`newJob.first.${missing}`);
   if (missing === "phone" && draft.customerName.trim()) return t("newJob.next.phoneOf");
   if (missing === "address" && addresses.length > 1) return t("newJob.next.whichAddress");
   if (missing) return t(`newJob.next.${missing}`);
   return outcome?.kind === "open_job" ? t("newJob.createAnyway") : who.label;
 }
 
-export function NewJobFooter({ form }: { form: NewJobForm }) {
+/** `first`: in the new look Cancel is at the top, and here is the other way out. */
+export function NewJobFooter({ form, first }: { form: NewJobForm; first?: ReactNode }) {
   if (form.jobExists) return <MadeJobButtons form={form} />;
   return (
     <>
-      <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.close}>
-        {t("newJob.cancel")}
-      </Button>
+      {first === undefined ? (
+        <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.close}>
+          {t("newJob.cancel")}
+        </Button>
+      ) : (
+        first
+      )}
       <Button
         size="sm"
         // Something is missing: the press goes there, so it does not look like the send.

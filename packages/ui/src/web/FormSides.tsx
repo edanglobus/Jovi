@@ -1,17 +1,12 @@
-// Web FormSides (design/v4/servlex-look/2-web-uses-its-width.webp): a form and what helps to fill it, side by side
-// in a centered Drawer. With no `side` it is the form alone.
+// Parts of a form in a centered Drawer (design/v4/servlex-look/2-web-uses-its-width.webp): what was picked as a card,
+// what to know about it, and the title over what stands beside the form.
 import type { ReactNode } from "react";
+import { Avatar } from "./Avatar";
 import { cn } from "./cn";
 
-export function FormSides({ children, side }: { children: ReactNode; side?: ReactNode }) {
-  if (!side) return <div className="w-[480px] max-w-full max-[600px]:w-full">{children}</div>;
-  return (
-    <div className="flex items-start gap-7">
-      <div className="w-[400px] shrink-0">{children}</div>
-      {/* Beside a long form the day stays in view. */}
-      <div className="sticky top-0 min-w-0">{side}</div>
-    </div>
-  );
+/** In a centered Drawer with no `side`: as wide as a form needs. */
+export function FormColumn({ children }: { children: ReactNode }) {
+  return <div className="w-[480px] max-w-full max-[600px]:w-full">{children}</div>;
 }
 
 const TONES = {
@@ -33,18 +28,30 @@ export function FormCard({ children }: { children: ReactNode }) {
 export function FormCardRow({
   title,
   line,
+  lines = [],
+  person,
   action,
 }: {
   title: string;
   line?: string | undefined;
+  /** More lines under it, one thing each. */
+  lines?: readonly string[];
+  /** Their first letters stand before it. */
+  person?: string;
   /** `TextLink`. */
   action: ReactNode;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <div className="min-w-0 wrap-anywhere">
+      {person ? <Avatar aria-hidden="true" name={person} size="lg" /> : null}
+      <div className="min-w-0 flex-1 wrap-anywhere">
         <p className="m-0 text-label text-text-primary">{title}</p>{" "}
         {line ? <p className="m-0 text-body-small text-text-secondary">{line}</p> : null}
+        {lines.map((one) => (
+          <p key={one} className="m-0 text-body-small text-text-secondary">
+            {one}
+          </p>
+        ))}
       </div>
       {action}
     </div>
@@ -76,10 +83,12 @@ export function FormSideTitle({
   tone: "plain" | "warning" | "free";
 }) {
   return (
-    <div className="mb-2 font-sans">
-      <h3 className="m-0 text-label text-text-primary">
+    <div className="mb-3 font-sans">
+      <h3 className="m-0 text-title text-text-primary">
         {title}{" "}
-        {aside ? <span className="ms-2 font-[400] text-text-secondary">{aside}</span> : null}
+        {aside ? (
+          <span className="ms-2 text-body-small font-[400] text-text-secondary">{aside}</span>
+        ) : null}
       </h3>
       <p role="status" className={cn("m-0 text-body-small", TONES[tone])}>
         {line}

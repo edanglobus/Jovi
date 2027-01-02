@@ -1,19 +1,22 @@
 // New job in the new look (B908, design/v4/servlex-look/2-web-uses-its-width.webp): the form beside the team's day.
 // Its rules are today's (`useNewJob`); only what is drawn is new.
+import { centsOfText } from "@jovi/shared";
 import {
+  Button,
   DrawerFields,
+  FieldBox,
   FieldCard,
-  FormSides,
+  FormColumn,
   Input,
   Textarea,
   TextLink,
   useMedia,
 } from "@jovi/ui/web";
+import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { useNow } from "../../ui";
 import { usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { useWhenAsked } from "../hooks/use-when-asked";
+import type { WhenAsked } from "../hooks/use-when-asked";
 import { withWho } from "../who";
 import { QuestionRows } from "./CustomFields";
 import { JobTypeField } from "./JobTypeField";
@@ -43,64 +46,131 @@ export function LaterLink({ form }: { form: NewJobForm }) {
   );
 }
 
-/** What is not always said, in one card. */
-function Details({ form }: { form: NewJobForm }) {
+type Asked = "price" | "note";
+
+function Price({ form }: { form: NewJobForm }) {
   const { draft, errors, jobType } = form;
   const range = usualPrice(jobType);
   return (
-    <div style={{ display: "grid", gap: "var(--space-sm)" }}>
-      <FieldCard>
-        <div data-field="quotedPriceCents">
-          <Input
-            name="price"
-            inputMode="decimal"
-            autoComplete="off"
-            label={t("newJob.priceToSay")}
-            placeholder={t("newJob.price.placeholder")}
-            {...(range && { hint: t("newJob.price.usual", { range }) })}
-            value={draft.price}
-            onChange={(event) => form.setField("price", event.target.value)}
-            error={errors.quotedPriceCents}
-            errorPath="quotedPriceCents"
-          />
-        </div>
-        <QuestionRows
-          fields={jobType?.fields ?? []}
-          values={draft.customFields}
-          errors={errors}
-          onChange={form.setCustomField}
+    <div data-field="quotedPriceCents" style={{ display: "grid", gap: "var(--space-xs)" }}>
+      <FieldBox icon="wallet" isDone={typeof centsOfText(draft.price) === "number"}>
+        <Input
+          name="price"
+          inputMode="decimal"
+          autoComplete="off"
+          label={t("newJob.priceToSay")}
+          placeholder={t("newJob.price.placeholder")}
+          {...(range && { hint: t("newJob.price.usual", { range }) })}
+          value={draft.price}
+          onChange={(event) => form.setField("price", event.target.value)}
+          error={errors.quotedPriceCents}
+          errorPath="quotedPriceCents"
         />
-        <div data-field="notes">
-          <Textarea
-            name="notes"
-            label={t("newJob.beforeYouGoIn")}
-            placeholder={t("newJob.note.placeholder")}
-            value={draft.notes}
-            onChange={(event) => form.setField("notes", event.target.value)}
-            error={errors.notes}
-            errorPath="notes"
-          />
-        </div>
-      </FieldCard>
+      </FieldBox>
       <ShareLine form={form} />
     </div>
   );
 }
 
-export function NewJobSheet({ form }: { form: NewJobForm }) {
-  const isWide = useMedia(BESIDE);
-  const when = useWhenAsked(form, useNow());
-  const isBeside = isWide && hasTeam(form);
+const Note = ({ form }: { form: NewJobForm }) => (
+  <div data-field="notes">
+    <FieldBox icon="message">
+      <Textarea
+        name="notes"
+        label={t("newJob.beforeYouGoIn")}
+        placeholder={t("newJob.note.placeholder")}
+        value={form.draft.notes}
+        onChange={(event) => form.setField("notes", event.target.value)}
+        error={form.errors.notes}
+        errorPath="notes"
+      />
+    </FieldBox>
+  </div>
+);
+
+/** What a job may also have: small buttons, each opens its field in place. One that is filled in, or has a problem, is open. */
+function Extras({ form }: { form: NewJobForm }) {
+  const { draft, errors } = form;
+  const [asked, setAsked] = useState<readonly Asked[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  const isOpen = {
+    price: asked.includes("price") || draft.price !== "" || Boolean(errors.quotedPriceCents),
+    note: asked.includes("note") || draft.notes !== "" || Boolean(errors.notes),
+  };
+  const last = asked.at(-1);
+  useEffect(() => {
+    // The button went away with the press: its field takes the focus.
+    if (last)
+      box.current
+        ?.querySelector<HTMLElement>(`[data-extra="${last}"] :is(input, textarea)`)
+        ?.focus();
+  }, [last]);
+  const add = (one: Asked) =>
+    isOpen[one] ? null : (
+      <Button
+        key={one}
+        size="sm"
+        variant="soft"
+        icon="plus"
+        onClick={() => setAsked((now) => [...now, one])}
+      >
+        {t(`newJob.add.${one}`)}
+      </Button>
+    );
+  const buttons = [add("price"), add("note")].filter((one) => one !== null);
   return (
-    <FormSides side={isBeside ? <TeamToday form={form} when={when} /> : null}>
-      <DrawerFields>
-        <WhoIsIt form={form} />
-        <JobTypeField form={form} label={t("newJob.what")} hasQuestionsBelow />
-        <WhenChoices form={form} when={when} />
-        {!isWide && hasTeam(form) ? <WhoGetsIt form={form} /> : null}
-        <Details form={form} />
-        <MorePart form={form} />
-      </DrawerFields>
-    </FormSides>
+    <div ref={box} style={{ display: "grid", gap: "var(--space-md)" }}>
+      {isOpen.price ? (
+        <div data-extra="price">
+          <Price form={form} />
+        </div>
+      ) : null}
+      {isOpen.note ? (
+        <div data-extra="note">
+          <Note form={form} />
+        </div>
+      ) : null}
+      <MorePart form={form} beside={buttons.length > 0 ? buttons : undefined} />
+    </div>
   );
+}
+
+/** What the picked job type asks, in one card. */
+function Questions({ form }: { form: NewJobForm }) {
+  const fields = form.jobType?.fields ?? [];
+  if (fields.length === 0) return null;
+  return (
+    <FieldCard>
+      <QuestionRows
+        fields={fields}
+        values={form.draft.customFields}
+        errors={form.errors}
+        onChange={form.setCustomField}
+      />
+    </FieldCard>
+  );
+}
+
+type Props = { form: NewJobForm; when: WhenAsked };
+
+/** What stands beside the form; null: nothing, the window is small or nobody else can go. */
+export function useTeamBeside({ form, when }: Props) {
+  const isWide = useMedia(BESIDE);
+  return isWide && hasTeam(form) ? <TeamToday form={form} when={when} /> : null;
+}
+
+export function NewJobSheet({ form, when }: Props) {
+  const isWide = useMedia(BESIDE);
+  const isBeside = isWide && hasTeam(form);
+  const fields = (
+    <DrawerFields>
+      <WhoIsIt form={form} />
+      <JobTypeField form={form} label={t("newJob.what")} hasQuestionsBelow />
+      <Questions form={form} />
+      <WhenChoices form={form} when={when} />
+      {!isWide && hasTeam(form) ? <WhoGetsIt form={form} /> : null}
+      <Extras form={form} />
+    </DrawerFields>
+  );
+  return isBeside ? <div>{fields}</div> : <FormColumn>{fields}</FormColumn>;
 }

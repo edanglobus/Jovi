@@ -150,20 +150,23 @@ async function fillRest() {
 }
 
 describe("New job in the new look: who it is for", () => {
-  it("Given New job opens, then phone, name and address are fields of their own; one that is pressed lists New customer and then the latest", async () => {
+  it("Given New job opens, then phone, name and address are fields of their own with Phone ready to type in, and a latest customer is one press", async () => {
     api.answers.searchCustomers = () =>
       ok({
         items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn")],
         nextCursor: null,
         total: 1,
       });
+    api.answers.lookupCustomer = () => ok({ customer: maria });
     await open();
     expect(["phone", "customerName", "address"].map(shownIn)).toEqual(["", "", ""]);
+    expect(document.activeElement).toBe(input("phone"));
+    expect(options()).toEqual([]);
 
-    for (const name of ["phone", "customerName"]) {
-      await focusOn(name);
-      expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142, 412 7th Ave, Rekey"]);
-    }
+    expect(clean(field("latest"))).toBe("LatelyMaria Lopez");
+    await pick("latest", "Maria Lopez");
+    expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
+    expect(field("latest")).toBeNull();
   });
 
   it("Given a name is typed, then who fits it shows with the typed part marked; a pick fills the card, and Change opens its fields", async () => {
@@ -205,6 +208,7 @@ describe("New job in the new look: who it is for", () => {
     await open();
     await type("phone", "7185550142");
     await settle(100);
+    await pressButton("Note");
     await type("notes", "Gate code 4411");
 
     await pressButton("Change the customer");
@@ -350,14 +354,36 @@ describe("New job in the new look: when, what and how much", () => {
     expect(bodyOf("createJob")).toMatchObject({ scheduledAt: at("13:30", "2026-12-21") });
   });
 
-  it("Given a job type, then its length and usual price are said", async () => {
+  it("Given Price, Note or More is pressed, then it opens in its place with the focus in it, and what is typed stays; the usual price is said", async () => {
     await open();
     await pick("jobTypeId", "AC service call");
 
-    expect(clean(field("jobTypeId"))).not.toContain("Takes about");
+    expect([input("price"), field("notes"), input("tax")]).toEqual([null, null, null]);
+    await pressButton("Price");
+    expect(document.activeElement).toBe(input("price"));
     expect(clean(field("quotedPriceCents"))).toContain("Usually $120 to $220");
-    expect(input("price")).not.toBeNull();
-    expect(field("notes")).not.toBeNull();
+    expect(button("Price")).toBeUndefined();
+    await type("price", "150");
+    await pressButton("Note");
+    expect(document.activeElement?.getAttribute("name")).toBe("notes");
+    await pressButton("More");
+    expect(input("tax")).not.toBeNull();
+    expect(shownIn("price")).toBe("150");
+  });
+
+  it("Given a job type, a name or a time, then a line over the button says the job back, and the button says what is missing", async () => {
+    await open();
+    const line = () => clean(panel()?.querySelector("footer [role='status']"));
+    expect(line()).toBe("A job for now. Fill it in any order.");
+    expect(clean(mainButton())).toBe("Next: phone");
+    await type("phone", "7185550142");
+    await type("customerName", "Grace Kim");
+    expect(clean(mainButton())).toBe("Next: address");
+    await type("address", "412 7th Ave");
+    expect(clean(mainButton())).toBe("Next: what is it?");
+    await pick("jobTypeId", "Drain cleaning");
+    await pick("when", "Tomorrow");
+    expect(line()).toBe("Drain cleaning, Grace Kim, tomorrow, 8:00 AM");
   });
 });
 
@@ -384,7 +410,7 @@ describe("New job in the new look: who goes", () => {
     await press(button("Dani, free at 9:30 AM"));
 
     expect(picked("who")).toEqual(["Dani"]);
-    expect(landed()).toBe("Grace 9:30, 1 h");
+    expect(landed()).toBe("Grace Kim Drain cleaning");
     expect(picked("when")).toEqual(["Today, 9:30 AM"]);
     expect(spots()).toEqual(["Mike, free now", "You, free now"]);
     expect(clean(mainButton())).toBe("Send to Dani");
@@ -396,11 +422,38 @@ describe("New job in the new look: who goes", () => {
     expect(asked("assignJob")[0]?.input.body).toMatchObject({ techId: DANI });
   });
 
+  it("Given an empty hour of a day is pressed, then that tech and time are picked; an hour that is over is now", async () => {
+    dayWith(job(DANI, "Lucy Hale", "10:30"));
+    await open();
+    await type("address", "412 7th Ave");
+    const hours = column("Dani")?.querySelector("ul")?.parentElement;
+    const at44 = (hour: number) =>
+      act(async () =>
+        hours?.dispatchEvent(new MouseEvent("click", { bubbles: true, clientY: hour * 44 + 5 })),
+      );
+    await at44(14);
+    expect([picked("who"), picked("when")]).toEqual([["Dani"], ["Today, 2:00 PM"]]);
+    // Something is missing: only an outline.
+    expect(field("who")?.querySelector("[data-picked]")?.className).toContain("border-dashed");
+
+    await at44(7);
+    expect(picked("when")).toEqual(["Now"]);
+    await press(column("Dani")?.querySelector("li") ?? null);
+    expect(picked("when")).toEqual(["Now"]);
+    await type("phone", "7185550142");
+    await pick("jobTypeId", "Drain cleaning");
+    expect(field("who")?.querySelector("[data-picked]")?.className).toContain("border-solid");
+  });
+
   it("Given Free now is pressed, then the job stays for now; You takes it", async () => {
     await open();
     await fillRest();
     await press(button("Mike, free now"));
-    expect([picked("when"), picked("who"), landed()]).toEqual([["Now"], ["Mike"], "New Now, 1 h"]);
+    expect([picked("when"), picked("who"), landed()]).toEqual([
+      ["Now"],
+      ["Mike"],
+      "New job Drain cleaning",
+    ]);
 
     await press(button("You, free now"));
     expect(picked("who")).toEqual(["You"]);
@@ -460,7 +513,7 @@ describe("New job in the new look: who goes", () => {
     const [main, side] = [field("jobTypeId"), field("who")];
     expect(main?.contains(side ?? null)).toBe(false);
     expect(panel()?.className).toContain("m-auto");
-    expect(side?.closest(".sticky")).not.toBeNull();
+    expect(side?.closest("aside")).not.toBeNull();
     const fill = (name: string) => column(name)?.querySelector("li")?.className;
     expect([fill("Dani"), fill("Mike")]).toEqual([
       expect.stringContaining("bg-step-arrived"),
@@ -471,7 +524,7 @@ describe("New job in the new look: who goes", () => {
   it("Given two names are pressed, then both are asked; pressed again, everyone free is", async () => {
     await open();
     await fillRest();
-    expect(text()).toContain("Press a free spot, or names to ask several.");
+    expect(text()).toContain("Press a time, or names to ask several.");
     expect(clean(mainButton())).toBe("Send to 2 free techs");
     await pick("who", "Dani");
     await pick("who", "Mike");
@@ -748,6 +801,6 @@ describe("New job in the new look: what stays", () => {
     await press(document.querySelector<HTMLElement>("[data-from-slot]"));
 
     expect(picked("when")).toEqual(["Today, 2:00 PM"]);
-    expect([picked("who"), landed()]).toEqual([["Mike"], "New 2:00, 1 h"]);
+    expect([picked("who"), landed()]).toEqual([["Mike"], "New job"]);
   });
 });

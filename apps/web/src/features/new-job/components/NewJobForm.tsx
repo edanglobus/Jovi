@@ -5,15 +5,16 @@ import type { BusinessActions } from "@jovi/shared";
 import { Drawer, DrawerFields } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
-import { Banner, type NewJobCustomer, type NewJobSlot } from "../../ui";
+import { Banner, type NewJobCustomer, type NewJobSlot, useNow } from "../../ui";
 import { type NewJobForm as Form, openingFor, useNewJob } from "../hooks/use-new-job";
+import { useWhenAsked } from "../hooks/use-when-asked";
 import type { LateJob } from "../outcome";
 import { Address, Matches, PhoneAndName } from "./CustomerRows";
 import { JobTypeField } from "./JobTypeField";
 import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
-import { footerLine, NewJobFooter } from "./NewJobFooter";
-import { LaterLink, NewJobSheet } from "./NewJobSheet";
+import { footerLine, NewJobFooter, SaidSoFar } from "./NewJobFooter";
+import { LaterLink, NewJobSheet, useTeamBeside } from "./NewJobSheet";
 import { PriceAndNote } from "./PriceAndNote";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
@@ -55,6 +56,9 @@ type Props = {
   /** The page says it: this form went before its send ended (B519). */
   onLate: (late: LateJob) => void;
 };
+
+const phoneField = () =>
+  document.querySelector<HTMLInputElement>('[role="dialog"] [data-who] [name="phone"]');
 
 /** A new form when the business changes: what was typed for A must never be kept or sent in B. */
 export function NewJobForm(props: Props) {
@@ -100,6 +104,9 @@ function BusinessForm({
     onClose: () => setOpen(false),
   });
   const body = useFirstProblem(form);
+  const when = useWhenAsked(form, useNow());
+  const beside = useTeamBeside({ form, when });
+  const said = footerLine(form);
   return (
     <Drawer
       open={open}
@@ -108,10 +115,15 @@ function BusinessForm({
       }}
       title={t("newJob.title")}
       closeLabel={t("newJob.close")}
-      isCentered={isNewLook}
-      footerStart={isNewLook ? <LaterLink form={form} /> : null}
-      footerNote={footerLine(form)}
-      footer={<NewJobFooter form={form} />}
+      {...(isNewLook && {
+        isCentered: true,
+        side: beside,
+        closeWords: t("newJob.cancel"),
+        // The place to start is lit. Not in a phone's window: its keyboard would cover the form.
+        startAt: () => (beside ? phoneField() : null),
+      })}
+      footerNote={said ?? (isNewLook ? <SaidSoFar form={form} when={when} /> : null)}
+      footer={<NewJobFooter form={form} {...(isNewLook && { first: <LaterLink form={form} /> })} />}
     >
       <div ref={body}>
         {form.outcome?.kind === "open_job" ? (
@@ -123,7 +135,7 @@ function BusinessForm({
             body={t("newJob.openJob.body")}
           />
         ) : null}
-        {isNewLook ? <NewJobSheet form={form} /> : <Rows form={form} />}
+        {isNewLook ? <NewJobSheet form={form} when={when} /> : <Rows form={form} />}
       </div>
     </Drawer>
   );

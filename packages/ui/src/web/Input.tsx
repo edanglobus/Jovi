@@ -2,7 +2,7 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
-import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
+import { ROW_INPUT, useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
@@ -90,8 +90,8 @@ export function Input({
   "aria-describedby": describedBy,
   ...props
 }: InputProps) {
-  const isRow = useIsRow();
-  const look = fieldLook(isRow);
+  const look = useFieldLook();
+  const { isRow } = look;
   const ownId = useId();
   const inputId = id ?? ownId;
   const lineId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;

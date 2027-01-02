@@ -1,5 +1,5 @@
 // Who it is for in the new look: phone, name and address as fields of their own, in any order (B998), each finding
-// who the business knows, then a card with what it knows of them.
+// who the business knows, then a card with what it knows of them. Each field is a box with its icon (B1000).
 import {
   businessClock,
   type CustomerLookup,
@@ -8,7 +8,15 @@ import {
   formatDay,
   isOddPhone,
 } from "@jovi/shared";
-import { DrawerPair, FindField, FormCard, FormCardRow, FormWarning, TextLink } from "@jovi/ui/web";
+import {
+  DrawerPair,
+  FieldBox,
+  FindField,
+  FormCard,
+  FormCardRow,
+  FormWarning,
+  TextLink,
+} from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
@@ -17,32 +25,32 @@ import { openJobQuery } from "../api";
 import { customerTitle, matchLine } from "../customer-search";
 import { foundLine, lookupPhone } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import { Address, Matches, PhoneAndName } from "./CustomerRows";
+import { Address, Matches } from "./CustomerRows";
+import { LatestCustomers } from "./LatestCustomers";
 
 const NEW = "new";
 
 type Props = { form: NewJobForm };
 
-/** What both fields list: the latest customers, then those who fit, with someone new always first. */
+/** What both fields list once something is typed: who fits, with someone new always first. */
 function useFound(form: NewJobForm) {
-  const { draft, latest, matches } = form;
-  const isBlank = draft.phone === "" && draft.customerName === "";
-  const found = isBlank ? latest : matches.by === "address" ? [] : matches.shown;
+  const { canLookup, matches } = form;
+  const found = matches.by === "address" ? [] : matches.shown;
   return {
-    listLabel: isBlank ? t("newJob.latest") : t("newJob.matches"),
-    note:
-      !isBlank && matches.more > 0 ? t("newJob.match.more", { count: matches.more }) : undefined,
-    itemsFor: (typed: string) => [
-      {
+    listLabel: t("newJob.matches"),
+    note: matches.more > 0 ? t("newJob.match.more", { count: matches.more }) : undefined,
+    itemsFor: (typed: string) => {
+      if (!canLookup || typed.trim() === "") return [];
+      const someoneNew = {
         id: NEW,
         icon: "plus" as const,
-        title:
-          typed.trim() === ""
-            ? t("newJob.find.new")
-            : t("newJob.find.newNamed", { typed: typed.trim() }),
-      },
-      ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
-    ],
+        title: t("newJob.find.newNamed", { typed: typed.trim() }),
+      };
+      return [
+        someoneNew,
+        ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
+      ];
+    },
     pick: (id: string) => {
       const one = found.find((customer) => customer.id === id);
       if (one) form.pickCustomer(one);
@@ -73,32 +81,38 @@ function FindPhoneAndName({ form }: Props) {
     <div ref={pair}>
       <DrawerPair>
         <div data-field="phone">
-          <FindField
-            {...list}
-            name="phone"
-            isPhone
-            label={t("newJob.phone")}
-            value={draft.phone}
-            onValueChange={(phone) => form.setField("phone", phone)}
-            // A whole number that a customer has is that customer already.
-            items={customer ? [] : found.itemsFor(draft.phone)}
-            hint={phoneHint}
-            error={errors.phone}
-            errorPath="phone"
-          />
+          <FieldBox icon="phone" isDone={isWhole}>
+            <FindField
+              {...list}
+              name="phone"
+              isPhone
+              label={t("newJob.phone")}
+              value={draft.phone}
+              onValueChange={(phone) => form.setField("phone", phone)}
+              // A whole number that a customer has is that customer already.
+              items={customer ? [] : found.itemsFor(draft.phone)}
+              hint={phoneHint}
+              error={errors.phone}
+              errorPath="phone"
+              placeholder={t("newJob.phone.example")}
+            />
+          </FieldBox>
         </div>
         <div data-field="customerName">
-          <FindField
-            {...list}
-            name="customerName"
-            label={t("newJob.name")}
-            value={draft.customerName}
-            onValueChange={(name) => form.setField("customerName", name)}
-            // Nobody to look for once the number is whole.
-            items={customer || isWhole ? [] : found.itemsFor(draft.customerName)}
-            error={errors.customerName}
-            errorPath="customerName"
-          />
+          <FieldBox icon="user" isDone={draft.customerName.trim().length > 1}>
+            <FindField
+              {...list}
+              name="customerName"
+              label={t("newJob.name")}
+              value={draft.customerName}
+              onValueChange={(name) => form.setField("customerName", name)}
+              // Nobody to look for once the number is whole.
+              items={customer || isWhole ? [] : found.itemsFor(draft.customerName)}
+              error={errors.customerName}
+              errorPath="customerName"
+              placeholder={t("newJob.name.example")}
+            />
+          </FieldBox>
         </div>
       </DrawerPair>
     </div>
@@ -108,17 +122,25 @@ function FindPhoneAndName({ form }: Props) {
 function Fields({ form, onSomeoneElse }: Props & { onSomeoneElse: (() => void) | null }) {
   return (
     <>
-      {form.canLookup ? <FindPhoneAndName form={form} /> : <PhoneAndName form={form} />}
-      <Address form={form} />
+      <FindPhoneAndName form={form} />
+      <AddressBox form={form} />
       <Matches form={form} by="address" />
       {onSomeoneElse ? (
         <div>
           <TextLink onClick={onSomeoneElse}>{t("newJob.find.someoneElse")}</TextLink>
         </div>
-      ) : null}
+      ) : (
+        <LatestCustomers form={form} label={t("newJob.lately")} />
+      )}
     </>
   );
 }
+
+const AddressBox = ({ form }: Props) => (
+  <FieldBox icon="map" isDone={form.draft.picked !== null}>
+    <Address form={form} placeholder={t("newJob.address.example")} />
+  </FieldBox>
+);
 
 /** What the business knows, in one row: who, their number and where. */
 function Known({
@@ -148,9 +170,12 @@ function Known({
         <FormCard>
           <FormCardRow
             title={draft.customerName || customerTitle(customer)}
-            line={[phoneText(customer.phone), isField ? "" : draft.address]
-              .filter((part) => part !== "")
-              .join(", ")}
+            person={draft.customerName || customerTitle(customer)}
+            lines={[
+              phoneText(customer.phone),
+              isField ? "" : draft.address,
+              foundLine(customer),
+            ].filter((part) => part !== "")}
             action={
               <TextLink aria-label={t("newJob.find.changeCustomer")} onClick={onChange}>
                 {t("newJob.find.change")}
@@ -160,7 +185,7 @@ function Known({
         </FormCard>
       </div>
       <OpenJob form={form} customer={customer} />
-      {isField ? <Address form={kept} /> : null}
+      {isField ? <AddressBox form={kept} /> : null}
     </>
   );
 }
@@ -232,13 +257,17 @@ export function WhoIsIt({ form }: Props) {
     box.current?.querySelector<HTMLElement>('[name="phone"]')?.focus();
   };
   return (
-    <div ref={box} data-who style={{ display: "grid", gap: "var(--space-md)" }}>
-      <h3 style={{ margin: 0, font: "inherit", fontWeight: 600 }}>{t("newJob.find.label")}</h3>
+    <section
+      ref={box}
+      data-who
+      aria-label={t("newJob.find.label")}
+      style={{ display: "grid", gap: "var(--space-md)" }}
+    >
       {known && part === "known" ? (
         <Known form={form} customer={known} onChange={() => setChanging(known.id)} />
       ) : (
         <Fields form={form} onSomeoneElse={known ? someoneElse : null} />
       )}
-    </div>
+    </section>
   );
 }

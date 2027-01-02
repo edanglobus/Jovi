@@ -3,6 +3,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Button } from "./Button";
 import { cn } from "./cn";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
@@ -40,6 +41,9 @@ export type DrawerMoreProps = {
   title: string;
   hideLabel: string;
   children: ReactNode;
+  /** A small blue button in a row with others like it (`FormAdd`), in place of a link. */
+  beside?: ReactNode;
+  isButton?: boolean;
 };
 
 /** The rest of a form under one link. A press moves the focus: to its first field, or back to the link. */
@@ -50,7 +54,10 @@ export function DrawerMore({
   title,
   hideLabel,
   children,
+  beside,
+  isButton = false,
 }: DrawerMoreProps) {
+  const hasBeside = beside !== undefined;
   const box = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when it opened or closed
@@ -67,8 +74,19 @@ export function DrawerMore({
     pressed.current = true;
     onOpenChange(next);
   };
+  if (isButton && !open) {
+    return (
+      <div ref={box} className="flex flex-wrap gap-2">
+        {beside}
+        <Button data-add="" size="sm" variant="soft" icon="plus" onClick={() => change(true)}>
+          {label}
+        </Button>
+      </div>
+    );
+  }
   return (
-    <div ref={box}>
+    <div ref={box} className={hasBeside ? "flex flex-col gap-5" : undefined}>
+      {hasBeside ? <div className="flex flex-wrap gap-2">{beside}</div> : null}
       {open ? (
         <section className="flex flex-col gap-5 border-0 border-t border-solid border-border-default pt-5">
           <div className="flex items-baseline justify-between gap-3">

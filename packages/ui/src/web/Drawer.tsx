@@ -68,8 +68,12 @@ export type DrawerProps = {
   trigger?: ReactElement;
   /** The new look: gray cards with no line between the parts (B905). */
   isGrouped?: boolean;
-  /** In the middle of the window, for a form with something beside it (`FormSides`): New job (B908). */
+  /** In the middle of the window, for a form with something beside it (`side`): New job (B908). */
   isCentered?: boolean;
+  /** Centered: what helps to fill the form, on white at its end, as high as the panel. */
+  side?: ReactNode;
+  /** In place of the X: "Cancel". */
+  closeWords?: string | undefined;
   /** At the side too: on the gray of the page, so the white fields of a `FieldCard` stand out (B959). */
   isForm?: boolean;
   /** Under `children`, which then is what every tab needs to see (a failed send). */
@@ -83,7 +87,7 @@ export type DrawerProps = {
   /** Free content in place of `main` and `actions` (a form's buttons). */
   footer?: ReactNode;
   /** What the last save or send said, read out, before `footer`. A long one takes its own line. */
-  footerNote?: string | null;
+  footerNote?: ReactNode;
   /** At the start of the footer, a quiet way out (`TextLink`). */
   footerStart?: ReactNode;
   className?: string;
@@ -94,16 +98,25 @@ const SIDE_PLACE =
 
 /** As wide as what is in it, on the gray of the page so its fields stand out. */
 const CENTER_PLACE =
-  "inset-0 m-auto h-fit max-h-[calc(100dvh-48px)] w-fit max-w-[calc(100vw-48px)] overflow-clip rounded-sheet border-0 border-solid border-border-strong bg-bg-page dark:border max-[600px]:border-0 transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-[600px]:m-0 max-[600px]:h-full max-[600px]:max-h-full max-[600px]:max-w-full max-[600px]:rounded-none";
+  "inset-0 m-auto max-h-[calc(100dvh-48px)] w-fit max-w-[calc(100vw-48px)] overflow-clip rounded-sheet border-0 border-solid border-border-strong bg-bg-page dark:border max-[600px]:border-0 transition-[opacity,scale] duration-200 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-[600px]:m-0 max-[600px]:h-full max-[600px]:max-h-full max-[600px]:max-w-full max-[600px]:rounded-none";
+
+const SIDE_HEIGHT = "h-[720px]";
 
 /** `onGray`: a form, whose white fields stand out on the gray of the page. */
 const looksOf = ({
   isGrouped = false,
   isCentered = false,
   isForm = false,
-}: Record<"isGrouped" | "isCentered" | "isForm", boolean | undefined>) => ({
-  place: isCentered ? CENTER_PLACE : cn(SIDE_PLACE, isForm && "bg-bg-page"),
+  hasSide,
+}: Record<"isGrouped" | "isCentered" | "isForm", boolean | undefined> & { hasSide: boolean }) => ({
+  // Beside something it has one height, so a part that opens moves nothing around it.
+  place: isCentered
+    ? cn(CENTER_PLACE, hasSide ? SIDE_HEIGHT : "h-fit")
+    : cn(SIDE_PLACE, isForm && "bg-bg-page"),
   head: isGrouped || isCentered || isForm ? "pb-1" : "border-b pb-5",
+  row: hasSide ? "flex min-h-0 flex-1" : "contents",
+  column: hasSide ? "flex w-[448px] shrink-0 flex-col" : "contents",
+  foot: isCentered ? "bg-bg-surface" : "",
   isGrouped,
   onGray: isCentered || isForm,
 });
@@ -161,6 +174,8 @@ export function Drawer({
   isGrouped,
   isCentered,
   isForm,
+  side,
+  closeWords,
   tabs,
   children,
   main,
@@ -173,7 +188,7 @@ export function Drawer({
 }: DrawerProps) {
   const wide = useMedia(BESIDE);
   const beside = !modal && wide;
-  const look = looksOf({ isGrouped, isCentered, isForm });
+  const look = looksOf({ isGrouped, isCentered, isForm, hasSide: Boolean(side) });
   const { popup, goBackTo, onChange } = useOpener(subject, open === false, startAt);
   const buttons =
     footer ?? (main || actions.length > 0 ? <Actions {...{ main, actions, moreLabel }} /> : null);
@@ -209,41 +224,70 @@ export function Drawer({
             className,
           )}
         >
-          <div className={cn(HEAD, look.head)}>
-            <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
-              {back ? <WayBack {...back} /> : null}
-              {eyebrow ? (
-                <div className="text-body-small text-text-secondary **:text-body-small">
-                  {eyebrow}
+          <div className={look.row}>
+            <div className={look.column}>
+              <div className={cn(HEAD, look.head)}>
+                <div className="flex min-w-0 flex-1 flex-col items-start wrap-anywhere">
+                  {back ? <WayBack {...back} /> : null}
+                  {eyebrow ? (
+                    <div className="text-body-small text-text-secondary **:text-body-small">
+                      {eyebrow}
+                    </div>
+                  ) : null}
+                  <Base.Title className="m-0 text-heading-2 text-text-primary">{title}</Base.Title>
+                  {facts ? (
+                    <div className="text-body-small text-text-secondary">{facts}</div>
+                  ) : null}
+                  {links ? (
+                    <div className="mt-3.5 flex flex-wrap gap-2 max-[600px]:w-full max-[600px]:gap-1.5 max-[600px]:*:flex-1 max-[600px]:*:px-2">
+                      {links}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-              <Base.Title className="m-0 text-heading-2 text-text-primary">{title}</Base.Title>
-              {facts ? <div className="text-body-small text-text-secondary">{facts}</div> : null}
-              {links ? (
-                <div className="mt-3.5 flex flex-wrap gap-2 max-[600px]:w-full max-[600px]:gap-1.5 max-[600px]:*:flex-1 max-[600px]:*:px-2">
-                  {links}
-                </div>
-              ) : null}
+                <CloseButton label={closeLabel} words={closeWords} />
+              </div>
+              <div
+                key={subject}
+                className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
+              >
+                <CenteredDrawer value={look.onGray}>
+                  <GroupedDrawer value={look.isGrouped}>
+                    {children}
+                    <Tabs tabs={tabs} />
+                  </GroupedDrawer>
+                </CenteredDrawer>
+              </div>
             </div>
-            <Base.Close aria-label={closeLabel} className={cn(ICON_BUTTON, "-me-1.5 -mt-1.5")}>
-              <Icon name="x" />
-            </Base.Close>
+            <Side>{side}</Side>
           </div>
-          <div
-            key={subject}
-            className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-body-small max-[600px]:px-4"
-          >
-            <CenteredDrawer value={look.onGray}>
-              <GroupedDrawer value={look.isGrouped}>
-                {children}
-                <Tabs tabs={tabs} />
-              </GroupedDrawer>
-            </CenteredDrawer>
-          </div>
-          <Foot {...{ buttons, footerStart, footerNote }} />
+          <Foot {...{ buttons, footerStart, footerNote }} className={look.foot} />
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
+  );
+}
+
+function Side({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <aside className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto border-0 border-s border-solid border-border-default bg-bg-surface px-5 pt-5">
+      <CenteredDrawer value={true}>{children}</CenteredDrawer>
+    </aside>
+  );
+}
+
+function CloseButton({ label, words }: { label: string; words: string | undefined }) {
+  if (words) {
+    return (
+      <Base.Close className="-me-2 m-0 cursor-pointer rounded-full border-0 bg-transparent px-2 py-1 font-sans text-label text-text-link outline-none hover:bg-bg-selected focus-visible:ring-4 focus-visible:ring-focus-ring">
+        {words}
+      </Base.Close>
+    );
+  }
+  return (
+    <Base.Close aria-label={label} className={cn(ICON_BUTTON, "-me-1.5 -mt-1.5")}>
+      <Icon name="x" />
+    </Base.Close>
   );
 }
 
@@ -251,14 +295,21 @@ function Foot({
   buttons,
   footerStart,
   footerNote,
+  className,
 }: {
   buttons: ReactNode;
   footerStart: ReactNode;
-  footerNote: string | null | undefined;
+  footerNote: ReactNode;
+  className: string;
 }) {
   if (!buttons) return null;
   return (
-    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4">
+    <footer
+      className={cn(
+        "flex shrink-0 flex-wrap items-center justify-end gap-2 border-0 border-t border-solid border-border-default px-6 py-3.5 max-[600px]:px-4",
+        className,
+      )}
+    >
       {footerStart}
       <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
     </footer>
@@ -292,20 +343,16 @@ function WayBack({ label, onBack, disabled, here }: NonNullable<DrawerProps["bac
 }
 
 /** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
-function NoteAndButtons({
-  note,
-  children,
-}: {
-  note: string | null | undefined;
-  children: ReactNode;
-}) {
+function NoteAndButtons({ note, children }: { note: ReactNode; children: ReactNode }) {
   if (note === undefined) return children;
   return (
     <>
       <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
         {note}
       </p>
-      <div className="ms-auto flex flex-wrap justify-end gap-2">{children}</div>
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+        {children}
+      </div>
     </>
   );
 }

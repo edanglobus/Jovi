@@ -1,5 +1,5 @@
-// The team's day beside the form (B908): a press on a free spot says who goes and when.
-import { businessClock, firstNameOf, GRID_HOURS, nowLine, shortName } from "@jovi/shared";
+// The team's day beside the form (B908): a press on a name, on the time under it or on an empty hour says who goes and when.
+import { businessClock, firstNameOf, GRID_HOURS, nowLine } from "@jovi/shared";
 import { DrawerNote, FormSideTitle, TeamHours } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { personName, t } from "../../../i18n";
@@ -61,7 +61,9 @@ export function TeamToday({ form, when }: Props) {
     asked,
     part,
     minutes: jobType ? draftLength(draft, jobType) : USUAL_MINUTES,
-    customer: name === "" ? null : shortName(name, [name]),
+    customer: name === "" ? null : name,
+    jobType: jobType?.name ?? null,
+    isDraft: form.missing !== null,
   };
   const columns = teamColumns(view, {
     onName: (id) =>
@@ -76,7 +78,10 @@ export function TeamToday({ form, when }: Props) {
   const { from, timeZone } = day.data;
   const isToday = businessClock(now, timeZone).day === from;
   return (
-    <div data-field="who">
+    <div
+      data-field="who"
+      style={{ display: "flex", flexDirection: "column", flex: 1, minBlockSize: 0 }}
+    >
       <FormSideTitle
         title={t("newJob.day.title")}
         {...(!isToday && { aside: dayName(from, now, timeZone) })}
