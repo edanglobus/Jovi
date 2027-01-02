@@ -41,12 +41,19 @@ const yearOf = (value: unknown): number | null => {
   return null;
 };
 
-/** The pressed year: the search's `year` when answered, "all", else every month (B1019). */
-export function archiveYear(search: Record<string, unknown>, years: number[]): ArchiveYear {
+/**
+ * The pressed year: the search's `year` when answered, "all", else the newest
+ * year, or every month in the new look (B1019).
+ */
+export function archiveYear(
+  search: Record<string, unknown>,
+  years: number[],
+  isNewLook = false,
+): ArchiveYear {
   if (search.year === "all") return "all";
   const year = yearOf(search.year);
   if (year !== null && years.includes(year)) return year;
-  return "all";
+  return isNewLook ? "all" : (years[0] ?? "all");
 }
 
 /** One chip per year (newest first), then All time. */

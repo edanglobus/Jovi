@@ -1,6 +1,6 @@
 // The open offer a notification leads to, in the new look (B1014, design/v4/servlex-look/round-10 62). The words and the
 // two buttons are those of the offer on Today.
-import type { OfferView } from "@jovi/shared";
+import { type OfferView, tokens } from "@jovi/shared";
 import { Button, FactRows, FormNote, PageFooter } from "@jovi/ui";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -73,4 +73,6 @@ export function OfferPage({
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: 12, paddingBottom: 32 } });
+const styles = StyleSheet.create({
+  content: { gap: tokens.space[3], paddingBottom: tokens.space[8] },
+});

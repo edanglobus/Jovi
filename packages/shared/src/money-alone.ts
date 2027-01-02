@@ -14,7 +14,9 @@ import { paymentMethodWords } from "./payment-words";
 /** Both apps spread these into their `en.ts`. */
 export const moneyAloneTexts = {
   "moneyAlone.tab": "Now",
+  "moneyAlone.owed": "Customers owe you {amount}",
   "moneyAlone.allPaid": "Everyone has paid",
+  "moneyAlone.unread": "What customers paid and owe",
   "moneyAlone.from": {
     one: "{count} job from {day}",
     other: "{count} jobs, the oldest from {day}",
@@ -23,6 +25,8 @@ export const moneyAloneTexts = {
   "moneyAlone.yesterday": "yesterday",
   "moneyAlone.daysAgo": "{days} days ago",
   "moneyAlone.lately": "Paid lately",
+  "moneyAlone.failed": "Couldn't load who paid",
+  "moneyAlone.failedBody": "The jobs are saved. Check your connection and try again.",
   "moneyAlone.empty": "What customers pay shows here",
   "moneyAlone.emptyBody": "Close a job, and you see what was paid and how.",
 } as const satisfies Record<string, TextEntry>;
@@ -45,6 +49,13 @@ export interface MoneyPaid {
   todayCents: number;
   monthCents: number;
   lately: JobListItem[];
+}
+
+/** What both apps' "Paid lately" gets: a read that failed says so, and can be tried again. */
+export interface PaidRead {
+  data: MoneyPaid | undefined;
+  /** Null while nothing failed. */
+  onRetry: (() => void) | null;
 }
 
 /** A page with unpaid and imported jobs in it still has five that were paid. */
@@ -124,6 +135,18 @@ export function paidRow(job: JobListItem, { timeZone, now, t }: Look): PaidRow {
     line: words.filter(Boolean).join(", "),
     cents: centsOf(job),
   };
+}
+
+/** The blue bar: what customers owe and since when. Who owes is never guessed before it is read. */
+export function aloneTitle(
+  list: JobsToSettle | undefined,
+  { money, ...look }: Look & { money: (cents: number) => string },
+): { title: string; line: string | null } {
+  const line = oweLine(list, look);
+  if (!list) return { title: look.t("moneyAlone.unread"), line };
+  if (!line) return { title: look.t("moneyAlone.allPaid"), line };
+  const amount = money(list.totals.customersOweCents ?? 0);
+  return { title: look.t("moneyAlone.owed", { amount }), line };
 }
 
 /** "1 job from today", "3 jobs, the oldest from 19 days ago"; null when nobody owes. */

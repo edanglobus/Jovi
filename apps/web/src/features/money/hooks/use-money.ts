@@ -7,6 +7,7 @@ import {
   codeOf,
   hasNobodyToSettle,
   type ListedLedgerEntry,
+  type PaidRead,
   type Settlement,
 } from "@jovi/shared";
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
@@ -145,7 +146,10 @@ function useAlone(
 ) {
   const me = useUserId();
   const isAlone = balances !== undefined && hasNobodyToSettle(techs, balances, me);
-  const paid = useQuery(moneyPaidQuery(isAlone ? businessId : null, timeZone)).data;
+  const { data, isError, refetch } = useQuery(
+    moneyPaidQuery(isAlone ? businessId : null, timeZone),
+  );
+  const paid: PaidRead = { data, onRetry: isError && !data ? () => void refetch() : null };
   return { isAlone, paid };
 }
 

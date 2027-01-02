@@ -2,6 +2,7 @@
 // sees it and who may settle (B89, B381). The API computes every number; this only picks, sorts
 // and words them. Spec: agent-os/specs/2026-12-15-0630-owner-balances, 2026-12-23-1433-phone-money-v4
 import {
+  aloneTitle,
   type Balance,
   type BusinessActions,
   balanceTotals,
@@ -17,10 +18,8 @@ import {
   listBalances,
   type MoneyPaid,
   moneyNow,
-  oweLine,
   type Refused,
   shortNames,
-  unpaidJobs,
   weekdayName,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -215,22 +214,18 @@ export function moneyBar(
 export function aloneBar(
   list: JobsToSettle | undefined,
   paid: MoneyPaid | undefined,
-  look: { timeZone: string | undefined; now: Date },
+  look: { timeZone: string; now: Date },
 ): ReturnType<typeof moneyBar> {
-  const { timeZone, now } = look;
   const owed = list?.totals.customersOweCents;
-  const since = (timeZone && oweLine(list, { timeZone, now, t })) || undefined;
+  const { title, line } = aloneTitle(list, { ...look, t, money });
   const numbers = [
     { label: t("money.bar.paidToday"), cents: paid?.todayCents },
     { label: t("money.bar.notPaid"), cents: owed },
     { label: t("money.bar.thisMonth"), cents: paid?.monthCents },
   ];
   return {
-    title:
-      unpaidJobs(list).count > 0
-        ? t("money.bar.customersOwe", { amount: money(owed ?? 0) })
-        : t("moneyAlone.allPaid"),
-    line: since,
+    title,
+    line: line ?? undefined,
     numbers: numbers.flatMap(({ label, cents }) =>
       cents === undefined || cents === null ? [] : [{ label, value: inWords(cents) }],
     ),

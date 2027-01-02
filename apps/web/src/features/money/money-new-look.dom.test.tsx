@@ -275,6 +275,22 @@ describe("an owner who works alone (B1018, picture 66)", () => {
     expect(shown()).toContain("Your techs owe you $180.00");
     expect(api.asked).not.toContain("searchJobs");
   });
+
+  it("Given the reads fail, then it never says that everyone has paid or that nothing was, and Try again reads what was paid", async () => {
+    alone();
+    const paid = () => ok({ items: [paidJob], nextCursor: null });
+    api.answers.getJobsToSettle = () => undefined;
+    api.answers.searchJobs = () => undefined;
+    await open();
+
+    expect(shown()).toContain("What customers paid and owe");
+    expect(shown()).not.toMatch(/Everyone has paid|shows here/);
+    expect(shown()).toContain("Couldn't load who paid");
+
+    api.answers.searchJobs = paid;
+    await press(button("Try again"));
+    expect(lines("Paid lately")).toHaveLength(1);
+  });
 });
 
 describe("Money in the new look", () => {

@@ -53,10 +53,12 @@ export function OwesGroups({
   }
   const list = toSettle && !isRefused(toSettle) ? toSettle : undefined;
   const rows = isAlone ? [] : techRows(balances, { actions, timeZone, me: userId });
-  const { numbers, ...bar } = isAlone
-    ? aloneBar(list, paid, { timeZone, now: new Date() })
-    : moneyBar(balances, list, settleDay);
-  const isEmpty = rows.length === 0 && !list?.groups.length && !paid?.lately.length;
+  const { numbers, ...bar } =
+    isAlone && timeZone
+      ? aloneBar(list, paid.data, { timeZone, now: new Date() })
+      : moneyBar(balances, list, settleDay);
+  const isNothingPaid = !isAlone || paid.data?.lately.length === 0;
+  const isEmpty = rows.length === 0 && !list?.groups.length && isNothingPaid;
   const openAll = () => router.push(`/jobs-to-settle/${businessId}`);
   return (
     <View style={BLOCK}>

@@ -1432,10 +1432,11 @@ export {
 export { directionMark, lineMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export {
+  aloneTitle,
   hasNobodyToSettle,
   type MoneyPaid,
   moneyAloneTexts,
-  oweLine,
+  type PaidRead,
   type PaidRow,
   paidRow,
   readMoneyPaid,

@@ -260,9 +260,9 @@ describe("an owner who works alone (B1018)", () => {
     });
   });
 
-  it("Given nobody owes, then everyone has paid; what is not read yet is left out", () => {
+  it("Given nothing is read yet, then the bar says neither that someone owes nor that everyone paid", () => {
     expect(aloneBar(undefined, undefined, look)).toEqual({
-      title: "Everyone has paid",
+      title: "What customers paid and owe",
       line: undefined,
       numbers: [],
     });

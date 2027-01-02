@@ -1,5 +1,5 @@
 // Money of an owner who works alone (B1018): whether there is anybody to settle with, and what customers paid.
-import { hasNobodyToSettle, isRefused, readMoneyPaid } from "@jovi/shared";
+import { hasNobodyToSettle, isRefused, type PaidRead, readMoneyPaid } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -24,9 +24,13 @@ export function useNobodyToSettle(businessId: string | null): boolean {
 }
 
 /** Read again each time the page shows, as a job can be closed anywhere. */
-export function useMoneyPaid(businessId: string, timeZone: string | undefined, isAlone: boolean) {
+export function useMoneyPaid(
+  businessId: string,
+  timeZone: string | undefined,
+  isAlone: boolean,
+): PaidRead {
   const enabled = isAlone && timeZone !== undefined;
-  const { data, refetch } = useQuery({
+  const { data, isError, refetch } = useQuery({
     // Under the jobs to settle: Mark paid reads both again.
     queryKey: [...jobsToSettleKey(businessId), "paid"],
     enabled,
@@ -38,5 +42,5 @@ export function useMoneyPaid(businessId: string, timeZone: string | undefined, i
       if (enabled) void refetch();
     }, [enabled, refetch]),
   );
-  return data;
+  return { data, onRetry: isError && !data ? () => void refetch() : null };
 }

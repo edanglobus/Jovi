@@ -4,6 +4,7 @@ import type { JobListItem } from "./contract/jobs";
 import type { JobsToSettle } from "./contract/ledger";
 import { createTranslator } from "./i18n/translator";
 import {
+  aloneTitle,
   hasNobodyToSettle,
   moneyAloneTexts,
   oweLine,
@@ -87,6 +88,18 @@ describe("what customers paid", () => {
     expect(oweLine(owes(["2027-01-02T15:00:00Z"]), look)).toBe("1 job from today");
     const many = owes(["2026-12-20T15:00:00Z", "2027-01-02T15:00:00Z"], 3);
     expect(oweLine(many, look)).toBe("3 jobs, the oldest from 13 days ago");
+  });
+
+  it("says what is owed, that everyone has paid, and neither before it is read", () => {
+    const title = (list: Parameters<typeof aloneTitle>[0]) =>
+      aloneTitle(list, { ...look, money: (cents) => `$${cents}` });
+    const owed = owes(["2027-01-02T15:00:00Z"]);
+    expect(title({ ...owed, totals: { ...owed.totals, customersOweCents: 180 } })).toEqual({
+      title: "Customers owe you $180",
+      line: "1 job from today",
+    });
+    expect(title(owes([]))).toEqual({ title: "Everyone has paid", line: null });
+    expect(title(undefined)).toEqual({ title: "What customers paid and owe", line: null });
   });
 
   it("asks for today and this month from the business's midnight", async () => {

@@ -221,8 +221,8 @@ function JobPage(props: {
   return <BackPage {...props} parent={{ label: t("tabs.jobs"), href: "/jobs" }} />;
 }
 
-/** While the job loads or can't show, the page's title is what it says. */
-/** Only what is still read has one line of words: then the gray shapes stand under it (B1020). */
+/** While the job loads or can't show, the page's title is what it says. What is still read has gray
+ * shapes under it in the new look (B1020). */
 function NoJob({
   card,
   isReading = false,
@@ -232,9 +232,10 @@ function NoJob({
   isReading?: boolean;
   onRetry: () => void;
 }) {
+  const isNewLook = useIsNewLook();
   return (
     <JobPage title={card.title}>
-      {isReading ? <ReadNote text={card.title} /> : null}
+      {isReading && isNewLook ? <ReadNote text={card.title} /> : null}
       {card.body ? (
         <ReadNote
           isPage

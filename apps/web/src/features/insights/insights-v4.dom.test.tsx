@@ -206,8 +206,7 @@ describe("insights exports in v4", () => {
     to: "2026-12-01T06:00:00.000Z",
     statuses: ["done", "canceled"],
   };
-  // History opens on All time (B1019).
-  const ALL_TIME = { businessId: A, statuses: NOVEMBER.statuses };
+  const YEAR = { ...NOVEMBER, from: "2026-01-01T06:00:00.000Z", to: "2027-01-01T06:00:00.000Z" };
   const BOTH = { businessId: A, month: "2026-11", with: "2025-11" };
 
   it.each([
@@ -218,7 +217,7 @@ describe("insights exports in v4", () => {
       NOVEMBER,
       `${PRODUCT_NAME} · Nov 2026 · 142 jobs.xlsx`,
     ],
-    ["History", HISTORY, "exportJobs", ALL_TIME, `${PRODUCT_NAME} · All time · 142 jobs.xlsx`],
+    ["History", HISTORY, "exportJobs", YEAR, `${PRODUCT_NAME} · 2026 · 142 jobs.xlsx`],
     [
       "Compare",
       COMPARE,
@@ -256,7 +255,7 @@ describe("insights exports in v4", () => {
   // Compare has no queue.
   it.each([
     ["This month", "/insights", NOVEMBER],
-    ["History", HISTORY, ALL_TIME],
+    ["History", HISTORY, YEAR],
   ])(
     'Given Export to Excel above 2,000 jobs, then the file is queued, with "Building file…" and its banner as before: %s',
     async (_page, at, asked) => {
