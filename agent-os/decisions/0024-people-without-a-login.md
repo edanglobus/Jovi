@@ -44,3 +44,14 @@ A pgTAP test shows that a row with a login still needs its `auth.users` row, and
 - A list that means "people who can log in" (members, push, free techs) must say so. A test checks each
 - Accept, status, hand back and close are split into a core that takes the person and a door that checks who asks
 - A correction after joining posts to `joined_as`
+
+## Changed 2027-01-02: an open link, the first yes wins
+
+Edan chose this on a card that named the risk. A link for anyone used to only collect names, and the owner picked. Now the first person who types a
+name and phone and presses Take the job has it, and that browser sees the customer.
+
+- **Accepted risk**: whoever gets the link passed on can take the job and see the customer's name, phone and address. The typed number is not proven, so
+  a job can also land under a saved person or a member whose number a stranger typed
+- **What limits it**: nothing about the customer before the yes, one winner, one browser, an end time, a notice to the owner at once with the
+  name and number, and Take the job back. Details: spec 2026-12-25-2200-job-by-link, `b849.md`
+- A personal link keeps its 4 digits. "A typed phone is no proof" above still holds: two businesses' people are never matched

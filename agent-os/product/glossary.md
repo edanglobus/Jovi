@@ -26,7 +26,7 @@ first. Source of truth for behavior: `reference/product-spec.md`.
 | Linked business   | The business an outside tech put a passed job in. `partner_business_id` means this, never the Partner role                                  | `partner_business_id`                          |
 | Passed share      | The percent of the rest a business gets for a job passed to it. The sender keeps 100% less it. UI word: "share"                             | `passedShare`                                  |
 | Pay to set        | A done job sent with agree later whose share is not set yet: no ledger line, in no total                                                    | `payLater`                                     |
-| Open link         | A job link for anyone, with no phone number: people ask, the owner picks                                                                    | `openLink`, `linkAsk`                          |
+| Open link         | A job link for anyone, with no phone number: the first yes wins                                                                             | `openLink`                                     |
 | Customer          | Person who needs the service. Gets email (SMS in V1), has no account                                                                        | `customer`                                     |
 | Job               | One service call at an address                                                                                                              | `job` (never "task", "order", "ticket")        |
 | Job number        | Running number per business from 1001, shown as #1042. For people; the id stays a UUID                                                      | `number`, `JOB_NUMBER_START`                   |
