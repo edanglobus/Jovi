@@ -16,7 +16,7 @@ import {
 import { useRef } from "react";
 import { t } from "../../../i18n";
 import { Banner, FooterLine, OffReason } from "../../ui";
-import { laterHint, payAnswers, sendLabel } from "../close";
+import { laterHint, payAnswers, priceMissing, sendLabel } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
 import { CloseSplit, CustomerPart } from "./CloseSplit";
 import { PartsEditor } from "./PartsEditor";
@@ -190,6 +190,8 @@ export function CloseJobFooter({ close }: { close: CloseJobView }) {
         </FooterLine>
       ) : missing ? (
         <OffReason>{t(`jobs.close.missing.${WITH_NOT_PAID[missing]}`)}</OffReason>
+      ) : priceMissing(draft) ? (
+        <OffReason>{t("jobs.close.missing.price")}</OffReason>
       ) : null}
       <Button variant="secondary" size="sm" onClick={close.onBack} disabled={sending}>
         {t(changed ? "jobs.close.back" : "jobs.close.cancel")}

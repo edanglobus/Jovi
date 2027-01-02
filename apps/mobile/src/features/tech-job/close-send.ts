@@ -125,9 +125,9 @@ export const lineRows = (lines: CustomerLines, jobName: string = t("newJob.price
   }));
 
 /** After the close: what the customer paid, over it the price and the tax when there is one. */
-export const paidLines = (paid: Taxed): MoneyLine[] => [
+export const paidLines = (paid: Taxed, jobName?: string): MoneyLine[] => [
   ...(paid.customerLines
-    ? lineRows(paid.customerLines)
+    ? lineRows(paid.customerLines, jobName)
     : paid.taxCents
       ? [
           {
@@ -165,8 +165,8 @@ export const noSplitLine = (paid: Taxed): MoneyLine => ({
   look: "positive",
 });
 
-export const closedLines = (summary: PaidSummary): MoneyLine[] => [
-  ...paidLines(summary.paid),
+export const closedLines = (summary: PaidSummary, jobName?: string): MoneyLine[] => [
+  ...paidLines(summary.paid, jobName),
   ...(summary.kind === "no_split"
     ? [noSplitLine(summary.paid)]
     : splitLines(summary.keepCents, summary.move)),

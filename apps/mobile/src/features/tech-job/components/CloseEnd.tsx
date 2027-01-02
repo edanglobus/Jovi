@@ -17,11 +17,14 @@ const PICTURE = 240;
 
 export function Closed({
   summary,
+  jobName,
   number,
   whose,
   onDone,
 }: {
   summary: ClosedSummary;
+  /** What the receipt calls the job (B1010). */
+  jobName: string | undefined;
   number: number | null;
   whose: WhoseJob;
   onDone: () => void;
@@ -44,7 +47,7 @@ export function Closed({
     <Cheer
       title={t(summary.kind === "no_split" ? "close.doneNoSplit" : "close.doneTitle")}
       number={number}
-      lines={closedLines(summary)}
+      lines={closedLines(summary, jobName)}
       onDone={onDone}
     />
   );

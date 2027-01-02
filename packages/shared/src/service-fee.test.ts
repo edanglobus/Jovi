@@ -10,6 +10,7 @@ import {
   type JobMoney,
   type JobPageT,
   jobPageTexts,
+  needsOwnPrice,
   type PartDraft,
 } from "./index";
 
@@ -63,9 +64,13 @@ describe("Given what the customer pays", () => {
     expect(chargedCents(13500, { serviceFeeCents: 0, parts: [plain] })).toBe(13500);
   });
 
-  it("Given no price yet, then it is the fee and the parts; with neither there is no amount", () => {
-    expect(chargedCents(null, extras)).toBe(12400);
-    expect(chargedCents(null, { serviceFeeCents: 0, parts: [] })).toBeNull();
+  it("Given no price yet, then there is no amount; not paid with a fee or a part's price needs the price first", () => {
+    const none = { serviceFeeCents: 0, parts: [] };
+    const later = { amount: "", notPaid: true };
+    expect(chargedCents(null, extras)).toBeNull();
+    expect(needsOwnPrice(later, extras)).toBe(true);
+    expect(needsOwnPrice(later, none)).toBe(false);
+    expect(needsOwnPrice({ ...later, amount: "0" }, extras)).toBe(false);
   });
 
   it("Given 2 of a part, then its line has the price of both, and a line over the limit is refused", () => {

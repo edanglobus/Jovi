@@ -8,10 +8,10 @@ import {
   customerPays,
   EMPTY_PART,
   feeInvalid,
-  laterHint,
   partEach,
   partsRow,
   partWaits,
+  priceMissing,
   START_CLOSE,
 } from "./close";
 
@@ -83,10 +83,14 @@ it("Given a fee that can't be read, then it says so and nothing can be sent", ()
   expect(customerPays(broken)).toBeNull();
 });
 
-it("Given not paid with a fee and no price, then the fee is the amount; with neither there is none", () => {
+it("Given not paid with a fee and no price, then it can't close before the price is there; with neither it can", () => {
   const later = draft({ notPaid: true, paymentMethod: null, amount: "", parts: [] });
-  expect(sent(later)).toMatchObject({ amountCents: 4900, serviceFeeCents: 4900 });
-  expect(laterHint(later, "Mike")).toContain("Mike");
+  expect(sent(later)).toBeNull();
+  expect(priceMissing(later)).toBe(true);
+  expect(sent({ ...later, amount: "135" })).toMatchObject({
+    amountCents: 18400,
+    serviceFeeCents: 4900,
+  });
   expect(sent({ ...later, fee: "" })).not.toHaveProperty("amountCents");
 });
 

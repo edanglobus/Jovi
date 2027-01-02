@@ -14,6 +14,7 @@ import {
   isGoneCode,
   type MethodPick,
   type MoneyParty,
+  needsOwnPrice,
   needsPartsConfirm,
   type PartDraft,
   type PaymentMethod,
@@ -132,17 +133,20 @@ const feeCents = ({ fee }: Pick<CloseDraft, "fee">): number | null =>
 
 export const feeInvalid = (draft: CloseDraft): boolean => feeCents(draft) === null;
 
-type Priced = Pick<CloseDraft, "amount" | "fee" | "parts" | "notPaid">;
+type Priced = Pick<CloseDraft, "amount" | "fee" | "parts">;
 
 /** The price, the fee and the parts with a price of their own, before tax (B1011); null: no price, or one
- * that can't be read. Not paid needs no price of its own beside a fee. */
+ * that can't be read. */
 function chargedOf(draft: Priced): number | null {
   const own = correctionCents(draft.amount);
   const serviceFeeCents = feeCents(draft);
-  const mayMiss = draft.notPaid && draft.amount.trim() === "";
-  if (serviceFeeCents === null || (own === null && !mayMiss)) return null;
+  if (serviceFeeCents === null) return null;
   return chargedCents(own, { serviceFeeCents, parts: draft.parts });
 }
+
+/** Not paid, with a fee or a part's price, and no price of the job itself. */
+export const priceMissing = (draft: CloseDraft): boolean =>
+  needsOwnPrice(draft, { serviceFeeCents: feeCents(draft) ?? 0, parts: draft.parts });
 
 /** What the customer pays, tax and all; null while the amount or the tax can't be read. */
 export function customerPays(draft: Priced & Pick<CloseDraft, "tax">): number | null {
@@ -181,7 +185,9 @@ export function closeOf(
     nextTimeNote,
   };
   if (draft.notPaid)
-    return amountInvalid(draft) ? null : { ...all, amountCents, paymentMethod: null };
+    return amountInvalid(draft) || priceMissing(draft)
+      ? null
+      : { ...all, amountCents, paymentMethod: null };
   if (amountCents === null || paymentMethod === null) return null;
   return { ...all, amountCents, paymentMethod, paidTo };
 }
@@ -235,8 +241,8 @@ export const partEach = (part: PartDraft, payer: string | null): string => {
 };
 
 /** Under Not paid: what comes later. `techName` null: an owner's own job, with nothing to split. */
-export function laterHint(draft: CloseDraft, techName: string | null): string {
-  if (draft.amount.trim() === "" && !chargedOf(draft)) return t("jobs.close.noPriceYet");
+export function laterHint({ amount }: CloseDraft, techName: string | null): string {
+  if (amount.trim() === "") return t("jobs.close.noPriceYet");
   return techName === null
     ? t("jobs.close.closedNotPaidBody")
     : t("jobs.close.shareLater", { name: techName });

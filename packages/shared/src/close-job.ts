@@ -94,12 +94,22 @@ export interface CustomerExtras {
 
 /**
  * Everything the customer pays before tax, the `amountCents` of a close: the job's own price, the fee and
- * the parts that have a price of their own. Null: no price yet, and nothing beside it.
+ * the parts that have a price of their own. Null: no price yet, also with a fee, so it never goes without it.
  */
 export function chargedCents(jobCents: number | null, extras: CustomerExtras): number | null {
   const beside = extras.serviceFeeCents + partsTotals(extras.parts).customerCents;
-  return jobCents === null && beside === 0 ? null : (jobCents ?? 0) + beside;
+  return jobCents === null ? null : jobCents + beside;
 }
+
+/** Not paid goes with no price, but not with only a fee or a part's price: the price asked at Mark paid would be
+ * the fee alone. */
+export const needsOwnPrice = (
+  form: { amount: string; notPaid?: boolean },
+  { serviceFeeCents, parts }: CustomerExtras,
+): boolean =>
+  form.notPaid === true &&
+  form.amount.trim() === "" &&
+  serviceFeeCents + partsTotals(parts).customerCents > 0;
 
 /** What the receipt will say, line by line, before it is sent; null: one line, as before the fee. */
 export function customerLinesOf(

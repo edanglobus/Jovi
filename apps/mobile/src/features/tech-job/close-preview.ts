@@ -23,7 +23,6 @@ import {
   customerPays,
   doneParts,
   extrasOf,
-  hasAmount,
   ownId,
   taxInvalid,
 } from "./close-form";
@@ -72,7 +71,7 @@ export function customerCard(
   { jobName, customerName }: { jobName: string | undefined; customerName: string | null },
 ): MoneyLine[] | null {
   const lines = customerLinesOf(amountCents(form.amountText), extrasOf(form));
-  if (!lines || !hasAmount(form) || taxInvalid(form)) return null;
+  if (!lines || form.amountText === "" || taxInvalid(form)) return null;
   const rate = taxRateOfText(form.taxText ?? "");
   const before = doneParts(form).amountCents;
   const name = firstNameOf(customerName);

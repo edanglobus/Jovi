@@ -3,14 +3,15 @@ import type { ClosePreview } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import {
   type CloseForm,
+  canGoOn,
   closeBody,
   customerEach,
   customerPays,
   emptyCloseForm,
-  hasAmount,
   isPartTyped,
   noPart,
   pickNotPaid,
+  priceMissing,
 } from "./close-form";
 import { customerCard, splitCard } from "./close-preview";
 import { closedLines } from "./close-send";
@@ -74,18 +75,27 @@ describe("Given no fee and no customer price", () => {
 });
 
 describe("Given the job is not paid yet", () => {
-  it("Given a fee and no price, then the fee is the amount", () => {
+  it("Given a fee and no price, then it asks for the price and can't close; with one it can", () => {
     const later = pickNotPaid(form({ amountText: "", parts: [] }), true);
-    expect(hasAmount(later)).toBe(true);
+    expect(priceMissing(later)).toBe(true);
+    expect(canGoOn(later)).toBe(false);
+    expect(canGoOn({ ...later, amountText: "135" })).toBe(true);
+  });
+
+  it("Given a price and a fee, then both are the amount", () => {
+    const later = pickNotPaid(form({ parts: [] }), true);
     expect(closeBody(businessId, { kind: "done", form: later }, false, null)).toMatchObject({
-      amountCents: 4900,
+      amountCents: 18400,
       serviceFeeCents: 4900,
     });
   });
 
-  it("Given nothing typed, then there is no amount", () => {
+  it("Given nothing typed, then it can close with no amount", () => {
     const later = pickNotPaid(form({ amountText: "", feeText: "", parts: [] }), true);
-    expect(hasAmount(later)).toBe(false);
+    expect(canGoOn(later)).toBe(true);
+    expect(closeBody(businessId, { kind: "done", form: later }, false, null)).not.toHaveProperty(
+      "amountCents",
+    );
   });
 });
 

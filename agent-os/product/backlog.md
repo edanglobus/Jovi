@@ -906,14 +906,14 @@ Rules for editing this file:
 
 Edan, 2027-01-02: in the next release, the fee is split like the rest. Pictures 73 to 77.
 
-| ID    | Slice                                                                                                            | Feature         | Needs | Status  | Blocked on                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------- | ---------------------------------------------------------- |
-| B1007 | The price field of a part says it is the cost and that the customer doesn't see it, web and phone                | F4, Web, Mobile | B993  | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1008 | Service fee and a part's customer price: contract, migration and close; the cost goes back, the extra is split   | F4, F5          | B1007 | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1012 | The receipt page doesn't say who did the job                                                                     | F6              | B1007 | done    | Edan, Jan 2                                                |
+| ID    | Slice                                                                                                            | Feature         | Needs | Status | Blocked on                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------ | ---------------------------------------------------------- |
+| B1007 | The price field of a part says it is the cost and that the customer doesn't see it, web and phone                | F4, Web, Mobile | B993  | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1008 | Service fee and a part's customer price: contract, migration and close; the cost goes back, the extra is split   | F4, F5          | B1007 | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1012 | The receipt page doesn't say who did the job                                                                     | F6              | B1007 | done   | Edan, Jan 2                                                |
 
 ## Job sources, tips, customer places and codes (B981 to B990)
 

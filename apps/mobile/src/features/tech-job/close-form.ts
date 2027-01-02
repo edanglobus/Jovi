@@ -13,6 +13,7 @@ import {
   MAX_CLOSE_CENTS,
   type MethodPick,
   type MoneyParty,
+  needsOwnPrice,
   needsPartsConfirm,
   oneLine,
   type PartDraft,
@@ -122,9 +123,9 @@ const chargedOf = (form: CloseForm): number | null =>
     extrasOf(form),
   );
 
-/** A not paid close with a fee and no price still has an amount. */
-export const hasAmount = (form: CloseForm): boolean =>
-  form.amountText !== "" || (form.notPaid && chargedOf(form) !== null);
+/** Not paid, with a fee or a part's price, and no price of the job itself. */
+export const priceMissing = (form: CloseForm): boolean =>
+  needsOwnPrice({ amount: form.amountText, notPaid: form.notPaid }, extrasOf(form));
 
 export const customerPays = (form: CloseForm): number =>
   withTax(chargedOf(form) ?? 0, taxPart(form).taxBasisPoints);
@@ -141,6 +142,7 @@ export const doneParts = (form: CloseForm) => ({
 /** A close can send only with an amount and a method, or as not paid, a right tax and no bad email: never a silent no-op. */
 export const canGoOn = (form: CloseForm): boolean =>
   (form.notPaid || (form.amountText !== "" && form.paymentMethod !== null)) &&
+  !priceMissing(form) &&
   !taxInvalid(form) &&
   emailProblem(form.email) === null;
 

@@ -178,6 +178,7 @@ export {
   type MethodPick,
   missingForClose,
   type NotPaidClose,
+  needsOwnPrice,
   needsPartsConfirm,
   type PartDraft,
   type PreviewBody,

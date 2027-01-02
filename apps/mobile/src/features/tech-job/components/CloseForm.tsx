@@ -6,7 +6,13 @@ import { errorMessage, t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { moneyText } from "../../job-words";
 import { useCloseInsets } from "../../shell";
-import { customerPays, emailProblem, hasAmount, isQuote } from "../close-form";
+import {
+  customerPays,
+  emailProblem,
+  type CloseForm as Filled,
+  isQuote,
+  priceMissing,
+} from "../close-form";
 import { customerCard } from "../close-preview";
 import type { ClosePage } from "../hooks/use-close-page";
 import { notPaidHint, type WhoseJob } from "../not-paid";
@@ -77,7 +83,7 @@ function Done({ page, whose }: { page: ClosePage; whose: WhoseJob }) {
         told={isTold || priceTold === null ? null : moneyText(priceTold)}
         techName={page.techName}
         asksWho={page.asksWhoPaid}
-        notPaidHint={notPaidHint(hasAmount(filled), whose)}
+        notPaidHint={notPaidHint(filled.amountText !== "", whose)}
         disabled={sending}
         onChange={setForm}
       />
@@ -168,11 +174,15 @@ function Reason({ page }: { page: ClosePage }) {
   );
 }
 
-/** With no price, Not paid yet is the other way to close. */
-const missingText = (missing: NonNullable<ReturnType<typeof missingForClose>>): string =>
-  missing === "price" || missing === "priceAndHow"
+/** What is still to fill in. With no price, Not paid yet is the other way to close. */
+function missingLine(form: Filled): string | null {
+  if (priceMissing(form)) return t("close.missing.price");
+  const missing = missingForClose({ ...form, amount: form.amountText });
+  if (missing === null) return null;
+  return missing === "price" || missing === "priceAndHow"
     ? t(`close.missing.orNotPaid.${missing}`)
     : t(`close.missing.${missing}`);
+}
 
 function Footer({
   page,
@@ -189,10 +199,10 @@ function Footer({
   const amount = formatMoney(customerPays(filled) as Cents);
   const label = filled.notPaid
     ? t("close.sendNotPaid")
-    : hasAmount(filled)
+    : filled.amountText !== ""
       ? t("close.sendAmount", { amount })
       : t("close.send");
-  const missing = isCanceled ? null : missingForClose({ ...filled, amount: filled.amountText });
+  const missing = isCanceled ? null : missingLine(filled);
   return (
     <>
       {problem ? (
@@ -200,7 +210,7 @@ function Footer({
           {problem}
         </FormNote>
       ) : missing ? (
-        <FormNote align="center">{missingText(missing)}</FormNote>
+        <FormNote align="center">{missing}</FormNote>
       ) : null}
       {page.outcome?.kind === "changed" ? (
         <Button variant="secondary" onPress={onBack}>

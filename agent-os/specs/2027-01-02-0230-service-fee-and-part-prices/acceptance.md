@@ -45,6 +45,7 @@ $17.17, total $276.17. Mike gets $76.65 and his $40.00 back, $116.65. The busine
 - Given a part, then it asks the cost of one and "Lucy pays for one", the second may stay empty
 - Given a fee or a customer price, then "Lucy pays" says each line, the tax and the total, and what you keep is apart from it
 - Given the price is $135.00, then the amount sent is $259.00
+- Given not paid, a fee or a customer price, and no price of the job, then it asks for the price before it can close
 - Given a close with no fee and no customer price, then the body is the same as before
 - Given a closed job, then the owner sees the customer's lines first, then the costs going back, the shares and the note
   "sold for $35 more than it cost"
