@@ -541,16 +541,6 @@
 }
 
 /* The invite: its picture shows the message, so from 900 px the form's own is only for screen readers. */
-.setup-invite {
-  container-type: inline-size;
-}
-
-@container (width >= 420px) {
-  .setup-invite > * {
-    --share-choices: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (width >= 900px) {
   .setup-invite .invite-message {
     position: absolute;

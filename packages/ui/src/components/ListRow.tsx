@@ -222,21 +222,28 @@ function End(props: EndProps) {
   );
 }
 
-type TitleProps = { title: string; lead: string | undefined; typed: string | undefined };
+type TitleProps = {
+  title: string;
+  lead: string | undefined;
+  typed: string | undefined;
+  /** The title is only a person's name: a long one ends with three dots. */
+  isName: boolean;
+};
 
 /** With large text the title goes on under itself: nothing is cut then. */
-function Title({ title, lead, typed }: TitleProps) {
+function Title({ title, lead, typed, isName }: TitleProps) {
   const { fontScale } = useWindowDimensions();
+  const oneLine = fontScale > 1 ? undefined : 1;
   const look = `font-sans text-body ${useNewGroups() ? "font-[600]" : "font-[500]"} text-text-primary`;
   if (!lead || !title.startsWith(lead)) {
     return (
-      <Text className={look}>
+      <Text numberOfLines={isName ? oneLine : undefined} className={look}>
         <FoundText text={title} typed={typed} />
       </Text>
     );
   }
   return (
-    <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
+    <Text numberOfLines={oneLine} className={look}>
       {lead}
       <Text className="font-[400] text-text-secondary">{title.slice(lead.length)}</Text>
     </Text>
@@ -342,7 +349,15 @@ export function ListRow({
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
-        <Words title={title} lead={lead} line={line} when={when} typed={typed} tone={tone} />
+        <Words
+          title={title}
+          lead={lead}
+          line={line}
+          when={when}
+          typed={typed}
+          tone={tone}
+          isName={title === avatar}
+        />
       </Part>
       <End
         amount={amount}

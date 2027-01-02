@@ -200,6 +200,8 @@ function rowsOf(data: WhoRead, send: SendState, now: Date, me: string | null): T
   return holderFirst(data.free.techs, me).map((tech) => ({
     id: tech.id,
     name: tech.name,
+    // As in every list of who can go. Who has the job now keeps the name.
+    ...(tech.id === me && !tech.current && { title: t("jobPage.me") }),
     line: lineOf(tech, data, send, now),
     tone: isFreeTech(tech) || tech.current ? "neutral" : "warning",
     assign: assignOf(tech, isMove, send),

@@ -1,6 +1,8 @@
 // Web PhoneInput (B621): Input that writes a US number as 718-555-0142 while it is typed or pasted.
 // With `countries` the country's code stands before the number: the browser's own list, so keys work.
 import { joinPhone, PHONE_COUNTRIES, phoneCountryOf, splitPhone, typedPhone } from "@jovi/shared";
+import { cn } from "./cn";
+import { useFieldLook } from "./FieldCard";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 
@@ -59,8 +61,16 @@ const COUNTRY_OPTIONS = PHONE_COUNTRIES.map((country) => (
 
 /** Shows only the code; the browser's list over it, unseen, has the names. */
 function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
+  const { isRow } = useFieldLook();
   return (
-    <span className="relative my-px ms-px flex flex-1 items-center justify-between rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2 focus-within:ring-2 focus-within:ring-border-brand">
+    <span
+      className={cn(
+        "relative flex flex-1 items-center justify-between focus-within:ring-2 focus-within:ring-border-brand",
+        isRow
+          ? "gap-1 rounded-control pe-1"
+          : "my-px ms-px rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2",
+      )}
+    >
       <span aria-hidden="true" className="text-body-small text-text-primary">
         {`+${code}`}
       </span>

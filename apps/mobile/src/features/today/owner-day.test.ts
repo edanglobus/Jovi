@@ -92,7 +92,7 @@ vi.mock("../notifications", () => ({
 }));
 vi.mock("../my-schedule", () => ({
   hasScheduleRow: (businesses: object) => Object.keys(businesses).length > 0,
-  MyScheduleRow: () => null,
+  MyScheduleRow: () => "My schedule",
 }));
 vi.mock("../me", () => ({ useMyName: () => "Noa Levi" }));
 vi.mock("../search", async () => vi.importActual<object>("../search/components/FindButton"));
@@ -186,6 +186,14 @@ describe("the owner's Today in the new look", () => {
     expect(seen.router.push).toHaveBeenLastCalledWith(
       expect.objectContaining({ pathname: "/who-takes-it/[jobId]" }),
     );
+  });
+
+  // Spec 2027-01-02-1030-built-like-the-pictures (B1041): their own old jobs are in My jobs already.
+  it("Given an owner, then there is no My schedule row; given they also work for another business, then there is", async () => {
+    expect((await open(TodayPage)).words()).not.toContain("My schedule");
+    await leave();
+    seen.businesses = { [A]: OWNER, [B]: TECH };
+    expect((await open(TodayPage)).words()).toContain("My schedule");
   });
 
   // "Find on the phone" (B934)

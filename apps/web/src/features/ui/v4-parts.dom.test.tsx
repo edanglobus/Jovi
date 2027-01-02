@@ -187,8 +187,9 @@ function Choices({
     kind === "custom" ? { kind: "custom", percent: 40 } : { kind: "default" };
   return (
     <ShareChoices
-      name="Luis"
       choice={choice}
+      defaultTitle="Business default"
+      customTitle="Only for Luis"
       defaultLine="35% of each job"
       customLine="A share only for them"
       disabled={disabled}

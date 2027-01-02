@@ -48,7 +48,8 @@ function ShareSection({
       {/* The room a section title leaves is small for a bordered box. */}
       <div style={{ marginBlockStart: "var(--space-md)" }}>
         <ShareChoices
-          name={name}
+          defaultTitle={t("team.member.default")}
+          customTitle={t("team.member.custom", { name })}
           choice={choice}
           defaultLine={
             defaultPercent === null ? null : t("team.share", { percent: defaultPercent })

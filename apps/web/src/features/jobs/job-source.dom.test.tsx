@@ -98,11 +98,11 @@ describe.each(["on", "off"])("new look %s", (setting) => {
 
   it("Given a done job, when the owner adds a source, then it is saved and shows", async () => {
     await openJob(doneJob(), { status: "done", leadSource: null });
-    expect(words(dialog())).toContain("Found you on Not filled in");
+    expect(words(dialog())).toContain("Came from Not filled in");
     await press1(ADD);
     await pick("Yelp");
     expect(sent().map(({ body }) => body)).toEqual([said("yelp")]);
-    expect(words(dialog())).toContain("Found you on Yelp");
+    expect(words(dialog())).toContain("Came from Yelp");
   });
 
   it("Given a canceled job with a source and a save that fails, then it says so and keeps what was there", async () => {
@@ -110,14 +110,14 @@ describe.each(["on", "off"])("new look %s", (setting) => {
     await openJob(canceledJob(), { status: "canceled", leadSource: "google" });
     await press1(EDIT);
     await pick("Yelp");
-    expect(words(dialog())).toContain("Found you on Google");
+    expect(words(dialog())).toContain("Came from Google");
     expect(words(dialog())).toContain("Not saved. Try again.");
   });
 
   it("Given someone who doesn't close jobs, then a source has no button", async () => {
     auth.businesses = { [A]: ["job.view_all", "customer.view"] };
     await openJob(doneJob(), { status: "done", leadSource: "google" });
-    expect(words(dialog())).toContain("Found you on Google");
+    expect(words(dialog())).toContain("Came from Google");
     expect(has(EDIT)).toBe(false);
   });
 });
@@ -137,6 +137,6 @@ it("Given the one question, when a source is picked, then it is saved and the an
 
 it("Given an open job's page, then its source is changed in Edit job, as before", async () => {
   await openJob(omar(), { leadSource: "google" });
-  expect(words(dialog())).toContain("Found you on Google");
+  expect(words(dialog())).toContain("Came from Google");
   expect(has(EDIT)).toBe(false);
 });

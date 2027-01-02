@@ -251,7 +251,10 @@ describe("a closed job", () => {
   });
 
   it("Given a person who may change the amount, then one button does it; another reads that a closed job can't be edited", async () => {
-    const { page } = await openClosed();
+    const { page, tab } = await openClosed();
+    // It stands with the money only (B1041).
+    expect(page.canPress("Fix the amount")).toBe(false);
+    await tab("money");
     await page.press("Fix the amount");
     expect(seen.router.push).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: "/past-job/fix/[jobId]" }),

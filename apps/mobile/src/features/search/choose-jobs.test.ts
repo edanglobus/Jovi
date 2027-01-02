@@ -147,6 +147,10 @@ const ticked = (page: Opened) =>
   page.parts("JobRow").flatMap(({ title, checked }) => (checked ? [title] : []));
 const titleOf = (page: Opened) => page.parts("TabPage")[0]?.title;
 
+/** Time and Cancel jobs are two small ones beside Give (B1041). */
+const tile = (page: Awaited<ReturnType<typeof open>>, name: string) =>
+  page.parts("ActionTile").find(({ label }) => label === name);
+
 describe("Choosing several jobs", () => {
   it("Given the page, then it asks for open jobs only, and with none chosen nothing can be pressed", async () => {
     const page = await open(ChooseJobsScreen);
@@ -157,7 +161,7 @@ describe("Choosing several jobs", () => {
     expect(titleOf(page)).toBe("Choose jobs");
     expect(page.text()).toContain("Press a job to choose it.");
     expect(page.button("Give jobs")?.disabled).toBe(true);
-    expect(page.button("Cancel jobs")?.disabled).toBe(true);
+    expect(tile(page, "Cancel jobs")?.disabled).toBe(true);
   });
 
   it("Given two chosen, then they are given to one tech with one press, and the page says so", async () => {
@@ -200,7 +204,7 @@ describe("Choosing several jobs", () => {
     await choose(page, "Lucy Hale");
     expect(page.button("Give 2 jobs")?.disabled).toBe(true);
     expect(page.text()).toContain("Lucy's job has started, so it can't move with the others.");
-    expect(page.button("Cancel jobs")?.disabled).toBe(false);
+    expect(tile(page, "Cancel jobs")?.disabled).toBe(false);
   });
 
   it("Given Choose all, then every job on the list is chosen, and Clear lets go of them", async () => {
@@ -259,9 +263,9 @@ describe("Choosing several jobs", () => {
   it("Given one chosen, then Time opens its page; with two it is gray", async () => {
     const page = await open(ChooseJobsScreen);
     await choose(page, "Nina Patel");
-    expect(page.button("Time")?.disabled).toBe(false);
+    expect(tile(page, "Time")?.disabled).toBe(false);
     await choose(page, "Eva Lind");
-    expect(page.button("Time")?.disabled).toBe(true);
+    expect(tile(page, "Time")?.disabled).toBe(true);
   });
 });
 
