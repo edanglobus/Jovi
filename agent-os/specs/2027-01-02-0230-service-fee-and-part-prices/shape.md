@@ -14,6 +14,11 @@ real price or the opposite to send not good closing to the owner".
 
 The field says it is the cost, and that the customer doesn't see it. Same numbers, same API.
 
+## The receipt without "Done by" (B1012)
+
+Edan, 2027-01-02: "Can we just remove the Done by who from what the customer will see?" The receipt page was the only place
+with it: the receipt email and the invoice name no tech.
+
 ## Slice 2 (B1008 to B1011). WAITS for Edan's yes to pictures 73 to 77
 
 Pictures: project files `jovi/service-fee-0102`. Decided by Edan: a part's cost goes back to whoever paid for it, and what

@@ -221,7 +221,6 @@ export type ReceiptPageFacts =
       taxBasisPoints: number;
       taxCents: Cents;
       paymentMethod: PaymentMethod;
-      techName: string | null;
       logoId: string | null;
     }
   | { outcome: "expired"; business: { name: string; phone: string | null }; logoId: string | null }
