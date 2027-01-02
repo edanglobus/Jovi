@@ -59,7 +59,7 @@ export function techFacts(work: JobWork, zone: Zone, keeps: Cents | null): FactR
             label: t("jobPage.time"),
             value: commas([
               whenWords(job.scheduledAt, zone),
-              said === null ? "" : t("jobPage.about", { length: lengthText(said) }),
+              said === null ? null : t("jobPage.about", { length: lengthText(said) }),
             ]),
           },
         ]),

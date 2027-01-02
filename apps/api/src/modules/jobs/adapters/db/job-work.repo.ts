@@ -1,6 +1,6 @@
 // Postgres side of JobWorkRepo: jobs.work_view (migrations 20261214152000, 20261219180000,
 // 20261222200000, 20261226030000, 20261226190000), jobs.own_step_times (20270103040000, B903)
-// and jobs.own_usual_length (20270106002500, B1024).
+// and jobs.own_usual_length (20270107002000, B1024).
 import { activeJobStatuses, customFieldListSchema, workContactSchema } from "@jovi/shared";
 import { z } from "zod";
 import { type Db, utcTime } from "../../../../platform/db";

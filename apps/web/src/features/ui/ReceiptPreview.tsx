@@ -53,7 +53,6 @@ export function ReceiptPreview({
         <span data-money="">{amount}</span>
       </div>
       <p className="receipt-note">{t("receipt.method")}</p>
-      <p className="receipt-note">{t("receipt.tech")}</p>
     </div>
   );
 }

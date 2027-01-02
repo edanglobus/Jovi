@@ -1,6 +1,6 @@
 // The cards and rows of Settings, Business (B474, design v4/onboarding/web-settings-business): what is
 // saved, and Edit that opens the row in its place.
-import { Button, TextLink } from "@jovi/ui/web";
+import { Button, RowButton, TextLink } from "@jovi/ui/web";
 import { type DragEventHandler, type ReactElement, type ReactNode, useEffect, useId } from "react";
 import { t } from "../../../i18n";
 import { focusFirstField, type OpenRow, type RowKey, type Rows } from "../hooks/use-open-row";
@@ -131,13 +131,14 @@ export function EditableRow({
       form={rows.open === rowKey ? form() : undefined}
       end={
         // Read as "Edit Name": the word alone is the same on every row.
-        <TextLink
+        <RowButton
+          icon={value === null ? "plus" : "pencil"}
           id={editId}
           aria-labelledby={`${editId} ${titleId}`}
           onClick={() => rows.edit(rowKey)}
         >
           {t(value === null ? "settings.row.add" : "settings.row.edit")}
-        </TextLink>
+        </RowButton>
       }
     >
       {value === null ? (

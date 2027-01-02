@@ -1,7 +1,7 @@
 // Who a tech's job is for (B436, design/v4/tech-accounts/phone-add-job-pick.png): a card per business, the
 // picked one with Change, or the only one by name.
 import { tokens } from "@jovi/shared";
-import { Button, FormNote, GroupCard, ListRow, space, themed } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, RowButton, space, themed } from "@jovi/ui";
 import { type ReactNode, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
@@ -44,11 +44,7 @@ export function ForBusiness({ form }: { form: Fields }) {
           <ListRow
             title={business.name}
             avatar={business.name}
-            end={
-              <Button variant="tertiary" size="sm" onPress={() => setChanging(true)}>
-                {t("addJob.change")}
-              </Button>
-            }
+            end={<RowButton onPress={() => setChanging(true)}>{t("addJob.change")}</RowButton>}
           />
         </GroupCard>
       </Part>

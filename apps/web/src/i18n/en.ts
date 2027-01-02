@@ -144,7 +144,6 @@ export const en = {
   "receipt.customer": "Kim R., 12 Oak Street",
   "receipt.total": "Total paid",
   "receipt.method": "Paid by card",
-  "receipt.tech": "Done by Dana",
 
   // Business setup step 4 (B472): techs or alone, and the tech share. The share's own words are
   // Settings' (settings.share.*).

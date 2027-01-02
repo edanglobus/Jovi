@@ -7,12 +7,15 @@ import {
   DrawerRow,
   FormNote,
   Input,
+  RowButton,
   Segmented,
   TextLink,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { type CloseDraft, partEach, partPriceCents, partsRow, type TypedPart } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
+
+const TOGGLE_ICONS = { add: "plus", edit: "pencil", done: "check" } as const;
 
 type Props = { close: CloseJobView; draft: CloseDraft };
 
@@ -28,9 +31,14 @@ export function PartsEditor({ close, draft }: Props) {
         title={row.title}
         line={row.line}
         end={
-          <TextLink onClick={close.onPartsOpen} aria-expanded={partsOpen} disabled={off}>
+          <RowButton
+            icon={TOGGLE_ICONS[toggle]}
+            onClick={close.onPartsOpen}
+            aria-expanded={partsOpen}
+            disabled={off}
+          >
             {t(`jobs.close.${toggle}`)}
-          </TextLink>
+          </RowButton>
         }
       />
       {partsOpen ? (

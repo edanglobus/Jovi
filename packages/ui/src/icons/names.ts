@@ -45,6 +45,7 @@ export const ICONS = {
   link: { lucide: "link" },
   clock: { lucide: "clock" },
   copy: { lucide: "copy" },
+  pencil: { lucide: "pencil" },
   swap: { lucide: "arrow-left-right" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 

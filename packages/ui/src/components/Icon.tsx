@@ -43,6 +43,7 @@ import MessageSquare from "lucide-react-native/icons/message-square";
 import Microwave from "lucide-react-native/icons/microwave";
 import Minus from "lucide-react-native/icons/minus";
 import Navigation from "lucide-react-native/icons/navigation";
+import Pencil from "lucide-react-native/icons/pencil";
 import Phone from "lucide-react-native/icons/phone";
 import Plug from "lucide-react-native/icons/plug";
 import Plus from "lucide-react-native/icons/plus";
@@ -117,6 +118,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  pencil: Pencil,
   swap: ArrowLeftRight,
   droplets: Droplets,
   faucet: Faucet,
