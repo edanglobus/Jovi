@@ -1,5 +1,5 @@
 // The words of the tech's job page in the new look (B903, design/v4/servlex-look 9-tech). Where to go is the title.
-import { type Cents, type JobWork, typedPhone } from "@jovi/shared";
+import { type Cents, directionMark, type JobWork, typedPhone } from "@jovi/shared";
 import type { FactRow } from "@jovi/ui";
 import { t } from "../../i18n";
 import { whenWords, type Zone } from "../job-page";
@@ -12,9 +12,10 @@ import { phoneZone } from "./when";
 export function placeOf(address: string): { title: string; rest: string | undefined } {
   const [street = "", ...rest] = address.split(",");
   const under = rest.join(",").trim();
+  const mark = directionMark(address);
   return street.trim() === "" || under === ""
-    ? { title: address, rest: undefined }
-    : { title: street.trim(), rest: under };
+    ? { title: `${mark}${address}`, rest: undefined }
+    : { title: `${mark}${street.trim()}`, rest: `${mark}${under}` };
 }
 
 /** The money rows of `jobDetailRows`: they stand with the facts, the others are what to know before going in. */

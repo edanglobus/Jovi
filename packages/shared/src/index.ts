@@ -1,5 +1,6 @@
 // Public API of @jovi/shared. Import from "@jovi/shared" only, never from deep paths.
 
+// One Idempotency-Key per action and body, for both apps (B485).
 export { type ActionKeys, actionKeys } from "./action-keys";
 // Who added a job in the field, the same in both apps (B438).
 export { addedByTech } from "./added-by";
@@ -1370,7 +1371,7 @@ export {
   paidTotal,
   startPaid,
 } from "./mark-paid";
-// One Idempotency-Key per action and body, for both apps (B485).
+// An address in two languages, in the order it was written (B996).
 export { directionMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";

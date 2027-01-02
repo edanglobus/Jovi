@@ -46,6 +46,7 @@ export type DayPress =
   | { href: Href }
   | { job: BoardJob }
   | { callCustomerOf: string }
+  | { callTechOf: string }
   | DayAct;
 
 /** What Today itself does, not the board: the next step of the person's own job, or Do it now. */
@@ -191,14 +192,20 @@ export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
 /** Booked, paid so far and left for the owner. */
 export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
+/** Calls the tech who has the job. An outside tech is not among the board's: their number is read at the press. */
+function pressOnTech({ job, step, isMine }: DayJob, { board, view }: DayOfBoard): DayPress | null {
+  if (step === "done" || isMine || !job.techId) return null;
+  const tech = board.techs.find(({ id }) => id === job.techId);
+  if (tech) return tech.phone ? { url: callUrl(tech.phone) } : null;
+  return job.techName && may(view, "team.manage") ? { callTechOf: job.id } : null;
+}
+
 /** Who to call about a job: its tech until it is done (B996), else the customer. The other number is on the job's page. */
-function callOf({ job, step }: DayJob, { board, view }: DayOfBoard): SwipeWords[] {
-  const phone = step === "done" ? null : board.techs.find(({ id }) => id === job.techId)?.phone;
-  if (phone) {
-    return [
-      { id: "tech", label: callTechLabel(job), icon: "phone", press: { url: callUrl(phone) } },
-    ];
-  }
+function callOf(one: DayJob, of: DayOfBoard): SwipeWords[] {
+  const { job } = one;
+  const { view } = of;
+  const callTech = pressOnTech(one, of);
+  if (callTech) return [{ id: "tech", label: callTechLabel(job), icon: "phone", press: callTech }];
   if (!may(view, "customer.view") || (job.customerName === null && !job.address)) return [];
   const press = { callCustomerOf: job.id };
   return [{ id: "customer", label: callLabel(job.customerName), icon: "phone", press }];

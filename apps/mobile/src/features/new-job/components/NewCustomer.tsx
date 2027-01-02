@@ -47,6 +47,7 @@ export function NewCustomer({
     if (!isAsked) return;
     if (!isWhole) fields?.phone.current?.focus();
     else if (!isNamed) name.current?.focus();
+    else if (draft.street === "") fields?.address.current?.focus();
   }, [isAsked]);
   const address = useAddress({ form, draft, input: fields?.address });
   return (

@@ -38,7 +38,9 @@ function foundFor({ draft, latest, matches }: NewJobForm) {
 /** Which part shows: the three fields, or the card of who was found; and whether the rest of the job waits. */
 export function useWhoPart(form: NewJobForm) {
   const { draft, customer, canSeeCustomers, isNewCustomer, isLookingUp } = form;
-  const [isNew, setNew] = useState(false);
+  // Said by a press stays; found by a number goes with that number.
+  const [asNew, setNew] = useState<"said" | "found" | null>(null);
+  const isNew = asNew !== null;
   const [isPicked, setPicked] = useState(false);
   const isBlank = !draft?.phone && !draft?.customerName && !draft?.street;
   // Just picked: the card stands before the rest of them is read.
@@ -47,13 +49,16 @@ export function useWhoPart(form: NewJobForm) {
   const hasNobody = !isKnown && (isNewCustomer || customer !== null);
   const isAbroad = draft?.phone.startsWith("+") === true;
   useEffect(() => {
-    if (!hasNobody) return;
-    const timer = setTimeout(() => setNew(true), isAbroad ? PAUSE_MS : 0);
+    if (!hasNobody) {
+      setNew((now) => (now === "found" ? null : now));
+      return;
+    }
+    const timer = setTimeout(() => setNew((now) => now ?? "found"), isAbroad ? PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [hasNobody, isAbroad]);
   // Emptied: it starts again.
   useEffect(() => {
-    if (isBlank) setNew(false);
+    if (isBlank) setNew(null);
   }, [isBlank]);
   const isOver = isNew || isKnown || !canSeeCustomers;
   const found = isOver ? null : foundFor(form);
@@ -75,9 +80,9 @@ export function useWhoPart(form: NewJobForm) {
       form.clearCustomer();
       form.edit((current) => withStreet(current, ""), ["address"]);
       setPicked(false);
-      setNew(false);
+      setNew(null);
     },
-    sayNew: () => setNew(true),
+    sayNew: () => setNew("said"),
   };
 }
 

@@ -230,6 +230,18 @@ describe("the jobs by step", () => {
     expect(labels({ closed: [{ ...done, techId: CARLOS }] })).toEqual(["Call Sarah"]);
   });
 
+  it("Given an outside tech has the job, who is not among the board's techs, then it calls them too, by a number read at the press", () => {
+    const hers = {
+      ...lindas,
+      techId: "00000000-0000-4000-8000-0000000000ef",
+      techName: "Omar Aziz",
+    };
+    const first = (businesses?: ReturnType<typeof without>) =>
+      dayGroups(dayOf({ today: [hers] }, businesses && { businesses }), null)[0]?.rows[0]?.swipe[0];
+    expect(first()).toMatchObject({ label: "Call Omar", press: { callTechOf: hers.id } });
+    expect(first(without("team.manage"))).toMatchObject({ label: "Call Linda" });
+  });
+
   it("Given a done job, then only its customer can be called", () => {
     const row = dayGroups(dayOf({ closed: [done] }), null)[0]?.rows[0];
     expect(row?.swipe).toEqual([

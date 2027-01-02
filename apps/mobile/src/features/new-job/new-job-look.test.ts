@@ -255,6 +255,17 @@ describe("who is it for", () => {
     expect(restOf(screen)).toEqual(REST);
   });
 
+  it("Given a number nobody has, when it is corrected, then who fits shows again", async () => {
+    const screen = await open();
+    await screen.type("Phone", "512-201-9999");
+    await pause(screen);
+
+    await screen.type("Phone", "718-555-01");
+    await pause(screen);
+
+    expect(rows(screen).map(([title]) => title)).toContain("Tom Becker");
+  });
+
   it("Given a name typed before a new number, then the fields stay while the number is read", async () => {
     fake.answerWith((route, input) =>
       route === "lookupCustomer" ? Promise.race([]) : answers(route, input),
