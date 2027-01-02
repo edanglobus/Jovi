@@ -100,6 +100,7 @@ describe("GET /v1/board", () => {
         techsOweCents: null,
         leftCents: null,
         paidCents: 18_000,
+        paidBeforeTaxCents: 18_000,
       },
       settleUpOn: "2026-12-18",
     });

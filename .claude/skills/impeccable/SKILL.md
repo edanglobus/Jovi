@@ -27,7 +27,7 @@ Where a file in `reference/` says something else, follow this list:
 7. **No new package for a visual effect.** Motion uses `packages/ui/src/motion` (phone) and CSS (web). The web's first
    load has a budget (`scripts/web-bundle.mjs`), the phone bundle a limit in CI. A real need for a
    package is a question for an ADR, with its size
-8. Reduced motion turns movement off. Nothing loops, except the approved Bax clips
+8. Reduced motion turns movement off. Nothing loops, except the approved Bax clips and the live dot of the owner's Today
 
 ## How to work
 

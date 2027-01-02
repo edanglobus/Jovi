@@ -1,22 +1,21 @@
-// Who it is for in the new look (B908): one search for a name, a number or a street, then a card with what the
-// business knows. Someone new gets today's three fields.
+// Who it is for in the new look: phone, name and address as fields of their own, in any order (B998), each finding
+// who the business knows, then a card with what it knows of them.
 import {
   businessClock,
   type CustomerLookup,
   DEFAULT_LOCALE,
-  fieldOfTyped,
   firstNameOf,
   formatDay,
-  typedPhone,
+  isOddPhone,
 } from "@jovi/shared";
-import { FindField, FormCard, FormCardRow, FormWarning, TextLink } from "@jovi/ui/web";
+import { DrawerPair, FindField, FormCard, FormCardRow, FormWarning, TextLink } from "@jovi/ui/web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { dayName, jobHref, phoneText, timeText, useNow } from "../../ui";
 import { openJobQuery } from "../api";
 import { customerTitle, matchLine } from "../customer-search";
-import { lookupPhone } from "../form";
+import { foundLine, lookupPhone } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { Address, Matches, PhoneAndName } from "./CustomerRows";
 
@@ -24,74 +23,97 @@ const NEW = "new";
 
 type Props = { form: NewJobForm };
 
-/** What is typed in the one search: it is always in one of the three fields. */
-const typedOf = ({ draft }: NewJobForm) => draft.phone || draft.customerName || draft.address;
-
-function Search({ form, onNew }: Props & { onNew: () => void }) {
-  const { draft, errors, latest, matches } = form;
-  const typed = typedOf(form);
-  const found = typed === "" ? latest : matches.shown;
-  const type = (text: string) => {
-    const field = fieldOfTyped(text);
-    form.update({
-      ...draft,
-      phone: "",
-      customerName: "",
-      address: "",
-      picked: null,
-      // A whole number leaves this field for the phone's own, which writes it as one.
-      [field === "name" ? "customerName" : field]:
-        lookupPhone(text) === null ? text : typedPhone(text),
-    });
+/** What both fields list: the latest customers, then those who fit, with someone new always first. */
+function useFound(form: NewJobForm) {
+  const { draft, latest, matches } = form;
+  const isBlank = draft.phone === "" && draft.customerName === "";
+  const found = isBlank ? latest : matches.by === "address" ? [] : matches.shown;
+  return {
+    listLabel: isBlank ? t("newJob.latest") : t("newJob.matches"),
+    note:
+      !isBlank && matches.more > 0 ? t("newJob.match.more", { count: matches.more }) : undefined,
+    itemsFor: (typed: string) => [
+      {
+        id: NEW,
+        icon: "plus" as const,
+        title:
+          typed.trim() === ""
+            ? t("newJob.find.new")
+            : t("newJob.find.newNamed", { typed: typed.trim() }),
+      },
+      ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
+    ],
+    pick: (id: string) => {
+      const one = found.find((customer) => customer.id === id);
+      if (one) form.pickCustomer(one);
+      return one !== undefined;
+    },
   };
+}
+
+/** Phone and Name, each a field that finds who the business knows. */
+function FindPhoneAndName({ form }: Props) {
+  const { draft, errors, customer } = form;
+  const found = useFound(form);
+  const pair = useRef<HTMLDivElement>(null);
+  const isWhole = lookupPhone(draft.phone) !== null;
+  const onPick = (id: string) => {
+    if (found.pick(id)) return;
+    // Someone new: on to what is still to be said.
+    const next = !isWhole ? "phone" : draft.customerName === "" ? "customerName" : "address";
+    pair.current?.closest("[data-who]")?.querySelector<HTMLElement>(`[name="${next}"]`)?.focus();
+  };
+  const list = { isPlain: true, listLabel: found.listLabel, note: found.note, onPick };
+  const phoneHint = isOddPhone(draft.phone)
+    ? t("newJob.phone.odd")
+    : customer
+      ? foundLine(customer)
+      : undefined;
   return (
-    <div data-field="find">
-      <FindField
-        name="find"
-        label={t("newJob.find.label")}
-        placeholder={t("newJob.find.placeholder")}
-        value={typed}
-        onValueChange={type}
-        listLabel={typed === "" ? t("newJob.latest") : t("newJob.matches")}
-        // Always in the same place. A whole number that a customer has is that customer already.
-        items={[
-          {
-            id: NEW,
-            icon: "plus" as const,
-            title:
-              typed === ""
-                ? t("newJob.find.new")
-                : t("newJob.find.newNamed", { typed: typed.trim() }),
-          },
-          ...found.map((one) => ({ id: one.id, title: customerTitle(one), line: matchLine(one) })),
-        ]}
-        onPick={(id) => {
-          const one = found.find((customer) => customer.id === id);
-          if (one) form.pickCustomer(one);
-          else onNew();
-        }}
-        note={
-          typed !== "" && matches.more > 0
-            ? t("newJob.match.more", { count: matches.more })
-            : undefined
-        }
-        error={errors.phone}
-        errorPath="phone"
-      />
+    <div ref={pair}>
+      <DrawerPair>
+        <div data-field="phone">
+          <FindField
+            {...list}
+            name="phone"
+            isPhone
+            label={t("newJob.phone")}
+            value={draft.phone}
+            onValueChange={(phone) => form.setField("phone", phone)}
+            // A whole number that a customer has is that customer already.
+            items={customer ? [] : found.itemsFor(draft.phone)}
+            hint={phoneHint}
+            error={errors.phone}
+            errorPath="phone"
+          />
+        </div>
+        <div data-field="customerName">
+          <FindField
+            {...list}
+            name="customerName"
+            label={t("newJob.name")}
+            value={draft.customerName}
+            onValueChange={(name) => form.setField("customerName", name)}
+            // Nobody to look for once the number is whole.
+            items={customer || isWhole ? [] : found.itemsFor(draft.customerName)}
+            error={errors.customerName}
+            errorPath="customerName"
+          />
+        </div>
+      </DrawerPair>
     </div>
   );
 }
 
-function Fields({ form, onSearch }: Props & { onSearch: (() => void) | null }) {
+function Fields({ form, onSomeoneElse }: Props & { onSomeoneElse: (() => void) | null }) {
   return (
     <>
-      <PhoneAndName form={form} />
-      <Matches form={form} by="person" />
+      {form.canLookup ? <FindPhoneAndName form={form} /> : <PhoneAndName form={form} />}
       <Address form={form} />
       <Matches form={form} by="address" />
-      {onSearch ? (
+      {onSomeoneElse ? (
         <div>
-          <TextLink onClick={onSearch}>{t("newJob.find.search")}</TextLink>
+          <TextLink onClick={onSomeoneElse}>{t("newJob.find.someoneElse")}</TextLink>
         </div>
       ) : null}
     </>
@@ -195,49 +217,28 @@ function useFocusKept(part: string) {
   return box;
 }
 
-/** A number from abroad can be whole before it is typed to its end, so the fields wait for a pause. */
-const PAUSE_MS = 1200;
-
 export function WhoIsIt({ form }: Props) {
-  const { draft, customer, canLookup, isLooking } = form;
-  const typed = [draft.phone, draft.customerName, draft.address].filter((text) => text !== "");
-  const [isNew, setNew] = useState(typed.length > 1);
+  const { customer } = form;
   // Theirs are read by the number: without a name the card would have nothing to say.
   const known = customer?.name ? customer : null;
-  const { phone } = draft;
-  // A whole number that nobody has: the fields come, and stay when a digit of it goes.
-  const isNobodys = !known && !isNew && !isLooking && lookupPhone(phone) !== null;
-  useEffect(() => {
-    if (!isNobodys) return;
-    const timer = setTimeout(() => setNew(true), phone.startsWith("+") ? PAUSE_MS : 0);
-    return () => clearTimeout(timer);
-  }, [isNobodys, phone]);
   // Whose card Change opened; another saved customer gets a card of their own.
   const [changing, setChanging] = useState<string | null>(null);
-  const isChanging = changing !== null && (known === null || known.id === changing);
-  const isFields = isChanging || isNew || !canLookup;
-  const part = known && !isChanging ? "known" : isFields ? "fields" : "find";
+  const isChanging = changing !== null && known?.id === changing;
+  const part = known && !isChanging ? "known" : "fields";
   const box = useFocusKept(part);
-  const search = () => {
+  const someoneElse = () => {
     form.clearCustomer();
-    setNew(false);
     setChanging(null);
-  };
-  const onNew = () => {
-    if (draft.phone) form.setField("phone", typedPhone(draft.phone));
-    setNew(true);
+    box.current?.querySelector<HTMLElement>('[name="phone"]')?.focus();
   };
   return (
-    <div ref={box} style={{ display: "grid", gap: "var(--space-md)" }}>
-      {part === "find" ? (
-        <Search form={form} onNew={onNew} />
-      ) : (
-        <h3 style={{ margin: 0, font: "inherit", fontWeight: 600 }}>{t("newJob.find.label")}</h3>
-      )}
+    <div ref={box} data-who style={{ display: "grid", gap: "var(--space-md)" }}>
+      <h3 style={{ margin: 0, font: "inherit", fontWeight: 600 }}>{t("newJob.find.label")}</h3>
       {known && part === "known" ? (
         <Known form={form} customer={known} onChange={() => setChanging(known.id)} />
-      ) : null}
-      {part === "fields" ? <Fields form={form} onSearch={canLookup ? search : null} /> : null}
+      ) : (
+        <Fields form={form} onSomeoneElse={known ? someoneElse : null} />
+      )}
     </div>
   );
 }

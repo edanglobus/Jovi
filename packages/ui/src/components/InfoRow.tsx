@@ -1,5 +1,6 @@
 // Phone InfoRow (design/v4/ux-review/phone-tech-job.png): a GroupCard row to read, not to press. A small
 // label over what matters.
+import { directionMark } from "@jovi/shared";
 import { Text, View } from "react-native";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
@@ -24,7 +25,7 @@ export function InfoRow({ icon, label, value }: InfoRowProps) {
       ) : null}
       <View className="min-w-0 flex-1">
         <Text className="font-sans text-body-small text-text-tertiary">{label}</Text>
-        <Text className="font-sans text-body font-[500] text-text-primary">{value}</Text>
+        <Text className="font-sans text-body font-[500] text-text-primary">{`${directionMark(value)}${value}`}</Text>
       </View>
     </View>
   );

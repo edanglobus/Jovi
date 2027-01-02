@@ -22,6 +22,7 @@ import {
   dayTech,
   dayTileSteps,
   dayTypeAndPlace,
+  isUnderWay,
   type OwnerDay,
   ownerDay,
   STEP_LOOK,
@@ -35,7 +36,7 @@ import { personName, t } from "../../i18n";
 import { type NowJob, nowJob } from "../do-now";
 import { jobRowRoute } from "../job-routes";
 import { type JobMove, nextStep, stepWords } from "../job-steps";
-import { callLabel, spanText, timeText } from "../job-words";
+import { callLabel, callTechLabel, spanText, timeText } from "../job-words";
 import { changeTechRoute, whoTakesItRoute } from "../who-takes-it";
 import { type BoardView, may, tapJob } from "./view";
 
@@ -45,6 +46,7 @@ export type DayPress =
   | { href: Href }
   | { job: BoardJob }
   | { callCustomerOf: string }
+  | { callTechOf: string }
   | DayAct;
 
 /** What Today itself does, not the board: the next step of the person's own job, or Do it now. */
@@ -60,7 +62,7 @@ type SwipeWords<Press = DayPress> = Pick<
 type ForwardWords<Press = DayPress> = SwipeWords<Press> & { color: StepColor };
 
 export interface DayRow<Press = DayPress>
-  extends Pick<JobRowProps, "title" | "mark" | "line" | "end" | "isLit"> {
+  extends Pick<JobRowProps, "title" | "mark" | "live" | "line" | "end" | "isLit"> {
   id: string;
   action?: { label: string; spoken: string; press: Press } | null;
   press: Press | null;
@@ -190,26 +192,37 @@ export const dayTiles = (day: OwnerDay, only: DayTileId | null): StepTile[] =>
 /** Booked, paid so far and left for the owner. */
 export const dayMoney = (board: Board) => dayNumbers(board, { t });
 
-/** Two at most: the customer, and who goes. Calling the tech is on the job's page. */
-function swipeOf({ job, step, isMine }: DayJob, { day, view }: DayOfBoard): SwipeWords[] {
-  const { businessId, businesses } = view;
+/** Calls the tech who has the job. An outside tech is not among the board's: their number is read at the press. */
+function pressOnTech({ job, step, isMine }: DayJob, { board, view }: DayOfBoard): DayPress | null {
+  if (step === "done" || isMine || !job.techId) return null;
+  const tech = board.techs.find(({ id }) => id === job.techId);
+  if (tech) return tech.phone ? { url: callUrl(tech.phone) } : null;
+  return job.techName && may(view, "team.manage") ? { callTechOf: job.id } : null;
+}
+
+/** Who to call about a job: its tech until it is done (B996), else the customer. The other number is on the job's page. */
+function callOf(one: DayJob, of: DayOfBoard): SwipeWords[] {
+  const { job } = one;
+  const { view } = of;
+  const callTech = pressOnTech(one, of);
+  if (callTech) return [{ id: "tech", label: callTechLabel(job), icon: "phone", press: callTech }];
+  if (!may(view, "customer.view") || (job.customerName === null && !job.address)) return [];
+  const press = { callCustomerOf: job.id };
+  return [{ id: "customer", label: callLabel(job.customerName), icon: "phone", press }];
+}
+
+/** Two at most: a call, and who goes. */
+function swipeOf(one: DayJob, of: DayOfBoard): SwipeWords[] {
+  const { job, step, isMine } = one;
+  const { businessId, businesses, waiting } = of.view;
   // While a step waits on the phone the API still has the old one: nobody else can take the job over.
-  const isWaiting = isMine && view.waiting?.has(job.id);
+  const isWaiting = isMine && waiting?.has(job.id);
   const change =
-    step === "done" || day.worksAlone || isWaiting
+    step === "done" || of.day.worksAlone || isWaiting
       ? null
       : changeTechRoute(job, businessId, businesses);
   return [
-    ...(may(view, "customer.view") && (job.customerName !== null || job.address)
-      ? [
-          {
-            id: "customer",
-            label: callLabel(job.customerName),
-            icon: "phone" as const,
-            press: { callCustomerOf: job.id },
-          },
-        ]
-      : []),
+    ...callOf(one, of),
     ...(change
       ? [
           {
@@ -280,6 +293,9 @@ const wordsOf = ({ board, view }: DayOfBoard): DayRowOf => ({
 const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
   isMine && !day.worksAlone ? { mark: t("day.ownedByYou") } : {};
 
+/** Someone is on the way or at the customer: the dot of the owner's Today. */
+const liveOf = ({ job }: DayJob) => (isUnderWay(job) ? { live: t("day.live") } : {});
+
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;
   const { view } = of;
@@ -290,6 +306,7 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     swipe: swipeOf(one, of),
     forward: forwardOf(one, of),
     ...signOf(one, of),
+    ...liveOf(one),
     ...dayRowWords(one, wordsOf(of)),
     action: step === "needs_tech" ? (assignAction(job, of).action ?? null) : null,
   };
@@ -324,6 +341,7 @@ export function myJobsGroup(of: DayOfBoard): DayGroup | null {
         press: openPress(job, view),
         swipe: swipeOf(one, of),
         forward,
+        ...liveOf(one),
         ...dayOwnRowWords(one, wordsOf(of), button ? null : t(stepTextKey(step))),
         action: button && {
           label: button.label,

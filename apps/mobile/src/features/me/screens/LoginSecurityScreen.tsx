@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
-import { backOr, ReadNote } from "../../shell";
+import { ReadNote, usePageBack } from "../../shell";
 import { YourDataCard } from "../components/YourDataCard";
 import { emailChangeDraft } from "../hooks/app-email-change-draft";
 import { useLoginSecurity } from "../hooks/use-login-security";
@@ -17,12 +17,13 @@ export function LoginSecurityScreen() {
   const isNewLook = useIsNewLook();
   const name = useMyName();
   const insets = useSafeAreaInsets();
+  const back = usePageBack({ label: t("tabs.me"), href: "/me" });
   const page = (
     <DetailPage
       title={t(isNewLook ? "me.account" : "me.login.title")}
       line={name ?? undefined}
-      backLabel={t("tabs.me")}
-      onBack={() => backOr("/me")}
+      backLabel={back.label}
+      onBack={back.onPress}
       insets={insets}
     >
       {view.state === "loading" ? <ReadNote text={t("me.login.loading")} /> : null}

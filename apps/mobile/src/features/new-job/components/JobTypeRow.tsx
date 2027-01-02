@@ -68,6 +68,7 @@ export function JobTypeRow({
         choices={shown.map((type) => ({ value: type.id, label: type.name }))}
         picked={draft.jobTypeId}
         onPick={(id) => (id || onMore) && form.pickJobType(id)}
+        oneLine={onMore !== undefined}
         error={errors.jobTypeId}
         more={
           shown.length < types.length

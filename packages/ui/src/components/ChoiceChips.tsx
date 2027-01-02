@@ -11,6 +11,8 @@ const ONE_LINE = { paddingHorizontal: 16, gap: 8 } as const;
 export interface Choice<T extends string> {
   value: T;
   label: string;
+  /** A person's letters before their name, in the Servlex look. */
+  avatar?: string;
 }
 
 export function ChoiceChips<T extends string>({
@@ -56,6 +58,7 @@ export function ChoiceChips<T extends string>({
             <Chip
               key={choice.value}
               label={choice.label}
+              {...(choice.avatar && { avatar: choice.avatar })}
               on={on}
               role="radio"
               aria-checked={on}
@@ -99,13 +102,17 @@ function Line({ isOne, children }: { isOne: boolean; children: ReactNode }) {
   );
 }
 
-type ChipProps = Omit<PressableProps, "children" | "style"> & { label: string; on: boolean };
+type ChipProps = Omit<PressableProps, "children" | "style"> & {
+  label: string;
+  on: boolean;
+  avatar?: string;
+};
 
 function Chip(props: ChipProps) {
   return useNewGroups() ? <RoundPill {...props} /> : <LinedChip {...props} />;
 }
 
-function LinedChip({ label, on, ...props }: ChipProps) {
+function LinedChip({ label, on, avatar: _avatar, ...props }: ChipProps) {
   const [pressed, setPressed] = useState(false);
   const rest = pressed ? "bg-bg-selected" : "bg-bg-surface";
   return (

@@ -41,33 +41,55 @@ export interface DayTile extends StepLook {
   on: boolean;
 }
 
-/** The four counts; a business of one has no "Needs a tech" unless a job waits to be taken. */
+/** The four counts, always there (B996); a business of one has no techs, so its first says "Not taken". */
 export function dayTiles(
   { steps, worksAlone }: Pick<OwnerDay, "steps" | "worksAlone">,
   only: DayTileId | null,
   { t }: Pick<DayTools, "t">,
 ): DayTile[] {
-  return TILE_IDS.flatMap((id) => {
+  return TILE_IDS.map((id) => {
     const isOf = dayTileSteps(id);
     const count = steps
       .filter(({ step }) => isOf.includes(step))
       .reduce((total, { jobs }) => total + jobs.length, 0);
-    if (id === "needsTech" && worksAlone && count === 0) return [];
     const label = t(id === "needsTech" && worksAlone ? "day.tile.notTaken" : `day.tile.${id}`);
     const spoken = t("day.tile.spoken", { label, count });
-    return [{ id, label, count, spoken, ...TILE_LOOK[id], on: id === only }];
+    return { id, label, count, spoken, ...TILE_LOOK[id], on: id === only };
   });
+}
+
+export interface DayNumberWords {
+  label: string;
+  value: string;
+  isTheirs?: boolean;
+}
+
+/**
+ * Booked is what today's jobs that are not finished will bring, with tax (B1004); a closed one is in Paid so far once
+ * it is paid. An API from before it counts the finished ones too.
+ */
+export const dayBooked = ({ booked, bookedCents }: Board["totals"]): string =>
+  dayMoneyText(booked?.withTaxCents ?? bookedCents);
+
+/** What came in, with tax, or null for who may not see it. */
+export function dayPaid({
+  totals,
+  revenueCents,
+}: Pick<Board, "totals" | "revenueCents">): string | null {
+  const { paidCents = revenueCents } = totals;
+  return paidCents === null ? null : dayMoneyText(paidCents);
 }
 
 /** Booked, paid so far and left for the owner; the last two only for who may see them. */
 export function dayNumbers(
-  { totals, revenueCents }: Pick<Board, "totals" | "revenueCents">,
+  board: Pick<Board, "totals" | "revenueCents">,
   { t }: Pick<DayTools, "t">,
-): { label: string; value: string; isTheirs?: boolean }[] {
-  const { bookedCents, leftCents, paidCents = revenueCents } = totals;
+): DayNumberWords[] {
+  const { leftCents } = board.totals;
+  const paid = dayPaid(board);
   return [
-    { label: t("day.money.booked"), value: dayMoneyText(bookedCents) },
-    ...(paidCents === null ? [] : [{ label: t("day.money.paid"), value: dayMoneyText(paidCents) }]),
+    { label: t("day.money.booked"), value: dayBooked(board.totals) },
+    ...(paid ? [{ label: t("day.money.paid"), value: paid }] : []),
     ...(leftCents === null
       ? []
       : [{ label: t("day.money.left"), value: dayMoneyText(leftCents), isTheirs: true }]),

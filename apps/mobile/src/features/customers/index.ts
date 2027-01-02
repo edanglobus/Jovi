@@ -2,6 +2,7 @@
 // Edit sheet.
 export { CustomersLink } from "./components/CustomersLink";
 export { showCustomersButton } from "./customers";
+export { useCustomerCount } from "./hooks/use-customer-count";
 export { customerRoute } from "./routes";
 export { CustomerScreen } from "./screens/CustomerScreen";
 export { CustomersScreen } from "./screens/CustomersScreen";

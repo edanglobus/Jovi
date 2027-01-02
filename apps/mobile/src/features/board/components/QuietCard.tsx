@@ -1,18 +1,27 @@
-// Nothing left to do today, until midnight (B958, design/v4/servlex-look): a small card with what comes next, and the
-// one place on Today where the mascot stands. Silent, so the words say it all.
+// Nothing to do or to show on Today (B958, B1003, design/v4/servlex-look): a small card that says what comes next, and
+// the one place there where the mascot stands. He is silent, so the words say it all.
 import { space, themed, useRoomy } from "@jovi/ui";
 import { Text, View } from "react-native";
 import { Mascot } from "../../brand";
 
 const MASCOT = 72;
 
-export function QuietCard({ title, line }: { title: string; line: string }) {
+export function QuietCard({
+  title,
+  line,
+  hasMascot = true,
+}: {
+  title: string;
+  line: string;
+  /** False when he stands on the page already. */
+  hasMascot?: boolean;
+}) {
   const styles = useStyles();
   const roomy = useRoomy();
   return (
     <View style={[styles.card, roomy ? styles.row : null]}>
-      <Mascot pose="wave" size={MASCOT} />
-      <View accessible style={roomy ? styles.words : undefined}>
+      {hasMascot ? <Mascot pose="wave" size={MASCOT} /> : null}
+      <View accessible aria-live="polite" style={roomy ? styles.words : undefined}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.line}>{line}</Text>
       </View>

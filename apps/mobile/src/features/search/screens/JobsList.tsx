@@ -203,7 +203,11 @@ function Jobs({
     (swipe: RowSwipe) => {
       setCallFailed(false);
       if ("route" in swipe) return router.push(swipe.route);
-      customerCallUrl(swipe.callCustomerOf, businessId)
+      const number =
+        "url" in swipe
+          ? Promise.resolve(swipe.url)
+          : customerCallUrl(swipe.callCustomerOf, businessId);
+      number
         .then((url) => (url ? Linking.openURL(url) : setCallFailed(true)))
         .catch(() => setCallFailed(true));
     },

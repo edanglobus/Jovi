@@ -4,13 +4,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsNewLook } from "../../appearance";
 import { type PageParent, usePageBack } from "../hooks/use-page-back";
 
-type Props = Omit<TabPageProps, "back" | "topInset"> & { parent: PageParent };
+type Props = Omit<TabPageProps, "back" | "topInset"> & {
+  parent: PageParent;
+  /** In the new look it stands over the bar (B997), so nothing is behind it. */
+  isTab?: boolean;
+};
 
-export function BackPage({ parent, ...page }: Props) {
+export function BackPage({ parent, isTab = false, ...page }: Props) {
   const { top } = useSafeAreaInsets();
+  const isNewLook = useIsNewLook();
+  const behind = usePageBack(parent);
+  // Over the bar the one behind is the tab before, and its name is not known.
+  const back = isTab ? { ...behind, label: parent.label } : behind;
   return (
-    <NewGroups isOn={useIsNewLook()}>
-      <TabPage {...page} back={usePageBack(parent)} topInset={top} />
+    <NewGroups isOn={isNewLook}>
+      <TabPage {...page} {...(!(isTab && isNewLook) && { back })} topInset={top} />
     </NewGroups>
   );
 }

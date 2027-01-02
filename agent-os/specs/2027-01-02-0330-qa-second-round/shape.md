@@ -13,3 +13,5 @@ lost connection, odd inputs, and fast double presses. Only what is wrong is fixe
 - The phone's short questions do the same: "Tom has it" stands where "Venmo" stood
 - A value the contract refuses says its limit in simple words, in the field's own unit. Words a schema has of its own stay
 - A late tech in Team says "Late to Owen" and how late once, at the step
+- On the phone a name or an address fully in Hebrew jumped to the right, away from the lines around it. On one line it
+  now starts on the left, as on the web, and its words keep their order. Notes still read from the right

@@ -119,6 +119,10 @@ describe("the tech's page", () => {
     });
     expect(page.words()).toContain("Job 1042");
     expect(placeOf("Elm St")).toEqual({ title: "Elm St", rest: undefined });
+    expect(placeOf("דיסייף - Dsafe, Nakhal Poleg Street, Israel")).toEqual({
+      title: "\u200eדיסייף - Dsafe",
+      rest: "\u200eNakhal Poleg Street, Israel",
+    });
     expect(placeOf(", Springfield")).toEqual({ title: ", Springfield", rest: undefined });
   });
 

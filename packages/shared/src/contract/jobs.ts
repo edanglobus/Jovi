@@ -1941,6 +1941,19 @@ const boardSchema = z.object({
         .describe(
           "revenueCents without the jobs whose invoice still waits. Null without job.close. Left out by an API from before B923",
         ),
+      paidBeforeTaxCents: z
+        .int()
+        .nullable()
+        .optional()
+        .describe("paidCents without the tax. Null without job.close. Left out by an older API"),
+      booked: z
+        .object({
+          withTaxCents: z.int().describe("Quoted prices with each job's own tax"),
+          beforeTaxCents: z.int().describe("Quoted prices before tax"),
+          noPrice: z.int().min(0).describe("Jobs among them with no price yet"),
+        })
+        .optional()
+        .describe("Only the jobs not finished yet (B1004). Left out by an older API"),
       techsOweCents: z
         .int()
         .nullable()

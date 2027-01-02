@@ -52,6 +52,7 @@ vi.mock("../team", () => ({
 }));
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/components/DaySteps")),
+  ...(await vi.importActual<object>("../board/components/QuietCard")),
   ...(await vi.importActual<object>("../board/day-look")),
   boardBusinesses: () => [],
 }));
@@ -69,7 +70,7 @@ vi.mock("../tech-job/hooks/phone-location", () => ({
 }));
 vi.mock("../tech-job", async () => ({
   ...(await vi.importActual<object>("../tech-job/components/OffersToTake")),
-  ...(await vi.importActual<object>("../tech-job/components/TakingSwitches")),
+  ...(await vi.importActual<object>("../tech-job/components/NotTaking")),
   ...(await vi.importActual<object>("../tech-job/hooks/use-offer-rail")),
   ...(await vi.importActual<object>("../tech-job/hooks/use-taking-jobs")),
   ...(await vi.importActual<object>("../tech-job/hooks/use-tech-day")),
@@ -173,11 +174,13 @@ describe("a tech's Today in the new look", () => {
     expect(page.words()).not.toContain("Bax");
   });
 
-  it("Given they take no jobs now, then no offers, the switch says why, and no jobs are ahead", async () => {
+  it("Given they take no jobs now, then no offers, a row says why and opens the settings, where the switch is, and no jobs are ahead (B997)", async () => {
     available = false;
     const page = await open(TodayPage);
     expect(cards(page)).toEqual([]);
-    expect(page.words()).toContain("Off. You get no new job offers.");
+    expect(page.words()).toContain("No jobs ahead");
+    await page.press("You're not taking jobs");
+    expect(seen.router.push).toHaveBeenCalledWith("/me");
     expect(page.words()).toContain("Bax");
   });
 

@@ -10,6 +10,8 @@ export type JobLineProps = Omit<HTMLAttributes<HTMLLIElement>, "title" | "childr
   title: string;
   /** "You": the person who reads it does the job. */
   mark?: string | undefined;
+  /** It is under way right now: a green dot after the title, read as these words ("Live now"). */
+  live?: string | undefined;
   /** "Lockout, 18 Linden Ave". */
   line?: string | undefined;
   /** Who has it: a TechCell, or a button. */
@@ -26,6 +28,7 @@ export function JobLine({
   time,
   title,
   mark,
+  live,
   line,
   who,
   price,
@@ -53,7 +56,7 @@ export function JobLine({
       )}
     >
       <span className="whitespace-nowrap tabular-nums">{time}</span>
-      <JobName title={title} mark={mark} onOpen={onOpen} />
+      <JobName title={title} mark={mark} live={live} onOpen={onOpen} />
       <span className="order-1 col-span-2 col-start-2 min-w-0 truncate text-text-secondary @min-[600px]:order-none @min-[600px]:col-span-1 @min-[600px]:col-start-auto">
         {line}
       </span>
