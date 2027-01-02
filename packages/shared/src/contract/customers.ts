@@ -1,6 +1,13 @@
 // Customers routes. Spec: agent-os/specs/2026-12-13-2115-customers-lookup
 import { z } from "zod";
 import { phoneSchema } from "../phone";
+import {
+  customerFiltersSchema,
+  customerOrders,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  saveCustomerFilters,
+} from "./customer-filters";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
 import { cleanLine, searchInput } from "./text-inputs";
 
@@ -152,6 +159,15 @@ export const customerListItemSchema = z.object({
     .int()
     .min(0)
     .describe("What the customer paid for done jobs in this business, tax too"),
+  // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996). Optional: an older API leaves it out.
+  owesCents: z
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe(
+      "What they still owe for jobs closed and not paid, tax too; 0 when none has a price yet, null when nothing is owed",
+    ),
   // Spec: agent-os/specs/2026-12-15-0555-web-customers (B105). Additive, both nullable.
   lastAddress: z.string().nullable().describe("The customer's saved last address"),
   lastJob: z
@@ -171,7 +187,7 @@ export const searchCustomers = defineRoute({
   path: "/v1/customers/search",
   tag: "customers",
   summary:
-    "The customers list, newest first or by last job, across your businesses where you see customers, or one. Search by part of the name, the company, an address, or 4 or more phone digits",
+    "The customers list, filtered and ordered as asked, across your businesses where you see customers, or one. Search by part of the name, the company, an address, or 4 or more phone digits",
   access: "signed_in",
   noBusinessCheck:
     "Reads across the caller's businesses; a businessId filter is checked, and the database keeps only businesses where the caller has customer.view, live",
@@ -182,11 +198,13 @@ export const searchCustomers = defineRoute({
       .describe("Part of the name, the company, an address, or phone digits"),
     // Spec: agent-os/specs/2026-12-24-0910-customers-last-served (B580)
     order: z
-      .literal("last_job")
+      .enum(customerOrders)
       .optional()
       .describe(
-        "By the start of lastJob, latest first; a customer without one stands at when they were saved. Left out: the last saved first. Keep it the same for every page of a list",
+        "last_job: by the start of lastJob, latest first; a customer without one stands at when they were saved. jobs, paid and owes: the most first. Left out: the last saved first. Keep order and filters the same for every page of a list",
       ),
+    // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996)
+    filters: customerFiltersSchema.optional(),
   }),
   response: {
     status: 200,
@@ -198,7 +216,7 @@ export const searchCustomers = defineRoute({
     {
       status: 400,
       code: "validation_failed",
-      when: "q is under 2 or over 100 characters, or the cursor is broken",
+      when: "q is under 2 or over 100 characters, a filter is wrong (from above to too), or the cursor is broken or of another order",
     },
     {
       status: 403,
@@ -309,4 +327,7 @@ export const customerRoutes = [
   searchCustomers,
   getCustomer,
   editCustomer,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  saveCustomerFilters,
 ] as const;

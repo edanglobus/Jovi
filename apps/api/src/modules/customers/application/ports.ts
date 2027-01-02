@@ -1,11 +1,16 @@
 // What the customers use cases need from the outside. Adapters implement these.
 import type {
   CustomerCard,
+  CustomerFilterChoices,
+  CustomerFilters,
   CustomerListItem,
   CustomerLookup,
+  CustomerOrder,
   EditCustomer,
   ErasedCustomer,
   PhoneE164,
+  SaveCustomerFilters,
+  SavedCustomerFilter,
 } from "@jovi/shared";
 
 export type EraseAnswer =
@@ -27,12 +32,13 @@ export interface CustomerSearchRequest {
   digits: string | null;
   after: { at: string; id: string } | null;
   rows: number;
-  /** By the start of the last job; else the last saved first (B580). */
-  byLastJob: boolean;
+  /** "saved": the last saved first. */
+  sort: CustomerOrder | "saved";
+  filters: CustomerFilters | null;
 }
 
 export interface CustomerSearchRows {
-  /** `at` is when the row stands in the order, the database's own text, kept for the cursor. */
+  /** `at` is where the row stands in the order, the database's own text, kept for the cursor. */
   items: { at: string; item: CustomerListItem }[];
   total: number;
 }
@@ -56,4 +62,18 @@ export interface CustomersRepo {
     customerId: string,
     changes: CustomerChanges,
   ): Promise<EditAnswer>;
+}
+
+export type SaveFiltersAnswer =
+  | { outcome: "ok"; savedFilter: SavedCustomerFilter }
+  | { outcome: "not_found" | "too_many" };
+
+/** What the Filters of the list offer, and the mixes a person keeps (B996). All run as the caller. */
+export interface CustomerFiltersRepo {
+  /** customers.filter_choices; null: every business where the caller sees customers. */
+  choices(userId: string, businessId: string | null): Promise<CustomerFilterChoices>;
+  /** The caller's own, last changed first; null when they don't see customers there. */
+  listSaved(userId: string, businessId: string): Promise<SavedCustomerFilter[] | null>;
+  /** The caller's same name is replaced; a new one past 20 is refused. */
+  save(userId: string, body: SaveCustomerFilters): Promise<SaveFiltersAnswer>;
 }

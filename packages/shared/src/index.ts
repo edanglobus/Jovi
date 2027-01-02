@@ -388,6 +388,25 @@ export {
   mayHaveWorked,
 } from "./contract/client";
 export {
+  type CustomerFilterChoices,
+  type CustomerFilters,
+  type CustomerLastJob,
+  type CustomerOrder,
+  type CustomerStanding,
+  customerFiltersSchema,
+  customerLastJobs,
+  customerOrders,
+  customerStandings,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  MAX_FILTER_CENTS,
+  MAX_FILTER_JOBS,
+  type SaveCustomerFilters,
+  type SavedCustomerFilter,
+  saveCustomerFilters,
+  savedCustomerFilterSchema,
+} from "./contract/customer-filters";
+export {
   CUSTOMER_ADDRESS_MAX,
   CUSTOMER_NAME_MAX,
   CUSTOMER_PROPERTIES_MAX,
@@ -827,7 +846,6 @@ export {
   MAX_NEEDS_YOU,
   MAX_NEXT_TIME_NOTE,
   MAX_QUOTED_PRICE_CENTS,
-  MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
   MAX_THANKS,
   type MoneyParty,
@@ -1033,6 +1051,7 @@ export {
   type RouteError,
 } from "./contract/route";
 export { apiRoutes, getHealth, pageRoutes } from "./contract/routes";
+export { MAX_SAVED_FILTERS } from "./contract/saved-filters";
 export {
   type FeedbackInput,
   feedbackInputSchema,
@@ -1068,6 +1087,37 @@ export {
   propertyChoices,
   sendCustomerEdit,
 } from "./customer-edit";
+export {
+  type CustomerChip,
+  type CustomerFilterPart,
+  type CustomerFilterT,
+  type CustomerMix,
+  type CustomerNumberPart,
+  type CustomerPickPart,
+  type CustomerPill,
+  customerChips,
+  customerChoices,
+  customerFilterTexts,
+  customerPillOf,
+  customerPills,
+  DEFAULT_CUSTOMER_ORDER,
+  type FilterWords,
+  filterPartText,
+  isCustomerFiltered,
+  isSameMix,
+  lastJobText,
+  type NumberRange,
+  noCustomerFilters,
+  picksOf,
+  READY_RANGES,
+  rangeText,
+  rangeTexts,
+  readRange,
+  showsOwed,
+  withCustomerPill,
+  withFilterPart,
+  withFilterPick,
+} from "./customer-filters";
 export {
   type DayCardAct,
   type DayCardWords,

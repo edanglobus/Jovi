@@ -43,6 +43,29 @@ const CHECK_CELL = "w-6 ps-5 pe-0 flat:ps-2";
 const HEAD_CELL =
   "text-[11px] font-[500] uppercase leading-4 tracking-[0.05em] whitespace-nowrap text-text-tertiary look:text-caption look:tracking-normal look:normal-case shadow-[inset_0_-1px_0_var(--color-border-default)]";
 
+const SORTED = { down: "descending", up: "ascending" } as const;
+
+/** Its padding goes out of the cell, so its words line up with the rows. */
+function SortHead({
+  name,
+  by,
+  onSort,
+}: { name: string } & NonNullable<DataTableColumn<object>["sort"]>) {
+  return (
+    <button
+      type="button"
+      onClick={onSort}
+      className={cn(
+        "-mx-1.5 my-0 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-control border-0 bg-transparent px-1.5 [font:inherit] text-inherit [letter-spacing:inherit] outline-none hover:text-text-primary focus-visible:ring-4 focus-visible:ring-focus-ring",
+        by && "font-[600] text-text-link",
+      )}
+    >
+      {name}
+      {by ? <span aria-hidden="true">{by === "down" ? "↓" : "↑"}</span> : null}
+    </button>
+  );
+}
+
 const cellAlign = (align: DataTableColumn<object>["align"]) =>
   align === "end" ? "text-end" : "text-start";
 
@@ -91,9 +114,10 @@ export function DataTableGrid<Row extends object>({
                 key={column.id}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
+                aria-sort={column.sort?.by ? SORTED[column.sort.by] : undefined}
                 className={cn(HEAD_CELL, CELL, cellAlign(column.align), fits(isBeside, column))}
               >
-                {column.header}
+                {column.sort ? <SortHead {...column.sort} name={column.header} /> : column.header}
               </th>
             ))}
             {rowAction ? (

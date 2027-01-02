@@ -1,0 +1,24 @@
+.list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.list-tools-find {
+  display: flex;
+  flex: 0 1 380px;
+  min-inline-size: min(100%, 270px);
+  gap: var(--space-md);
+}
+/* The field first, as in the phone app (B951). */
+@media (width < 600px) {
+  .list-tools-find {
+    order: -1;
+    flex-basis: 100%;
+  }
+}
+.list-tools-find > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}

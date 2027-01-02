@@ -2,6 +2,7 @@
 // paid in the row, what they owe in the panel, and Mark paid on the job itself.
 import {
   type CustomerListItem,
+  type CustomerOrder,
   dayMoneyText,
   firstNameOf,
   isJobOpen,
@@ -37,6 +38,32 @@ export const lastJobWords = ({ lastJob }: CustomerListItem, timeZone: string, no
 /** What they paid so far: $0 is an answer too. */
 export const paidYouText = (cents: number): string =>
   cents === 0 ? dayMoneyText(0) : moneyText(cents);
+
+/** What they owe: nothing in gray, and a job closed with no price is still not paid. */
+export const owesYouCell = (cents: number | null | undefined) => ({
+  top: cents === null ? t("customers.look.noPrice") : paidYouText(cents ?? 0),
+  isOwed: cents !== 0 && cents !== undefined,
+});
+
+type Head = "customer" | "lastJob" | "jobs" | "paid" | "owes";
+/** What a press on a head asks for first, then the other way round. A name and what they owe have one way. */
+const HEAD_ORDERS: Record<Head, readonly [CustomerOrder, CustomerOrder?]> = {
+  customer: ["name"],
+  lastJob: ["last_job", "last_job_oldest"],
+  jobs: ["jobs", "jobs_fewest"],
+  paid: ["paid", "paid_least"],
+  owes: ["owes"],
+};
+
+/** The head's own sign, and the order its press asks for. */
+export function headSort(head: Head, order: CustomerOrder) {
+  const [first, other] = HEAD_ORDERS[head];
+  const isFirst = order === first;
+  const isOther = order === other;
+  const by: "down" | "up" | null =
+    isOther || (isFirst && head === "customer") ? "up" : isFirst ? "down" : null;
+  return { by, next: isFirst && other ? other : first };
+}
 
 /** "202-555-0160, 50 Linden Avenue, Springfield", under the name. */
 export const reachLine = ({ phone, lastAddress }: DrawerCustomer): string =>

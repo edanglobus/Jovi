@@ -4,10 +4,12 @@
 // `vi.mock` loads this file. Never shipped.
 import {
   type CustomerCard,
+  type CustomerFilters,
   type CustomerListItem,
   type JobsTableRow,
   type ListedBalance,
   type RouteContract,
+  type SavedCustomerFilter,
   type TeamMember,
   type TimeOff,
   uuidv7,
@@ -37,6 +39,7 @@ import { defaults } from "./new-job-api.fake";
 
 export const SARAH = "0193b6a0-7c00-7000-8000-0000000000c1";
 export const JAMES = "0193b6a0-7c00-7000-8000-0000000000c2";
+export const LOCKOUT_TYPE = "0193b6a0-7c00-7000-8000-0000000000d1";
 export const SARAH_PHONE = "+15122014410";
 export const SARAH_ADDRESS = "12 Oak St, Austin, TX 78701";
 export const DANI_PHONE = "+15125550142";
@@ -69,6 +72,8 @@ export const world = {
   balances: {} as Record<string, ListedBalance[]>,
   /** Every business's days off (B624); the tests keep them in business A. */
   timeOff: [] as TimeOff[],
+  /** The mixes of filters the person keeps on Customers (B996). */
+  kept: [] as SavedCustomerFilter[],
   /** Routes that fail now, with their code. */
   fails: {} as Record<string, string>,
 };
@@ -329,6 +334,16 @@ const cardOf = (one: Person) =>
     },
   });
 
+/** Only what the tests pick. */
+const fitsFilters = (
+  one: { pastJobCount: number; owesCents: number; lastAddress: string | null },
+  { jobCount, standing, cities }: CustomerFilters = {},
+) =>
+  one.pastJobCount >= (jobCount?.from ?? 0) &&
+  one.pastJobCount <= (jobCount?.to ?? Number.POSITIVE_INFINITY) &&
+  (!standing?.includes("not_paid") || one.owesCents > 0) &&
+  (!cities || cities.some((city) => one.lastAddress?.includes(city)));
+
 function searchCustomers({ body = {} }: Input) {
   const items = world.customers
     .filter((one) => one.businessId === body.businessId)
@@ -340,8 +355,15 @@ function searchCustomers({ body = {} }: Input) {
         pastJobCount: jobs.length,
         spentCents: paid(jobs),
         lastJob: last ? { start: last.start, jobType: last.jobType.name } : null,
+        owesCents: jobs
+          .filter((job) => job.status === "done" && job.paymentMethod === null)
+          .reduce((sum, job) => sum + (job.amountCents ?? 0), 0),
       };
-    });
+    })
+    .filter((one) => fitsFilters(one, body.filters as CustomerFilters | undefined))
+    .sort((one, other) =>
+      body.order === "name" ? (one.name ?? "").localeCompare(other.name ?? "") : 0,
+    );
   return ok({ items, nextCursor: null, total: items.length });
 }
 
@@ -438,6 +460,7 @@ export function fillWorld() {
     }),
   ];
   world.jobs = designJobs();
+  world.kept = [];
   world.members = { [A]: [avi(), member(), mike()], [B]: [avi()] };
   world.balances = {
     [A]: [
@@ -470,6 +493,22 @@ export function fillWorld() {
         jobs: [],
       }),
     searchCustomers,
+    listCustomerFilterChoices: () =>
+      ok({
+        jobTypes: [{ id: LOCKOUT_TYPE, name: "House lockout" }],
+        cities: ["Austin", "Round Rock"],
+        techs: [
+          { id: DANI, name: "Dani Reyes" },
+          { id: ME, name: "Avi Levi" },
+        ],
+      }),
+    listSavedCustomerFilters: () => ok({ savedFilters: world.kept }),
+    saveCustomerFilters: ({ body }: Input) => {
+      const mix = body as Omit<SavedCustomerFilter, "id" | "updatedAt">;
+      const savedFilter = { id: uuidv7(), ...mix, updatedAt: "2026-12-22T20:10:00.000Z" };
+      world.kept = [...world.kept, savedFilter];
+      return ok({ savedFilter });
+    },
     getCustomer: ({ params, query }: Input) => {
       const one = world.customers.find(
         (each) => each.id === params?.customerId && each.businessId === query?.businessId,

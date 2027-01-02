@@ -16,6 +16,7 @@ import { estimateLimits, taxBasisPoints } from "./estimates";
 import { passedJobRefusal } from "./passed-job-refusal";
 import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { MAX_SAVED_FILTERS } from "./saved-filters";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
 export const jobTypeSchema = z.object({
@@ -2579,9 +2580,6 @@ export type JobsTablePage = z.infer<typeof searchJobsTable.response.schema>;
 
 // Spec: agent-os/specs/2026-12-15-1025-search-extras (B153). Saved filters are the caller's own
 // records in one business (product spec F10: "Saved filters ... data per business").
-/** Most saved filter sets one person keeps in one business. */
-export const MAX_SAVED_FILTERS = 20;
-
 /** Date picks of the filter sheet, kept relative so a saved set still means "this week" later. */
 export const savedDateRanges = ["this_week", "this_month", "last_month"] as const;
 

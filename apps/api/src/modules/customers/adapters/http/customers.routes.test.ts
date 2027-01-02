@@ -240,10 +240,10 @@ describe("POST /v1/customers/{customerId}/erase", () => {
 // the database, and the answer.
 //
 // Database doors the builder must match:
-//   `select customers.search($1..$7) as answer`: $1 business uuid|null (null = every business
+//   `select customers.list($1..$8) as answer`: $1 business uuid|null (null = every business
 //   the caller may see), $2 term text|null (the trimmed q), $3 digits text|null (digits of q, only
 //   when q has 4 or more), $4 after_created ts|null, $5 after_id uuid|null, $6 page_size
-//   (limit + 1), $7 by_last_job true|null (B580). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
+//   (limit + 1), $7 sort, $8 filters as json text|null (B996). Answers jsonb { items: [{ id, business_id, name, phone, past_job_count,
 //   spent_cents, last_address, last_job: { start, job_type } | null, created_at, at }], total } with
 //   up to page_size items (last_address and last_job: B105; at, where the row stands: B580).
 //   `select customers.by_id($1, $2) as answer`: $1 business, $2 customer. Answers
@@ -299,6 +299,7 @@ describe("customer history (B25)", () => {
     phone: "+15551234567",
     past_job_count: 4,
     spent_cents: 22550,
+    owes_cents: null,
     last_address: "2100 Ross Ave",
     last_job: { start: "2026-12-11T16:00:00.123456+00:00", job_type: "Lockout" },
     created_at: createdOf(n),
@@ -396,11 +397,12 @@ describe("customer history (B25)", () => {
         phone: "+15551234567",
         pastJobCount: 4,
         spentCents: 22550,
+        owesCents: null,
         lastAddress: "2100 Ross Ave",
         lastJob: { start: "2026-12-11T16:00:00.123Z", jobType: "Lockout" },
       });
       expect(page.nextCursor).toEqual(expect.any(String));
-      expect(db.calls[0]?.text).toContain("customers.search(");
+      expect(db.calls[0]?.text).toContain("customers.list(");
       expect(db.calls[0]?.userId).toBe(OLIVE);
       expect(db.calls[0]?.params[5]).toBe(3);
       expect(db.calls[0]?.params[3]).toBeNull();

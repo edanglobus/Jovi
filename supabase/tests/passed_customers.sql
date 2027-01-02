@@ -281,7 +281,7 @@ select is(
 create temp table readers (name text, kind text);
 insert into readers
   select n, 'hidden' from unnest(array['customers.by_id', 'customers.find_by_phone', 'customers.id_for_phone',
-    'customers.answer_by_id', 'customers.search', 'customers.search_ids', 'customers.edit', 'customers.erase',
+    'customers.answer_by_id', 'customers.list', 'customers.filtered_ids', 'customers.search_ids', 'customers.edit', 'customers.erase',
     'customers.set_email', 'customers.fill_email', 'customers.lock_customer', 'customers.email_of', 'customers.name_of',
     'customers.person_name_of', 'customers.known_phones', 'customers.save_imported']) n
   union all select n, 'allowed' from unnest(array['customers.contact_by_id', 'customers.contacts_of', 'jobs.settled_rows',

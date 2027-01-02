@@ -850,7 +850,8 @@ select is(
         'billing.give_back(uuid,text,text)', 'billing.take(uuid,text,text,integer)', -- B677
         'customers.by_id(uuid,uuid)', 'customers.edit(uuid,uuid,jsonb)',
         'customers.erase(uuid,uuid)',
-        'customers.find_by_phone(uuid,text)',
+        'customers.filter_choices(uuid)', -- B996
+        'customers.find_by_phone(uuid,text)', 'customers.list(uuid,text,text,text,uuid,integer,text,jsonb)', 'customers.list_saved_filters(uuid)', 'customers.save_filters(uuid,text,jsonb)', -- B996
         'customers.search(uuid,text,text,timestamp with time zone,uuid,integer,boolean)',
         'dispatch.accept_job_link(bytea,bytea,text)', -- B654
         'dispatch.accept_offer(uuid,uuid)',
