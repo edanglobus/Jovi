@@ -2,10 +2,11 @@
 // by side; one under the other with large text.
 import { type OtherAmount, turnedAmount } from "@jovi/shared";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 
 export type DayNumber = {
   label: string;
@@ -25,12 +26,12 @@ function One({ item, place }: { item: DayNumber; place: string }) {
   const { label, value, spoken } = turnedAmount(item, isOther);
   const words = (
     <>
-      <Text numberOfLines={roomy ? 1 : undefined} className={LABEL}>
+      <Text {...(roomy && ONE_LINE)} className={LABEL}>
         {label}
       </Text>
       <View className="flex-row items-center gap-1">
         <Text
-          {...(roomy && { numberOfLines: 1, adjustsFontSizeToFit: true })}
+          {...(roomy && ONE_LINE)}
           className={`shrink font-sans text-body font-[600] tabular-nums ${item.isTheirs ? "text-step-done-text" : "text-text-primary"}`}
         >
           {value}
@@ -47,18 +48,20 @@ function One({ item, place }: { item: DayNumber; place: string }) {
     );
   }
   return (
-    <Pressable
+    <DimmingPressable
       role="button"
       accessibilityLabel={spoken}
       onPress={() => setOther(!isOther)}
       hitSlop={{ top: 10, bottom: 10 }}
-      className={`${place} active:opacity-60`}
+      className={place}
     >
       {words}
-    </Pressable>
+    </DimmingPressable>
   );
 }
 
+/** Gets a little smaller before it is cut: "with tax" must stay readable. */
+const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true };
 const LABEL = "font-sans text-body-small text-text-tertiary";
 
 export function DayNumbers({ items }: DayNumbersProps) {

@@ -91,11 +91,11 @@ function DayNumber({
   return (
     <div
       className={cn(
-        "relative min-w-0 flex-1 px-3.5",
+        "relative min-w-0 flex-1 px-3",
         !isFirst && "border-0 border-s border-solid border-border-default",
       )}
     >
-      <dt className="m-0 truncate text-body-small text-text-tertiary">{label}</dt>
+      <dt className="m-0 text-body-small text-text-tertiary">{label}</dt>
       <dd
         className={cn(
           "m-0 text-body font-[600] tabular-nums [overflow-wrap:anywhere]",

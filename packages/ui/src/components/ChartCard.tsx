@@ -2,11 +2,12 @@
 
 import { type OtherAmount, turnedAmount } from "@jovi/shared";
 import { type ReactNode, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 
 export type ChartCardProps = {
   title: string;
@@ -59,15 +60,15 @@ function Head({ title, topic, line, tint, amount, other }: Omit<ChartCardProps, 
         </Text>
       ) : null}
       {shown.spoken ? (
-        <Pressable
+        <DimmingPressable
           role="button"
           accessibilityLabel={shown.spoken}
           onPress={() => setOther(!isOther)}
-          className="max-w-full flex-row items-center gap-2 self-start active:opacity-60"
+          className="max-w-full flex-row items-center gap-2 self-start"
         >
           {words}
           <Icon name="swap" size={18} color={colors.text.link} />
-        </Pressable>
+        </DimmingPressable>
       ) : (
         words
       )}
