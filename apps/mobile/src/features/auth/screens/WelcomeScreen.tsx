@@ -3,10 +3,9 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { config } from "../../../config";
 import { t } from "../../../i18n";
-import { useIsNewLook } from "../../appearance";
+import { LightClock, useIsNewLook } from "../../appearance";
 import { AppLogo, MascotWithApp } from "../../brand";
 import { LegalLinks } from "../components/LegalLinks";
-import { LightClock } from "../components/LightClock";
 import { welcomeButtons } from "../welcome";
 
 export function WelcomeScreen() {

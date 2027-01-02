@@ -58,6 +58,7 @@ export { FieldCard } from "./components/FieldCard";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./components/FilterChips";
 export { FormNote, type FormNoteProps } from "./components/FormNote";
 export { FormPage, type FormPageProps } from "./components/FormPage";
+export { FormScroll, type FormScrollProps } from "./components/FormScroll";
 export { FramePlayer, type FramePlayerProps } from "./components/FramePlayer";
 export { GapRow } from "./components/GapRow";
 export { GroupCard, type GroupCardProps } from "./components/GroupCard";
@@ -123,6 +124,7 @@ export {
   PictureChoices,
   type PictureChoicesProps,
 } from "./components/PictureChoices";
+export { PlainInput } from "./components/PlainInput";
 export { PressArea, type PressAreaProps } from "./components/PressArea";
 export { ProblemCard, type ProblemCardProps } from "./components/ProblemCard";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";

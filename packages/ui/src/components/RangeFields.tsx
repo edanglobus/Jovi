@@ -1,9 +1,10 @@
 // Phone RangeFields (design/v4/servlex-look/customer-filters): the two ends of a range, each a white box with its name
 // over what is typed. The app says what is wrong with them.
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { useColors } from "../look";
 import { useAnnounce } from "../use-announce";
+import { PlainInput } from "./PlainInput";
 
 export type RangeValue = { from: string; to: string };
 
@@ -48,7 +49,7 @@ export function RangeFields({
             <Text aria-hidden className="font-sans text-caption text-text-tertiary">
               {words[end]}
             </Text>
-            <TextInput
+            <PlainInput
               aria-label={`${label}, ${words[end]}`}
               value={typed[end]}
               placeholder={words.any}

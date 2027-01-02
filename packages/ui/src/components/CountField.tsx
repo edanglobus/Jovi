@@ -1,8 +1,9 @@
 // Phone CountField (design/v4/servlex-look 32, "Add an item"): how many, as a row of a GroupCard. One less and one
 // more, or typed between them.
-import { Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
+import { PlainInput } from "./PlainInput";
 import { DimmingPressable } from "./PressArea";
 
 export type CountFieldProps = {
@@ -56,7 +57,7 @@ export function CountField({
       </View>
       <View className="flex-row items-center rounded-full bg-bg-selected">
         <By {...less} icon="minus" />
-        <TextInput
+        <PlainInput
           aria-label={accessibilityLabel}
           accessibilityHint={error}
           value={value}

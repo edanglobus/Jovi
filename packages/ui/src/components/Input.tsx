@@ -1,7 +1,7 @@
 // Phone Input (design/v4/ux-review/phone-new-job.png): 48 high, radius 12, text 16. A label always
 // names it (hide it, never drop it).
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
+import { type StyleProp, Text, type TextInput, View, type ViewStyle } from "react-native";
 import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
@@ -10,6 +10,7 @@ import { useAnnounce } from "../use-announce";
 import { useIsFieldRow } from "./FieldCard";
 import { Icon } from "./Icon";
 import { InputRow } from "./InputRow";
+import { PlainInput } from "./PlainInput";
 
 export type InputProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -159,8 +160,7 @@ function BoxInput({
           </View>
         ) : null}
         {start}
-        {/* Size without line height: iOS draws a one-line field with a line height too low. */}
-        <TextInput
+        <PlainInput
           {...props}
           multiline={multiline}
           aria-label={accessibilityLabel ?? label}

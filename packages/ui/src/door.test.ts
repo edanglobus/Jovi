@@ -35,7 +35,22 @@ function packagesFrom(file: string, seen = new Set<string>()): Set<string> {
   return packages;
 }
 
+/** Every source file under a folder, without tests and stories. */
+const sources = (folder: string) =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((name) => /\.tsx?$/.test(name) && !/\.(?:test|stories)\./.test(name))
+    .map((name) => join(folder, name));
+
 describe("@jovi/ui door", () => {
+  // Spec: agent-os/specs/2027-01-02-0100-steady-forms (B1001)
+  it("Given the phone's code, then only PlainInput draws React Native's own TextInput", () => {
+    const files = [...sources(here), ...sources(join(here, "../../../apps/mobile/src"))];
+
+    const drawn = files.filter((file) => /^\s*<TextInput\b/m.test(readFileSync(file, "utf8")));
+
+    expect(drawn.map((file) => file.split("/").pop())).toEqual(["PlainInput.tsx"]);
+  });
+
   it("Given @jovi/ui, then it exports haptic and the type HapticKind", () => {
     const code = readFileSync(door, "utf8");
 

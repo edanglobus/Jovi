@@ -32,7 +32,10 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
-vi.mock("../appearance", () => ({ useIsNewLook: () => phone.isNewLook }));
+vi.mock("../appearance", async () => ({
+  ...(await vi.importActual<object>("../appearance/components/LightClock")),
+  useIsNewLook: () => phone.isNewLook,
+}));
 vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("../my-schedule", async () => {
   const { valueOrThrow } = await import("../auth");
