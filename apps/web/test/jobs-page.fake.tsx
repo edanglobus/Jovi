@@ -650,7 +650,7 @@ export const cell = (row: Element, column: keyof typeof COLUMNS) =>
   lines(row.querySelectorAll("td")[COLUMNS[column]]);
 /** The way into the job, not the box the line is chosen with (B927). */
 export const openButton = (row: Element) =>
-  row.querySelector<HTMLButtonElement>(':not([data-more]) > button:not([role="checkbox"])');
+  row.querySelector<HTMLButtonElement>('button:not([role="checkbox"])');
 /** Each band as [title, "3 jobs, $565.00"]. */
 export const bands = () =>
   [...host.querySelectorAll('tbody th[scope="rowgroup"]')].map((one) => lines(one));
