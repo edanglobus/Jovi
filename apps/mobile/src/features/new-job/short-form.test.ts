@@ -249,10 +249,14 @@ describe("Customer and address", () => {
 // Spec: agent-os/specs/2026-12-25-2050-iphone-screens (B640). The rules: shared's phone.test.ts, address.test.ts.
 describe("What Edan's iPhone showed", () => {
   it("Given New job and Add a job, then Close (Cancel in the new look) is beside the title, and off while the job is sent", () => {
-    for (const file of ["NewJobForm", "../screens/AddJobScreen"]) {
-      expect(read(file)).toMatch(
-        /action=\{\{\s*label: t\(isNewLook \? "newJob\.cancel" : "newJob\.close"\),\s*onPress: \w+,\s*disabled: form\.sending,?\s*\}\}/,
-      );
+    const words = {
+      NewJobForm: '"newJob\\.close"',
+      NewJobPage: '"newJob\\.cancel"',
+      "../screens/AddJobScreen": 'isNewLook \\? "newJob\\.cancel" : "newJob\\.close"',
+    };
+    for (const [file, label] of Object.entries(words)) {
+      const action = `action=\\{\\{\\s*label: t\\(${label}\\),\\s*onPress: [\\w.]+,\\s*disabled: form\\.sending,?\\s*\\}\\}`;
+      expect(read(file)).toMatch(new RegExp(action));
     }
   });
 

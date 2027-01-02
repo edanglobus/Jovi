@@ -1,18 +1,29 @@
 // The parts of Close the job (B321): one row that says how many and what they cost, and the lines
 // that open under it. Same rules as the phone (@jovi/shared `close-job`).
-import { MAX_PART_NAME, oneLine, partsTotals } from "@jovi/shared";
+import { dayMoneyText, firstNameOf, MAX_PART_NAME, oneLine, partsTotals } from "@jovi/shared";
 import {
   Button,
   DrawerFields,
   DrawerRow,
   FormNote,
   Input,
+  RowButton,
   Segmented,
   TextLink,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
-import { type CloseDraft, partEach, partPriceCents, partsRow, type TypedPart } from "../close";
+import {
+  type CloseDraft,
+  customerPriceCents,
+  partEach,
+  partPriceCents,
+  partsRow,
+  type TypedPart,
+} from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
+import { TWO } from "./two-fields";
+
+const TOGGLE_ICONS = { add: "plus", edit: "pencil", done: "check" } as const;
 
 type Props = { close: CloseJobView; draft: CloseDraft };
 
@@ -28,9 +39,14 @@ export function PartsEditor({ close, draft }: Props) {
         title={row.title}
         line={row.line}
         end={
-          <TextLink onClick={close.onPartsOpen} aria-expanded={partsOpen} disabled={off}>
+          <RowButton
+            icon={TOGGLE_ICONS[toggle]}
+            onClick={close.onPartsOpen}
+            aria-expanded={partsOpen}
+            disabled={off}
+          >
             {t(`jobs.close.${toggle}`)}
-          </TextLink>
+          </RowButton>
         }
       />
       {partsOpen ? (
@@ -112,12 +128,31 @@ function partProblems(part: TypedPart) {
   if (!part.tried) return {};
   const name = oneLine(part.name) === "" ? t("jobs.close.partNameNeeded") : undefined;
   const price = partPriceCents(part) === null ? t("jobs.close.partPriceInvalid") : undefined;
-  return { name, price, refused: name || price ? undefined : t("jobs.close.partRefused") };
+  const customerPrice =
+    customerPriceCents(part) === null ? t("jobs.close.partCustomerPriceInvalid") : undefined;
+  const isRead = !(name || price || customerPrice);
+  return { name, price, customerPrice, refused: isRead ? t("jobs.close.partRefused") : undefined };
+}
+
+/** Whose money the cost was, as picked under it. */
+function costLabel(close: CloseJobView, { paidBy }: TypedPart): string {
+  if (!close.asksWhoPaid) return t("jobs.close.partCostYou");
+  const name = paidBy === "tech" ? close.techName : close.businessName;
+  return t("jobs.close.partCost", { name });
+}
+
+/** Under both prices: what the customer gets to see. */
+function seenWords(customer: string | null, cents: number | null | undefined): string {
+  const name = customer ?? t("jobs.close.theCustomer");
+  return cents
+    ? t("jobs.close.partSeen", { name, price: dayMoneyText(cents) })
+    : t("jobs.close.partNotSeen", { name });
 }
 
 function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
   const off = close.sending;
   const problems = partProblems(part);
+  const customer = firstNameOf(close.customerName);
   return (
     <DrawerFields>
       <Input
@@ -129,16 +164,33 @@ function AddPart({ close, part }: { close: CloseJobView; part: TypedPart }) {
         error={problems.name}
         disabled={off}
       />
-      <Input
-        label={t("jobs.close.partPrice")}
-        start="$"
-        inputMode="decimal"
-        autoComplete="off"
-        value={part.price}
-        onChange={(event) => close.onPart({ price: event.target.value })}
-        error={problems.price}
-        disabled={off}
-      />
+      <div style={TWO}>
+        <Input
+          label={costLabel(close, part)}
+          start="$"
+          inputMode="decimal"
+          autoComplete="off"
+          value={part.price}
+          onChange={(event) => close.onPart({ price: event.target.value })}
+          error={problems.price}
+          disabled={off}
+        />
+        <Input
+          label={
+            customer
+              ? t("jobs.close.partCustomerPrice", { name: customer })
+              : t("jobs.close.partCustomerPriceNoName")
+          }
+          start="$"
+          inputMode="decimal"
+          autoComplete="off"
+          value={part.customerPrice}
+          onChange={(event) => close.onPart({ customerPrice: event.target.value })}
+          error={problems.customerPrice}
+          disabled={off}
+        />
+      </div>
+      <FormNote>{seenWords(customer, customerPriceCents(part))}</FormNote>
       {close.asksWhoPaid ? (
         <Segmented
           field

@@ -1,9 +1,10 @@
 // The end of New job: what the draft or the last send said, and the buttons for it.
 import { Button, Dialog } from "@jovi/ui/web";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { personName, t } from "../../../i18n";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { outcomeLine } from "../outcome";
+import { nextWords } from "../page";
 
 export function footerLine(form: NewJobForm): string | null {
   const said = outcomeLine(form.outcome, form.who.who);
@@ -73,20 +74,30 @@ function MadeJobButtons({ form }: { form: NewJobForm }) {
 }
 
 /** What is missing ("Next: which job?"), else what the press does. */
-function mainLabel({ missing, outcome, who, draft, addresses }: NewJobForm): string {
+function mainLabel({ missing, outcome, who, draft, addresses, clears }: NewJobForm): string {
+  if (missing && clears) return nextWords(missing, draft);
   if (missing === "phone" && draft.customerName.trim()) return t("newJob.next.phoneOf");
   if (missing === "address" && addresses.length > 1) return t("newJob.next.whichAddress");
   if (missing) return t(`newJob.next.${missing}`);
-  return outcome?.kind === "open_job" ? t("newJob.createAnyway") : who.label;
+  return outcome?.kind === "open_job"
+    ? t("newJob.createAnyway")
+    : clears
+      ? who.askLabel
+      : who.label;
 }
 
-export function NewJobFooter({ form }: { form: NewJobForm }) {
+/** `first`: in the new look Cancel is at the top, and here is the other way out. */
+export function NewJobFooter({ form, first }: { form: NewJobForm; first?: ReactNode }) {
   if (form.jobExists) return <MadeJobButtons form={form} />;
   return (
     <>
-      <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.close}>
-        {t("newJob.cancel")}
-      </Button>
+      {first === undefined ? (
+        <Button size="sm" variant="secondary" disabled={form.sending} onClick={form.close}>
+          {t("newJob.cancel")}
+        </Button>
+      ) : (
+        first
+      )}
       <Button
         size="sm"
         // Something is missing: the press goes there, so it does not look like the send.

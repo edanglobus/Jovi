@@ -1,5 +1,5 @@
-// Someone new in the new look (B907, design/v4/servlex-look/1-smart-fields.webp): phone, name and address in one
-// card, and the addresses that fit in another under it. Also a tech's Add a job, which finds nobody.
+// A tech's Add a job in the new look (B907, design/v4/servlex-look/1-smart-fields.webp): phone, name and address, and
+// the addresses that fit under them. It finds nobody. `useAddress` is New job's too.
 import {
   customerAddresses,
   isLastAddress,
@@ -7,78 +7,61 @@ import {
   lacksStreetNumber,
   placeSearchText,
 } from "@jovi/shared";
-import { GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
-import { type RefObject, useState } from "react";
+import { DropList, FieldBox, ListRow, space } from "@jovi/ui";
+import { type ReactNode, type RefObject, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import type { AddressRow } from "../address-suggest";
 import { phoneFieldText } from "../customer-search";
-import type { NewJobDraft } from "../form";
+import { lookupPhone, type NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
-import type { CustomerFields, FieldRef } from "./CustomerRows";
+import type { FieldRef } from "./CustomerRows";
 
 type Fields = Pick<
   NewJobForm,
   "errors" | "customer" | "addresses" | "typePhone" | "typeStreet" | "update"
 >;
 
-export function NewCustomer({
-  form,
-  draft,
-  fields,
-  hasFocus = false,
-  onSearch = null,
-}: {
-  form: Fields;
-  draft: NewJobDraft;
-  fields?: CustomerFields;
-  /** The first empty field takes the keyboard. */
-  hasFocus?: boolean;
-  /** Back to the search; null: there is none. */
-  onSearch?: (() => void) | null;
-}) {
+export function NewCustomer({ form, draft }: { form: Fields; draft: NewJobDraft }) {
   const { errors } = form;
-  // As the fields came: a letter typed later must not move the keyboard.
-  const [first] = useState(() =>
-    !hasFocus ? null : draft.phone === "" ? "phone" : draft.customerName === "" ? "name" : null,
-  );
-  const address = useAddress({ form, draft, input: fields?.address });
+  const isNamed = draft.customerName !== "";
+  const isBlank = draft.phone === "" && !isNamed && draft.street === "";
+  const address = useAddress({ form, draft, input: undefined });
   return (
     <View style={styles.part}>
-      <GroupCard>
-        <InputRow
-          ref={fields?.phone}
-          icon="phone"
-          label={t("newJob.phone")}
-          placeholder={t("newJob.phone.placeholderFull")}
-          value={draft.phone}
-          onChangeText={(text) => form.typePhone(phoneFieldText(text))}
-          hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : undefined}
-          error={errors.phone}
-          autoFocus={first === "phone"}
-          keyboardType="phone-pad"
-          textContentType="telephoneNumber"
-          ltr
-        />
-        <InputRow
-          icon="user"
-          label={t("newJob.name")}
-          placeholder={t("newJob.name.placeholder")}
-          value={draft.customerName}
-          onChangeText={(value) => form.update("customerName", value)}
-          error={errors.customerName}
-          autoFocus={first === "name"}
-          textContentType="name"
-          autoCapitalize="words"
-        />
-        {address.field}
-      </GroupCard>
+      <FieldBox
+        isStart={isBlank}
+        isDone={lookupPhone(draft.phone) !== null}
+        icon="phone"
+        label={t("newJob.phone")}
+        placeholder={t("newJob.phone.placeholderFull")}
+        value={draft.phone}
+        onChangeText={(text) => form.typePhone(phoneFieldText(text))}
+        hint={isOddPhone(draft.phone) ? t("newJob.phone.odd") : undefined}
+        error={errors.phone}
+        keyboardType="phone-pad"
+        textContentType="telephoneNumber"
+        ltr
+      />
+      <FieldBox
+        isDone={isNamed}
+        icon="user"
+        label={t("newJob.name")}
+        placeholder={t("newJob.name.placeholder")}
+        value={draft.customerName}
+        onChangeText={(value) => form.update("customerName", value)}
+        error={errors.customerName}
+        textContentType="name"
+        autoCapitalize="words"
+      />
+      <FieldBox
+        {...address.row}
+        icon="map"
+        placeholder={t(address.isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
+        hint={address.hint}
+        isDone={address.isDone}
+      />
       {address.list}
-      {onSearch && !isPickingAddress(form) ? (
-        <View style={styles.start}>
-          <TextLink onPress={onSearch}>{t("newJob.find.search")}</TextLink>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -87,37 +70,44 @@ type AddressProps = {
   form: Fields;
   draft: NewJobDraft;
   input: RefObject<FieldRef | null> | undefined;
+  /** The customers at this street, over the addresses: one list, so neither hides the other. */
+  found?: { rows: ReactNode; onNobody: () => void } | null;
+  /** Under a row of a FieldGroup. */
+  isInGroup?: boolean;
 };
-
-/** The address alone: of a customer who has several, or gets another one. */
-export function AddressCard(props: AddressProps) {
-  const { field, list } = useAddress(props);
-  return (
-    <View style={styles.part}>
-      <GroupCard>{field}</GroupCard>
-      {list}
-    </View>
-  );
-}
 
 /** The list under the address is open: nothing else is asked until one is picked. */
 export const isPickingAddress = ({ addresses }: Pick<Fields, "addresses">): boolean =>
   addresses.rows.some(({ kind }) => kind === "suggestion");
 
-/** The field and the list under it. Two parts, as they stand in two cards. */
-function useAddress({ form, draft, input }: AddressProps) {
+/** What is known of the address says more than why the search found none. */
+function addressHint({
+  trouble,
+  isTown,
+  isLast,
+}: {
+  trouble: Fields["addresses"]["trouble"];
+  isTown: boolean;
+  isLast: boolean;
+}) {
+  if (isLast) return t("newJob.address.lastUsed");
+  if (isTown) return t("newJob.address.noNumber");
+  return trouble ? t(`newJob.address.${trouble}`) : undefined;
+}
+
+/** What the field takes, and the list under it: each look draws its own field. */
+export function useAddress({ form, draft, input, found = null, isInGroup = false }: AddressProps) {
   const { errors, customer, addresses } = form;
   const [isFocused, setFocused] = useState(false);
   const known = customerAddresses(customer);
   const isAsked = draft.street === "" && known.length > 1;
   const isTown = (!isFocused || draft.picked !== null) && lacksStreetNumber(draft.street);
-  const hint = addresses.isOff
-    ? t("newJob.address.off")
-    : isTown
-      ? t("newJob.address.noNumber")
-      : isLastAddress(draft.street, customer)
-        ? t("newJob.address.lastUsed")
-        : undefined;
+  const hint = addressHint({
+    trouble: addresses.trouble,
+    isTown,
+    // In a group the one line under it says more of them than this.
+    isLast: !isInGroup && isLastAddress(draft.street, customer),
+  });
   const rows: AddressRow[] = isAsked
     ? known.map(({ address, label, isLast }) =>
         isLast ? { kind: "past", text: address } : { kind: "property", text: address, label },
@@ -125,28 +115,31 @@ function useAddress({ form, draft, input }: AddressProps) {
     : addresses.rows.filter((row) => row.kind === "suggestion" || isFocused);
   const keepAsTyped = () => {
     addresses.close();
+    found?.onNobody();
     Keyboard.dismiss();
   };
   return {
-    field: (
-      <InputRow
-        key="address"
-        ref={input}
-        icon="map"
-        label={t("newJob.address")}
-        placeholder={t(isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
-        value={draft.street}
-        onChangeText={form.typeStreet}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        hint={hint}
-        error={errors.address}
-        textContentType="fullStreetAddress"
-      />
-    ),
+    /** They have several, and one is still to be picked. */
+    isAsked,
+    isDone: draft.street !== "" && !isTown && rows.length === 0,
+    hint,
+    row: {
+      ref: input,
+      label: t("newJob.address"),
+      value: draft.street,
+      onChangeText: form.typeStreet,
+      onFocus: () => {
+        setFocused(true);
+        addresses.resume(draft, customer);
+      },
+      onBlur: () => setFocused(false),
+      error: errors.address,
+      textContentType: "fullStreetAddress" as const,
+    },
     list:
-      rows.length === 0 ? null : (
-        <GroupCard>
+      rows.length === 0 && !found ? null : (
+        <DropList key="addresses" isInGroup={isInGroup}>
+          {found?.rows}
           {rows.map((row) => (
             <ListRow
               key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${row.text}`}
@@ -158,7 +151,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               onPress={() => void addresses.pick(row)}
             />
           ))}
-          {isPickingAddress(form) ? (
+          {isPickingAddress(form) || found ? (
             <ListRow
               title={t("newJob.address.asTyped")}
               line={draft.street}
@@ -167,7 +160,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               onPress={keepAsTyped}
             />
           ) : null}
-        </GroupCard>
+        </DropList>
       ),
   };
 }
@@ -182,6 +175,6 @@ function addressWords(row: AddressRow): { title: string; line?: string } {
 }
 
 const styles = StyleSheet.create({
-  part: { gap: space.md },
-  start: { alignSelf: "flex-start", paddingHorizontal: space.xs },
+  // Over the rest of the page, for the lists that lie on it.
+  part: { gap: space.sm, zIndex: 1 },
 });

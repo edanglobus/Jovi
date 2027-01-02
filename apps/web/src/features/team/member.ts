@@ -5,6 +5,7 @@
 import {
   type Cents,
   DEFAULT_LOCALE,
+  formatDate,
   formatMoney,
   formatTime,
   type JobListItem,
@@ -78,16 +79,9 @@ export function todayAmount(job: JobsTableRow): string | undefined {
 
 /** "#10047, AC service call, Dec 18, 4:30 PM" in the business time zone. */
 export function openJobLine(job: JobListItem, timeZone: string): string {
-  const when = new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    timeZone,
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-    .format(new Date(job.start))
-    // ICU's narrow no-break space differs by browser; plain spaces read the same everywhere.
-    .replace(/\s/g, " ");
+  const look = { locale: DEFAULT_LOCALE, timeZone, show: "monthDayTime" } as const;
+  // ICU's narrow no-break space differs by browser; plain spaces read the same everywhere.
+  const when = formatDate(job.start, look).replace(/\s/g, " ");
   return t("team.member.jobLine", { number: job.number, type: job.jobType.name, when });
 }
 

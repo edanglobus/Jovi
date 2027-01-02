@@ -25,7 +25,8 @@ export const looks = {
     "border": {
       "default": "#2A3A4F",
       "strong": "#45566D",
-      "brand": "#4F7BD9"
+      "brand": "#4F7BD9",
+      "focus": "#5086EE"
     },
     "action": {
       "primary": "#8DB3FF",
@@ -52,7 +53,8 @@ export const looks = {
     },
     "fg": {
       "brand": "#8DB3FF",
-      "icon": "#93A0B2"
+      "icon": "#93A0B2",
+      "live": "#5FD3A0"
     },
     "chart": {
       "cardTint": "#182C4D",

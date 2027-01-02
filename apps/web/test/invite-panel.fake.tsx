@@ -75,10 +75,10 @@ export async function pickWay(name: string) {
   await press(way);
 }
 
-/** A share choice of the form, by the start of its words. */
+/** A share choice of the form, by some of its words. */
 export function choice(name: string) {
   const found = [...thePanel().querySelectorAll<HTMLInputElement>("input[type=radio]")].find(
-    (one) => words(one.closest("label")).startsWith(name),
+    (one) => words(one.closest("label")).includes(name),
   );
   if (!found) throw new Error(`No share choice "${name}" in "${panelWords()}"`);
   return {

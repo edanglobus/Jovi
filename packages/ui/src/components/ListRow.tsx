@@ -22,6 +22,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   /** The start of `title` that stands out ("Grace Kim" of "Grace Kim, Rekey"); the title stays on one line then. */
   lead?: string | undefined;
   line?: string;
+  /** When it came, small and gray at the end of the title's line ("2:11 PM"). */
+  when?: string | undefined;
   /** What was typed to find this row: that part is blue in the title, else in the line. */
   typed?: string | undefined;
   /** The line's color: good for who is free first, warning for what can't wait, error for what is late. */
@@ -38,6 +40,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   amount?: string;
   /** What a setting is now, gray, before the chevron ("Not set"). */
   value?: string;
+  /** The person set that value: it is blue. */
+  isSet?: boolean;
   /** For a list of news, whose rows have no chevron: a blue dot at the end, and the word it is read as. */
   news?: { isNew: boolean; word: string };
   /** Badge or Button. */
@@ -152,6 +156,7 @@ function Start({ icon, iconColor, avatar, date }: StartProps) {
 type EndProps = {
   amount: string | undefined;
   value: string | undefined;
+  isSet: boolean;
   news: ListRowProps["news"];
   end: ReactNode;
   opens: boolean;
@@ -175,7 +180,8 @@ function Circle({ on }: { on: boolean }) {
   );
 }
 
-function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }: EndProps) {
+function End(props: EndProps) {
+  const { amount, value, news, end, opens, isAdd, picked, hasDot, checked } = props;
   const colors = useColors();
   const mark = picked || hasDot || checked !== undefined;
   if (!amount && !value && !news?.isNew && !end && !opens && !isAdd && !mark) return null;
@@ -184,7 +190,11 @@ function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }
       {end}
       {news?.isNew ? <View aria-hidden className="size-2 rounded-full bg-fg-brand" /> : null}
       {value ? (
-        <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
+        <Text
+          className={`shrink font-sans text-body ${props.isSet ? "font-[600] text-text-link" : "text-text-tertiary"}`}
+        >
+          {value}
+        </Text>
       ) : null}
       {amount ? (
         <Text className="font-sans text-body-small font-[500] tabular-nums text-text-primary">
@@ -212,35 +222,55 @@ function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }
   );
 }
 
-type TitleProps = { title: string; lead: string | undefined; typed: string | undefined };
+type TitleProps = {
+  title: string;
+  lead: string | undefined;
+  typed: string | undefined;
+  /** The title is only a person's name: a long one ends with three dots. */
+  isName: boolean;
+};
 
 /** With large text the title goes on under itself: nothing is cut then. */
-function Title({ title, lead, typed }: TitleProps) {
+function Title({ title, lead, typed, isName }: TitleProps) {
   const { fontScale } = useWindowDimensions();
+  const oneLine = fontScale > 1 ? undefined : 1;
   const look = `font-sans text-body ${useNewGroups() ? "font-[600]" : "font-[500]"} text-text-primary`;
   if (!lead || !title.startsWith(lead)) {
     return (
-      <Text className={look}>
+      <Text numberOfLines={isName ? oneLine : undefined} className={look}>
         <FoundText text={title} typed={typed} />
       </Text>
     );
   }
   return (
-    <Text numberOfLines={fontScale > 1 ? undefined : 1} className={look}>
+    <Text numberOfLines={oneLine} className={look}>
       {lead}
       <Text className="font-[400] text-text-secondary">{title.slice(lead.length)}</Text>
     </Text>
   );
 }
 
-type WordsProps = TitleProps & { line: string | undefined; tone: ListRowTone };
+type WordsProps = TitleProps & {
+  line: string | undefined;
+  when: string | undefined;
+  tone: ListRowTone;
+};
 
-function Words({ line, tone, ...title }: WordsProps) {
+function Words({ line, when, tone, ...title }: WordsProps) {
   const { typed } = title;
   const isInTitle = Boolean(typed && foundPart(title.title, typed));
   return (
     <View className="min-w-0 flex-1">
-      <Title {...title} />
+      {when ? (
+        <View className="flex-row items-baseline gap-2">
+          <View className="min-w-0 flex-1">
+            <Title {...title} />
+          </View>
+          <Text className="font-sans text-caption tabular-nums text-text-tertiary">{when}</Text>
+        </View>
+      ) : (
+        <Title {...title} />
+      )}
       {line ? (
         <Text className={`font-sans text-body-small ${LINE_TONES[tone]}`}>
           <FoundText text={line} typed={isInTitle ? undefined : typed} />
@@ -255,6 +285,7 @@ export function ListRow({
   spokenTitle = title,
   lead,
   line,
+  when,
   typed,
   tone = "neutral",
   icon,
@@ -263,6 +294,7 @@ export function ListRow({
   date,
   amount,
   value,
+  isSet = false,
   news,
   end,
   onPress,
@@ -300,6 +332,7 @@ export function ListRow({
               news?.isNew ? news.word : undefined,
               spokenTitle,
               line,
+              when,
               date?.title,
               amount,
               value,
@@ -316,11 +349,20 @@ export function ListRow({
         className={`min-h-11 shrink grow flex-row items-center gap-3 px-4 py-[11px] ${isWide ? "basis-52" : "basis-40"}`}
       >
         <Start icon={icon} iconColor={iconColor} avatar={avatar} date={date} />
-        <Words title={title} lead={lead} line={line} typed={typed} tone={tone} />
+        <Words
+          title={title}
+          lead={lead}
+          line={line}
+          when={when}
+          typed={typed}
+          tone={tone}
+          isName={title === avatar}
+        />
       </Part>
       <End
         amount={amount}
         value={value}
+        isSet={isSet}
         news={news}
         end={end}
         opens={

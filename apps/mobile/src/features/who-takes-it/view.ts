@@ -9,6 +9,7 @@ import {
   formatTime,
   freeToOffer,
   isFreeTech,
+  saidLength,
   soonestFirst,
   waitsForTech,
   whenFree,
@@ -34,7 +35,7 @@ export interface TechRow {
     label: string;
     /** Read aloud: "Assign to Carlos Mendez". */
     spoken: string;
-    variant: "secondary" | "tertiary";
+    variant: "secondary" | "tertiary" | "soft";
     loading: boolean;
     disabled: boolean;
   } | null;
@@ -85,8 +86,10 @@ export interface ViewInput {
   canOpen: boolean;
   /** Opened with Change: a job someone has is moved, not "taken". */
   isChange?: boolean;
-  /** On the job's own page (B902): short words on the buttons, and the person's own row last. */
+  /** On the job's own page (B902): nothing closes. */
   isInPage?: boolean;
+  /** The sheet in the new look (B1013): the rows of the job's page, and whose job it is in the title. */
+  isNewLook?: boolean;
 }
 
 const HOUR = 60;
@@ -126,11 +129,12 @@ function subtitleOf(data: WhoRead, now: Date): string {
   const words = {
     job: job.jobType.name,
     when: whenText(data, now),
-    length: shortLength(free.minutes),
   };
-  return customer
+  const line = customer
     ? t("whoTakesIt.subtitleNamed", { ...words, customer })
     : t("whoTakesIt.subtitle", words);
+  const said = saidLength(job.durationMinutes, job.jobType.durationMinutes);
+  return said === null ? line : t("whoTakesIt.subtitleLength", { line, length: shortLength(said) });
 }
 
 function timeWords(tech: FreeTech, { free, job }: WhoRead, now: Date): string {
@@ -196,6 +200,8 @@ function rowsOf(data: WhoRead, send: SendState, now: Date, me: string | null): T
   return holderFirst(data.free.techs, me).map((tech) => ({
     id: tech.id,
     name: tech.name,
+    // As in every list of who can go. Who has the job now keeps the name.
+    ...(tech.id === me && !tech.current && { title: t("jobPage.me") }),
     line: lineOf(tech, data, send, now),
     tone: isFreeTech(tech) || tech.current ? "neutral" : "warning",
     assign: assignOf(tech, isMove, send),
@@ -283,33 +289,50 @@ function noteOf({ job, free }: WhoRead, selfId: string | null, isMove: boolean):
   return t(job.techId === selfId ? "whoTakesIt.moveNoteSelf" : "whoTakesIt.moveNote");
 }
 
-/** "Free first, no jobs today": when they are free is the job's own time, and the page says it. */
-const firstLine = (line: string) => {
-  const [, ...rest] = line.split(", ");
-  return [t("jobPage.firstFree"), ...rest].join(", ");
-};
+/** Until their next job that day, or null. */
+const untilText = (tech: FreeTech | undefined, { free }: WhoRead) =>
+  tech?.freeUntil ? timeText(tech.freeUntil, free.timeZone) : null;
+
+/** "Free first, until 5:00 PM", or "Free first, no jobs today": the job's own time is in the title's line. */
+function firstLine(line: string, until: string | null) {
+  const [, jobs = "", ...rest] = line.split(", ");
+  return [t("jobPage.firstFree"), until ? t("jobPage.until", { time: until }) : jobs, ...rest].join(
+    ", ",
+  );
+}
 
 /** Who can go first is on top and says so; the person themselves is "I'll take it". */
 function pageRows(rows: TechRow[], data: WhoRead, selfId: string | null): TechRow[] {
-  const free = data.free.techs.filter(isFreeTech).map(({ id }) => id);
+  const free = data.free.techs.filter(isFreeTech);
   return rows.map((row, index) => {
     const isMe = row.id === selfId;
+    const tech = free.find(({ id }) => id === row.id);
+    const until = untilText(tech, data);
     const words = isMe
       ? { label: t("jobPage.take"), spoken: t("jobPage.takeIt") }
       : { label: t("jobPage.give"), spoken: t("jobPage.giveTo", { name: row.name }) };
     return {
       ...row,
+      // Busy now is no alarm: the line says when they can go.
+      tone: "neutral" as const,
       ...(isMe && { title: t("jobPage.me") }),
+      ...(isMe && until && { line: t("jobPage.youFree", { time: until }) }),
       ...(index === 0 &&
         rows.length > 1 &&
-        free.includes(row.id) && {
-          line: firstLine(row.line),
+        tech && {
+          line: firstLine(row.line, until),
           tone: "good" as const,
         }),
-      assign: row.assign && { ...row.assign, variant: "secondary" as const, ...words },
+      assign: row.assign && { ...row.assign, variant: "soft" as const, ...words },
     };
   });
 }
+
+/** The same rows, with the person's own last. */
+const ownLast = (rows: TechRow[], selfId: string | null) => [
+  ...rows.filter(({ id }) => id !== selfId),
+  ...rows.filter(({ id }) => id === selfId),
+];
 
 /** The first rows, and the person's own among them when they can take it. */
 export function shownRows(rows: TechRow[], most: number): TechRow[] {
@@ -319,34 +342,67 @@ export function shownRows(rows: TechRow[], most: number): TechRow[] {
   return [...first.slice(0, most - own.length), ...own];
 }
 
-function listView(data: WhoRead, { send, selfId, now, isInPage }: ViewInput): ListView {
+/** "Who takes Nina Patel?", the work and the street under it, and what the two buttons do. */
+function giveWords(data: WhoRead, offer: ListView["offer"], now: Date) {
+  const { free, job } = data;
+  const name = free.job.customerName;
+  const street = job.customer?.address.split(",")[0];
+  const only = offer?.techIds.length === 1 ? offer.techIds[0] : undefined;
+  const asked = free.techs.find(({ id }) => id === only)?.name;
+  const said = saidLength(job.durationMinutes, job.jobType.durationMinutes);
+  return {
+    title: name ? t("whoTakesIt.who", { name }) : t("whoTakesIt.whoJob"),
+    subtitle: [
+      job.jobType.name,
+      street,
+      whenText(data, now),
+      said === null ? null : t("whoTakesIt.about", { length: shortLength(said) }),
+    ]
+      .filter(Boolean)
+      .join(", "),
+    note: asked
+      ? t("whoTakesIt.giveNoteOne", { name: firstNameOf(asked) || asked })
+      : t(offer ? "whoTakesIt.giveNote" : "whoTakesIt.giveOnly"),
+  };
+}
+
+function overlapOf({ overlap }: SendState, selfId: string | null, isAlone: boolean) {
+  if (!overlap) return null;
+  const words = overlapDialog({
+    techName: overlap.name,
+    self: overlap.id === selfId,
+    busyJobIds: [],
+    calendar: undefined,
+  });
+  return isAlone ? { ...words, pickAnother: t("newJob.overlap.self.notNow") } : words;
+}
+
+function listView(data: WhoRead, input: ViewInput): ListView {
+  const { send, selfId, now, isInPage, isNewLook } = input;
   const move = moveOf(data, send, selfId);
   const offer = move ? null : offerOf(data, send, selfId);
   const rows = rowsOf(data, send, now, selfId);
+  const isGive = isNewLook && !move;
+  const isAlone = isGive === true && data.free.techs.every(({ id }) => id === selfId);
   return {
     kind: "list",
     title: t(move ? "whoTakesIt.changeTitle" : "whoTakesIt.title"),
     note: noteOf(data, selfId, move !== null),
     move,
     subtitle: subtitleOf(data, now),
-    rows: isInPage ? pageRows(rows, data, selfId) : rows,
+    rows: isInPage || isGive ? pageRows(isGive ? ownLast(rows, selfId) : rows, data, selfId) : rows,
+    ...(isGive && giveWords(data, offer, now)),
+    ...(isAlone && { note: "" }),
     offer,
-    noOffer: offer || move ? null : t("whoTakesIt.noOffer"),
+    // Who works alone has nobody to offer it to, and only Take to press (B1017).
+    noOffer: offer || move || isAlone ? null : t("whoTakesIt.noOffer"),
     problem: send.failed
       ? {
           text: failureText(send.failed),
           action: send.failed === NO_ANSWER ? t("whoTakesIt.tryAgain") : null,
         }
       : null,
-    overlap: send.overlap
-      ? overlapDialog({
-          techName: send.overlap.name,
-          busyJobIds: [],
-          calendar: undefined,
-          scheduledAt: data.free.start,
-          durationMinutes: data.free.minutes,
-        })
-      : null,
+    overlap: overlapOf(send, selfId, isAlone),
   };
 }
 

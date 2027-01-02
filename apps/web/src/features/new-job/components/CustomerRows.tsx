@@ -67,7 +67,31 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
   );
 }
 
-export function Address({ form }: { form: NewJobForm }) {
+/** Who the business knows at the typed address, for the address's own list. */
+function peopleThere({ matches, pickCustomer }: NewJobForm) {
+  if (matches.by !== "address") return {};
+  return {
+    people: matches.shown.map((one) => ({
+      id: one.id,
+      title: customerTitle(one),
+      line: matchLine(one),
+    })),
+    peopleNote: matches.more > 0 ? t("newJob.match.more", { count: matches.more }) : undefined,
+    onPerson: (id: string) => {
+      const found = matches.shown.find((one) => one.id === id);
+      if (found) pickCustomer(found);
+    },
+  };
+}
+
+export function Address({
+  form,
+  isOnePage = false,
+}: {
+  form: NewJobForm;
+  /** New job's one page (B1034): who lives there is in the same list (B1000). Without it, `Matches` stands under it. */
+  isOnePage?: boolean;
+}) {
   const { businessId, draft, errors, customer } = form;
   const [isLeft, setLeft] = useState(true);
   const isTown = (isLeft || draft.picked !== null) && lacksStreetNumber(draft.address);
@@ -79,16 +103,20 @@ export function Address({ form }: { form: NewJobForm }) {
         businessId={businessId}
         value={draft.address}
         isKnown={isKnownAddress(draft, customer)}
+        isDraft
         properties={
           form.addresses.length > 1 ? form.addresses : propertyChoices(draft.address, customer)
         }
+        {...(isOnePage && { placeholder: t("newJob.address") })}
         {...(form.addresses.length > 1 && { placeholder: t("newJob.address.which") })}
+        {...(isOnePage && peopleThere(form))}
         onType={form.setAddress}
         onPick={form.pick}
         onFocus={() => setLeft(false)}
         onBlur={() => setLeft(true)}
         {...(isTown && { hint: t("newJob.address.noNumber") })}
-        {...(isLastAddress(draft, customer) && { hint: t("newJob.address.lastUsed") })}
+        {...(!isOnePage &&
+          isLastAddress(draft, customer) && { hint: t("newJob.address.lastUsed") })}
         error={errors.address}
         errorPath="address"
       />

@@ -19,6 +19,7 @@ import {
   dayRows,
   dayTitle,
   emptyDay,
+  freeDay,
   techChips,
   weekStrip,
 } from "./day-list";
@@ -552,5 +553,15 @@ describe("a day with no jobs", () => {
     expect(emptyDay(shown)?.note).toBeNull();
     expect(hoursOf(shown).map((hour) => hour.label)).toEqual(HOURS);
     expect(pressable(shown)).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1017)
+describe("whose free day it is", () => {
+  const free = (me: string) => freeDay({ ...ofJobs(), techId: MIKE, me })?.body;
+
+  it("Given the person's own free day, then it speaks to them, not of them", () => {
+    expect(free(MIKE)).toBe("You have no jobs. Add one and it shows here.");
+    expect(free(DANI)).toBe("Mike has no jobs. Add one and it shows here.");
   });
 });

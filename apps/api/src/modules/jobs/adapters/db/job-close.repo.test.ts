@@ -63,7 +63,10 @@ const mappedClose = {
     taxBasisPoints: null,
     taxCents: 0,
     totalCents: 20000,
-    parts: [{ name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech" }],
+    parts: [
+      { name: "Cylinder", quantity: 1, costCents: 4000, paidBy: "tech", customerCents: null },
+    ],
+    customerLines: null,
     partsCents: 4000,
     paymentMethod: "cash",
     paidTo: "tech",

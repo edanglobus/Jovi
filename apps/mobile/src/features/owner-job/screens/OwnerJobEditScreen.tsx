@@ -98,8 +98,6 @@ function Overlap({ form }: { form: EditJobForm }) {
           techName: job.techName ?? "",
           busyJobIds: busy.busyJobIds,
           calendar: busy.calendar,
-          scheduledAt: view.at,
-          durationMinutes: view.length.minutes,
         })
       : null;
   return (

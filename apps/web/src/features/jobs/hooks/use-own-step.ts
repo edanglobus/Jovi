@@ -1,8 +1,8 @@
 // On my way and I'm here on the person's own job, from Today (B904) and from its panel (B905). No place is sent: a computer is not
 // where the job is. Closing opens the job's panel.
-import { codeOf, type JobDetail, type MovableStatus } from "@jovi/shared";
+import { codeOf, doublePress, type JobDetail, type MovableStatus } from "@jovi/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { isNetworkFailure } from "../../ui";
 import { sendOwnStep } from "../api";
@@ -27,22 +27,26 @@ export type OwnStepView = ReturnType<typeof useOwnStep>;
 export function useOwnStep(businessId: string | null) {
   const client = useQueryClient();
   const isBusy = useRef(false);
+  const [presses] = useState(doublePress);
   const move = useMutation({
     mutationFn: ({ businessId: of, job, to }: Step) =>
       sendOwnStep(job.id, { businessId: of, status: to, techId: job.techId ?? undefined }),
-    onSettled: async () => {
+    onSettled: async (_, problem, { job }) => {
       isBusy.current = false;
+      if (!problem) presses.stepDone(job.id);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["dashboard"] }),
         client.invalidateQueries({ queryKey: ["jobs"] }),
       ]);
+      // Again: the button may have got its next words only now.
+      if (!problem) presses.stepDone(job.id);
     },
   });
   const isHere = move.variables?.businessId === businessId;
   return {
     onStep: (job: OwnJob, to: MovableStatus) => {
       // Two presses before the answer are one.
-      if (businessId === null || isBusy.current) return;
+      if (businessId === null || isBusy.current || presses.isSecond(job.id)) return;
       isBusy.current = true;
       move.mutate({ businessId, job, to });
     },

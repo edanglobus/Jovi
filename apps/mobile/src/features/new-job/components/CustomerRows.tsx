@@ -8,7 +8,7 @@ import {
   type KnownAddress,
   lacksStreetNumber,
 } from "@jovi/shared";
-import { FormNote, GroupCard, InputRow, ListRow, space, TextLink } from "@jovi/ui";
+import { FormNote, GroupCard, InputRow, ListRow, RowButton, space } from "@jovi/ui";
 import {
   type ComponentRef,
   type ReactElement,
@@ -84,7 +84,7 @@ export function CustomerRows({
         error={errors.phone}
         end={
           customer && finder ? (
-            <TextLink onPress={change}>{t("newJob.change")}</TextLink>
+            <RowButton onPress={change}>{t("newJob.change")}</RowButton>
           ) : undefined
         }
         keyboardType="phone-pad"
@@ -163,9 +163,12 @@ const AddressInput = ({
       placeholder={t(isAsked ? "newJob.address.which" : "newJob.address.placeholder")}
       value={draft.street}
       onChangeText={form.typeStreet}
-      onFocus={() => onFocusChange(true)}
+      onFocus={() => {
+        onFocusChange(true);
+        addresses.resume(draft, customer);
+      }}
       onBlur={() => onFocusChange(false)}
-      {...(addresses.isOff && { hint: t("newJob.address.off") })}
+      {...(addresses.trouble && { hint: t(`newJob.address.${addresses.trouble}`) })}
       {...(isTown && { hint: t("newJob.address.noNumber") })}
       {...(isLastAddress(draft.street, customer) && { hint: t("newJob.address.lastUsed") })}
       error={errors.address}

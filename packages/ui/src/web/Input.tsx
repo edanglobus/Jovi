@@ -2,7 +2,7 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
-import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
+import { ROW_INPUT, useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
@@ -37,7 +37,7 @@ const cornerOf = (type: string | undefined) =>
   type === "search" ? "rounded-full" : "rounded-control";
 
 const BOX =
-  "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
+  "m-0 box-border w-full border border-border-strong bg-bg-surface font-sans text-text-primary outline-none placeholder:text-text-quaternary typing-box disabled:opacity-50";
 const SIZES = { md: "h-10 px-3 text-body-small", lg: "h-12 px-3.5 text-body" };
 
 const boxLook = ({
@@ -54,6 +54,10 @@ type BeforeProps = { icon: IconName | undefined; start: string | undefined };
 
 const roomBefore = (icon: IconName | undefined, start: string | undefined) =>
   icon ? "ps-10" : start && "ps-5 max-[600px]:ps-5.5";
+
+/** A card's row starts at its edge, so the code stands closer to the number. */
+const roomOfCode = (isRow: boolean) =>
+  isRow ? { field: "ps-16", code: "w-14" } : { field: "ps-20", code: "w-18" };
 
 /** The icon or the sign inside the field; the label says what the field is. */
 function Before({ icon, start }: BeforeProps) {
@@ -90,8 +94,8 @@ export function Input({
   "aria-describedby": describedBy,
   ...props
 }: InputProps) {
-  const isRow = useIsRow();
-  const look = fieldLook(isRow);
+  const look = useFieldLook();
+  const { isRow } = look;
   const ownId = useId();
   const inputId = id ?? ownId;
   const lineId = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
@@ -118,12 +122,14 @@ export function Input({
             align === "end" && "text-end tabular-nums",
             roomBefore(icon, start),
             end && "pe-18",
-            before && "ps-20",
+            before && roomOfCode(isRow).field,
           )}
           {...props}
         />
         {before !== undefined ? (
-          <span className="absolute inset-y-0 start-0 flex w-18">{before}</span>
+          <span className={cn("absolute inset-y-0 start-0 flex", roomOfCode(isRow).code)}>
+            {before}
+          </span>
         ) : null}
         {end !== undefined ? (
           <span className="absolute inset-y-0 end-3 flex items-center">{end}</span>

@@ -46,7 +46,10 @@ const filled = (who: "all" | "pick" | "assign" | "self"): NewJobDraft => ({
 const created: ApiResult<unknown> = { ok: true, value: { job: { id: JOB }, customer: null } };
 const offers = (n: number): ApiResult<unknown> => ({
   ok: true,
-  value: { job: { id: JOB }, offers: Array.from({ length: n }, (_, i) => ({ id: `o${i}` })) },
+  value: {
+    job: { id: JOB },
+    offers: Array.from({ length: n }, (_, i) => ({ id: `o${i}`, techId: `t${i}` })),
+  },
 });
 const assigned: ApiResult<unknown> = { ok: true, value: { job: { id: JOB } } };
 const fail = (status: number, code: string, message = code): ApiResult<unknown> => ({
@@ -115,7 +118,13 @@ describe("Send to all", () => {
 
     const outcome = await flowOf(fake).send(filled("all"), JOB_TYPE);
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 3, jobId: JOB, name: null });
+    expect(outcome).toEqual({
+      kind: "offers_sent",
+      count: 3,
+      jobId: JOB,
+      name: null,
+      techIds: ["t0", "t1", "t2"],
+    });
     expect(sentToastText(3)).toBe("Sent to 3 techs");
   });
 
@@ -134,7 +143,13 @@ describe("Send to all", () => {
 
     const outcome = await flow.tryAgain();
 
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB, name: null });
+    expect(outcome).toEqual({
+      kind: "offers_sent",
+      count: 2,
+      jobId: JOB,
+      name: null,
+      techIds: ["t0", "t1"],
+    });
     expect(fake.routes()).toEqual(["createJob", "sendOffers", "sendOffers"]);
   });
 
@@ -152,7 +167,13 @@ describe("Send to all", () => {
     const outcome = await flow.tryAgain();
 
     const sent = fake.sent.filter((one) => one.route === "sendOffers").map((one) => one.input);
-    expect(outcome).toEqual({ kind: "offers_sent", count: 2, jobId: JOB, name: null });
+    expect(outcome).toEqual({
+      kind: "offers_sent",
+      count: 2,
+      jobId: JOB,
+      name: null,
+      techIds: ["t0", "t1"],
+    });
     expect(sent).toEqual(
       ["key-1", "key-1"].map((idempotencyKey) => ({
         params: { jobId: JOB },
@@ -230,8 +251,6 @@ describe("I'll take it", () => {
       self: true,
       busyJobIds: [],
       calendar: undefined,
-      scheduledAt: "2026-12-11T22:00:00.000Z",
-      durationMinutes: 60,
     });
     await flow.assignAnyway();
 

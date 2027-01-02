@@ -1,6 +1,8 @@
 // Web PhoneInput (B621): Input that writes a US number as 718-555-0142 while it is typed or pasted.
 // With `countries` the country's code stands before the number: the browser's own list, so keys work.
 import { joinPhone, PHONE_COUNTRIES, phoneCountryOf, splitPhone, typedPhone } from "@jovi/shared";
+import { cn } from "./cn";
+import { useFieldLook } from "./FieldCard";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 
@@ -40,6 +42,9 @@ function shape(field: HTMLInputElement, shown: (typed: string) => string): strin
   return text;
 }
 
+/** A US number as it is written, in the field and as the answer. */
+export const shapePhone = (field: HTMLInputElement): string => shape(field, typedPhone);
+
 type CodeSelectProps = {
   code: string;
   label: string;
@@ -56,8 +61,16 @@ const COUNTRY_OPTIONS = PHONE_COUNTRIES.map((country) => (
 
 /** Shows only the code; the browser's list over it, unseen, has the names. */
 function CodeSelect({ code, label, disabled, onPick }: CodeSelectProps) {
+  const { isRow } = useFieldLook();
   return (
-    <span className="relative my-px ms-px flex flex-1 items-center justify-between rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2 focus-within:ring-2 focus-within:ring-border-brand">
+    <span
+      className={cn(
+        "relative flex flex-1 items-center justify-between focus-within:ring-1 focus-within:ring-border-focus",
+        isRow
+          ? "gap-1 rounded-control pe-1"
+          : "my-px ms-px rounded-s-control border-0 border-e border-solid border-border-default ps-3 pe-2",
+      )}
+    >
       <span aria-hidden="true" className="text-body-small text-text-primary">
         {`+${code}`}
       </span>
@@ -119,7 +132,7 @@ export function PhoneInput({ onValueChange, countries, ...props }: PhoneInputPro
       {...props}
       type="tel"
       inputMode="tel"
-      onChange={(event) => onValueChange(shape(event.currentTarget, typedPhone))}
+      onChange={(event) => onValueChange(shapePhone(event.currentTarget))}
     />
   );
 }

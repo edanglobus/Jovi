@@ -6,6 +6,7 @@ export { type ActionKeys, actionKeys } from "./action-keys";
 export { addedByTech } from "./added-by";
 // The apt note joined to the street, the same in both apps (B366).
 export {
+  addressAskWait,
   addressLanguage,
   addressWithNote,
   keepsPick,
@@ -17,6 +18,7 @@ export {
 // Which look and background the app shows, the same in both apps (B672, B673).
 export {
   BACKGROUND_CHOICES,
+  BACKGROUND_GROUPS,
   type BackgroundChoice,
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,
@@ -162,11 +164,15 @@ export {
   type CloseOutcome,
   type ClosePlan,
   type CloseRights,
+  type CustomerExtras,
   changeCount,
+  chargedCents,
   closeBody,
   closeKey,
   closeOutcome,
   closeShown,
+  customerLineRows,
+  customerLinesOf,
   type DoneClose,
   doneCloseBody,
   donePreviewBody,
@@ -174,6 +180,7 @@ export {
   type MethodPick,
   missingForClose,
   type NotPaidClose,
+  needsOwnPrice,
   needsPartsConfirm,
   type PartDraft,
   type PreviewBody,
@@ -197,6 +204,7 @@ export {
   PAY_WAYS,
   type SplitMoney,
 } from "./close-words";
+export { type ClosedJobMoney, closedJobMoney } from "./closed-job-money";
 export {
   type AppConfig,
   type AppEnv,
@@ -387,6 +395,25 @@ export {
   createApiClient,
   mayHaveWorked,
 } from "./contract/client";
+export {
+  type CustomerFilterChoices,
+  type CustomerFilters,
+  type CustomerLastJob,
+  type CustomerOrder,
+  type CustomerStanding,
+  customerFiltersSchema,
+  customerLastJobs,
+  customerOrders,
+  customerStandings,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  MAX_FILTER_CENTS,
+  MAX_FILTER_JOBS,
+  type SaveCustomerFilters,
+  type SavedCustomerFilter,
+  saveCustomerFilters,
+  savedCustomerFilterSchema,
+} from "./contract/customer-filters";
 export {
   CUSTOMER_ADDRESS_MAX,
   CUSTOMER_NAME_MAX,
@@ -729,6 +756,7 @@ export {
   type CancelKind,
   type CloseResult,
   type CorrectionPreview,
+  type CustomerLines,
   type CustomFieldList,
   type CustomFields,
   calendarJobPriceSchema,
@@ -745,6 +773,7 @@ export {
   correctionTechPercentSchema,
   correctJobAmount,
   createJob,
+  customerLinesSchema,
   customFieldListSchema,
   customFieldsSchema,
   customFieldValueSchema,
@@ -827,7 +856,6 @@ export {
   MAX_NEEDS_YOU,
   MAX_NEXT_TIME_NOTE,
   MAX_QUOTED_PRICE_CENTS,
-  MAX_SAVED_FILTERS,
   MAX_SEARCH_IDS,
   MAX_THANKS,
   type MoneyParty,
@@ -873,6 +901,7 @@ export {
   searchJobs,
   searchJobsTable,
   setJobPercent,
+  setJobSource,
   setJobTypePercent,
   statusPointSchema,
   suggestAddresses,
@@ -1033,6 +1062,7 @@ export {
   type RouteError,
 } from "./contract/route";
 export { apiRoutes, getHealth, pageRoutes } from "./contract/routes";
+export { MAX_SAVED_FILTERS } from "./contract/saved-filters";
 export {
   type FeedbackInput,
   feedbackInputSchema,
@@ -1069,6 +1099,37 @@ export {
   sendCustomerEdit,
 } from "./customer-edit";
 export {
+  type CustomerChip,
+  type CustomerFilterPart,
+  type CustomerFilterT,
+  type CustomerMix,
+  type CustomerNumberPart,
+  type CustomerPickPart,
+  type CustomerPill,
+  customerChips,
+  customerChoices,
+  customerFilterTexts,
+  customerPillOf,
+  customerPills,
+  DEFAULT_CUSTOMER_ORDER,
+  type FilterWords,
+  filterPartText,
+  isCustomerFiltered,
+  isSameMix,
+  lastJobText,
+  type NumberRange,
+  noCustomerFilters,
+  picksOf,
+  READY_RANGES,
+  rangeText,
+  rangeTexts,
+  readRange,
+  showsOwed,
+  withCustomerPill,
+  withFilterPart,
+  withFilterPick,
+} from "./customer-filters";
+export {
   type DayCardAct,
   type DayCardWords,
   type DayTextKey,
@@ -1082,12 +1143,15 @@ export {
 } from "./day-card";
 // The day on a phone, in both apps (B951).
 export {
+  type DayNumberWords,
   type DayRowOf,
   type DayRowWords,
   type DayTile,
   type DayTileId,
+  dayBooked,
   dayNumbers,
   dayOwnRowWords,
+  dayPaid,
   dayRowTime,
   dayRowWords,
   dayTileSteps,
@@ -1097,12 +1161,14 @@ export {
   type DayPiece,
   dayPercent,
   dayPieces,
+  isUnderWay,
   pieceColor,
   placedJobs,
 } from "./day-pieces";
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
+export { DOUBLE_PRESS_MS, doublePress } from "./double-press";
 export {
   type ApiError,
   apiErrorSchema,
@@ -1162,6 +1228,16 @@ export {
 export { FIND_CUSTOMERS_ASKED, FIND_JOBS_ASKED, findAsk, foundJobs, newCustomerOf } from "./find";
 export { firstNameOf } from "./first-name";
 export {
+  CLOCK_CHOICES,
+  type ClockChoice,
+  createClockStore,
+  hourSpan,
+  hourText,
+  isClock24,
+  minuteText,
+  shortMinuteText,
+} from "./format/clock";
+export {
   type DateFormat,
   formatDate,
   formatDay,
@@ -1169,12 +1245,15 @@ export {
   formatTime,
   weekdayName,
 } from "./format/date";
+export { inLine } from "./format/in-line";
+export { type DayWords, jobWhen } from "./format/job-when";
 export { dateTimeFormat } from "./format/kept-formats";
 export {
   listedJobWords,
   type NoticeJob,
   namedNotice,
   noticeJobWords,
+  workNotice,
 } from "./format/notice-job";
 export { shortAddress } from "./format/short-address";
 export { type FoundPart, foundPart } from "./found-part";
@@ -1370,7 +1449,20 @@ export {
   paidTotal,
   startPaid,
 } from "./mark-paid";
+// An address in two languages, in the order it was written (B996).
+export { directionMark, lineMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
+export {
+  aloneTitle,
+  hasNobodyToSettle,
+  type MoneyPaid,
+  moneyAloneTexts,
+  type PaidRead,
+  type PaidRow,
+  paidRow,
+  readMoneyPaid,
+  worksAlone,
+} from "./money-alone";
 export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";
 // New job's rules, the same on the phone and the web (B379).
 export {
@@ -1396,10 +1488,36 @@ export {
   customerMatches,
   fieldOfTyped,
   foundAddress,
+  isTooShortToAsk,
   type KnownAddress,
   LATEST_CUSTOMERS,
   type TypedCustomer,
 } from "./new-job-customer";
+export {
+  type CarField,
+  type CarPart,
+  carWords,
+  jobTypesOnPage,
+  listPriceCents,
+  missingDigits,
+  questionParts,
+  sourceOf,
+  withNoAnswers,
+} from "./new-job-page";
+export {
+  addMonths,
+  CLOCK_MINUTES,
+  type ClockParts,
+  clockHours,
+  clockParts,
+  MINUTE_STEP,
+  minuteOf,
+  type PickMonth,
+  pickMonth,
+  timeAhead,
+  timeToOpen,
+  type WallClock,
+} from "./new-job-time";
 export { pickedWhen, type WhenPart, type WhenTime, whenTimes } from "./new-job-when";
 export {
   MAX_OFFERED_TECHS,
@@ -1438,6 +1556,7 @@ export {
   openJobMoney,
   TECH_SHARE_ROW,
 } from "./open-job-money";
+export { type OtherAmount, turnedAmount } from "./other-amount";
 export {
   type DayJob,
   type DayNow,
@@ -1448,7 +1567,9 @@ export {
   ownerDay,
 } from "./owner-day";
 export {
+  type AddressTrouble,
   addressSearchOffError,
+  addressTroubleOf,
   featureOffError,
   hasFeature,
   type PaidFeature,
@@ -1521,6 +1642,7 @@ export {
   receiptView,
 } from "./receipt-rules";
 export { runningLateText } from "./running-late-text";
+export { saidLength } from "./said-length";
 // The job split and its example (B474): moved down from the API's ledger.
 export {
   EXAMPLE_JOB,

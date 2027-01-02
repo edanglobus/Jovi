@@ -158,8 +158,12 @@ describe("a row's swipe (B929)", () => {
   const swiped = (item: JobsTableRow, businesses = owner) =>
     rowOf(item, businesses).swipe.map(({ id, label }) => [id, label]);
 
-  it("Given a job with a tech, then its customer by name and Change tech, never more", () => {
-    expect(swiped(late)).toEqual([
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B996)
+  it("Given a job a tech has, then Call that tech and Change tech, never more; with no number, its customer", () => {
+    const withPhone = { ...late, techPhone: "+15125550100" };
+    expect(swiped(withPhone).map(([id]) => id)).toEqual(["tech", "change"]);
+    expect(rowOf(withPhone).swipe[0]).toMatchObject({ url: "tel:+15125550100" });
+    expect(swiped({ ...late, techPhone: null })).toEqual([
       ["customer", "Call Linda"],
       ["change", "Change tech"],
     ]);
@@ -348,6 +352,15 @@ describe("the one button", () => {
       label: "Assign",
       route: { pathname: "/who-takes-it/[jobId]", params: { jobId: noTech.id, businessId: A } },
     });
+  });
+
+  it("Given an owner who works alone, then a job nobody has says Take it, with no word of a tech (B1017)", () => {
+    const row = jobGroups(page([noTech]), { ...view(), worksAlone: true })[0]?.rows[0];
+
+    expect(row?.button).toMatchObject({ kind: "assign", label: "Take it" });
+    expect(row?.button?.name).toContain(row?.title);
+    expect(row?.look.line).not.toContain("tech");
+    expect(row?.look.line).toMatch(/\d:\d\d [AP]M$/);
   });
 
   it("Given a late or not closed job with the tech's phone, when Call is pressed, then it calls that phone; with no phone there is no button", () => {

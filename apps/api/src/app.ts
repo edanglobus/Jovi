@@ -52,6 +52,7 @@ import {
 import {
   createCustomersModule,
   mountCustomerEditRoutes,
+  mountCustomerFilterRoutes,
   mountCustomerRoutes,
 } from "./modules/customers";
 import {
@@ -359,6 +360,8 @@ export function createApp(deps: AppDeps) {
   });
   mountIdentityRoutes(app, identity);
   const customers = createCustomersModule({ db });
+  // Before the others: GET /v1/customers/{customerId} would take its paths.
+  mountCustomerFilterRoutes(app, customers);
   mountCustomerRoutes(app, customers);
   mountCustomerEditRoutes(app, customers);
   mountJobRoutes(app, jobs);

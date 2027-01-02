@@ -160,17 +160,16 @@ describe("Permissions", () => {
 });
 
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look ("Me and settings on the phone", B935).
-it("Given the new look, then the businesses stand first, the work, then the person's rows with their settings, and Log out is a link", async () => {
+it("Given the new look, then the businesses stand first, then the person's rows with their settings, and Log out is a link", async () => {
   look.isNew = true;
   const me = await open(MeRoute);
 
   expect(me.rows().map((row) => row.title)).toEqual([
     "Bright Home",
     "Fast Fix",
-    "Customers",
     "Your account",
     "Notifications",
-    "Look",
+    "Look and clock",
     "Join a team",
     "Help",
   ]);

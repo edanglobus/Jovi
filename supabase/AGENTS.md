@@ -45,11 +45,13 @@
   job.close live) fill its money once. A read that sums done jobs asks `amount_cents is not null`; what is owed is `jobs.not_paid`
 - Notes for next time (B866): `jobs.next_time_note`, `jobs.leave_next_time_note`, `jobs.remove_next_time_note` (`jovi_api`, rights live)
   are the only way to `jobs.next_time_notes`. The place of a note is its job: same customer and `jobs.same_address_key`. A copy keeps none
-- The new look (B897, B901): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open
+- The new look (B897, B901, B1004: `jobs.booked_ahead`, the same way, sums the jobs not finished yet): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open
   ones: the API splits them, never SQL. `jobs.job_history` (`jovi_api`, job.view_all live) is the only door to `jobs.job_events` for the History tab, no GPS point.
   `jobs.offer_money` (B898, granted to no one, read by `dispatch.offer_card` while the offer is open) gives one tech their own percents only.
   `dispatch.undo_accept` (`jovi_api`, job.accept live) takes an accept back for 30 seconds: also `UNDO_ACCEPT_SECONDS`, change both.
   Only the person whose own event took the job (`jobs.took_job`): an assign by the office leaves the same offer answer
+- A job's source (B1050): `jobs.set_lead_source` (`jovi_api`, `job.close`, own job or `job.view_all`) is the one write of a closed job
+  that isn't its money. `jobs.edit_job` still refuses a closed job
 - "Nice work" (B867): `jobs.job_thanks`, `jobs.give_thanks`, `jobs.my_thanks`, `jobs.thanks_seen` (`jovi_api`, rights live) are the
   only way to `jobs.thanks`. `jobs.erase_member_points` and `jobs.erase_customer_details` wipe the words
 - Canceled and deleted invoices (B591): the status `canceled` stays in the database: `documents.invoice_answer` answers it as
@@ -258,7 +260,10 @@
   `tests/business_isolation.sql`
 - Its quote and notes (B580): `quoted_price_cents` of an open job needs `job.view_all` in its business; `notes`
   also needs `customer.view`, and comes only when one `customer` is asked (it can hold a gate code). A tech gets neither
-- The customers list by last job (B580): `customers.search(..., by_last_job)` reads the door
+- The customers list (B1002): `customers.list` finds, sorts and pages, and `customers.filtered_ids` applies the filters. `customers.search` only
+  calls it for an API of the release before: drop it in a later migration. Kept mixes of Jobs and Customers share
+  `jobs.saved_filters`, apart by `page`
+- The customers list by last job (B580): `customers.list` reads the door
   `jobs.customer_last_start` (granted to no one) for every match before it cuts a page. It and
   `jobs.customer_last_job` must give the same start (`jobs.shown_start`): change them together
 - An estimate write checks what the person saw (B486): `jobs.edit_estimate` and `jobs.send_estimate`

@@ -6,6 +6,7 @@ import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/d
 import { type ReactElement, useState } from "react";
 import { Modal, Platform, Text, View } from "react-native";
 import { t } from "../../i18n";
+import { androidClock, iosClock } from "./picker-clock";
 
 type Props = {
   label: string;
@@ -44,6 +45,7 @@ export function usePhonePicker({ mode, value, minimum, onPick, step = 15 }: Pick
     DateTimePickerAndroid.open({
       value,
       mode,
+      ...(mode === "time" && androidClock()),
       ...(minimum && { minimumDate: minimum }),
       onValueChange: (_event, picked) => onPick(picked),
     });
@@ -58,6 +60,7 @@ export function usePhonePicker({ mode, value, minimum, onPick, step = 15 }: Pick
           display={mode === "date" ? "inline" : "spinner"}
           minuteInterval={step}
           themeVariant={look}
+          {...(mode === "time" && iosClock())}
           {...(minimum && { minimumDate: minimum })}
           onValueChange={(_event, picked) => setIosValue(picked)}
         />

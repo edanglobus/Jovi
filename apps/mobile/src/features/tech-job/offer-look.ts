@@ -4,6 +4,8 @@ import {
   businessClock,
   DEFAULT_LOCALE,
   formatDay,
+  inLine,
+  jobWhen,
   type MySchedule,
   type OfferView,
 } from "@jovi/shared";
@@ -41,9 +43,9 @@ export const zoneIn =
   ({ businessId }: Pick<OfferView, "businessId">): string =>
     schedule?.businesses.find(({ id }) => id === businessId)?.timeZone ?? phoneZone;
 
-/** In the middle of a line: "lockout", but "AC repair". */
-const inLine = (name: string) =>
-  /^\p{Lu}(\P{Lu}|$)/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+/** On until the job is over, or the offer's own hour. */
+const clashOf = (from: number, busy: readonly BusyTime[] | null) =>
+  busy?.find((job) => from < job.to && from + OFFER_MINUTES * MINUTE_MS > job.from);
 
 function amountOf({ priceCents, keepCents, keepPercent }: OfferView) {
   if (priceCents !== null && keepCents !== null) {
@@ -77,7 +79,7 @@ export function offerLook(
   const dayOf = (at: Date) => businessClock(at, timeZone).day;
   const day = scheduledAt && dayOf(new Date(scheduledAt));
   const from = scheduledAt ? Date.parse(scheduledAt) : now.getTime();
-  const clash = busy?.find((job) => from < job.to && from + OFFER_MINUTES * MINUTE_MS > job.from);
+  const clash = clashOf(from, busy);
   const usual = usualText(offer);
   return {
     title: commas([
@@ -94,6 +96,36 @@ export function offerLook(
         ? { text: usual, isWarning: false }
         : null,
     takesBoth: clash !== undefined,
+  };
+}
+
+/** The offer's own page (B1014, design/v4/servlex-look/round-10 62): one fact a row, then if it fits their day. */
+export function offerFacts(offer: OfferView, view: Parameters<typeof offerLook>[1]) {
+  const { scheduledAt, jobType, urgent, area, priceCents, keepCents, keepPercent } = offer;
+  const { now, timeZone, busy } = view;
+  const clash = clashOf(scheduledAt ? Date.parse(scheduledAt) : now.getTime(), busy);
+  const time = scheduledAt
+    ? jobWhen(scheduledAt, {
+        now,
+        timeZone,
+        locale: DEFAULT_LOCALE,
+        words: { today: t("offers.today"), tomorrow: t("offers.tomorrow") },
+      })
+    : t("techJob.now");
+  const percent = keepPercent === null ? null : t("offers.percent", { percent: keepPercent });
+  const facts = [
+    { key: "job", value: jobType.name },
+    { key: "time", value: commas([time, urgent ? t("techJob.urgent") : null]) },
+    { key: "area", value: area },
+    { key: "price", value: priceCents === null ? null : moneyText(priceCents) },
+    { key: "keep", value: keepCents === null ? percent : moneyText(keepCents), isMine: true },
+  ] as const;
+  const fits = clash ? t("offers.clashLine", { time: clash.start }) : t("offers.fitsLine");
+  return {
+    rows: facts.flatMap(({ key, value, ...look }) =>
+      value ? [{ key, label: t(`offers.fact.${key}`), value, ...look }] : [],
+    ),
+    line: [busy && fits, t("offers.after")].filter(Boolean).join(" "),
   };
 }
 

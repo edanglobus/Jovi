@@ -7,6 +7,16 @@ import type { Db } from "../../../../platform/db";
 import type { ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "../../application/ports";
 import { logoId, postalAddress } from "./email.repo";
 
+// Strips anything that is not the customer's (z.object drops unknown keys).
+const receiptLines = z
+  .object({
+    jobCents: centsSchema,
+    serviceFeeCents: centsSchema,
+    parts: z.array(z.object({ name: z.string(), quantity: z.int(), amountCents: centsSchema })),
+  })
+  .nullable()
+  .default(null);
+
 const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("send"),
@@ -21,6 +31,7 @@ const receiptAnswer: z.ZodType<ReceiptFacts> = z.discriminatedUnion("outcome", [
     title: z.string(),
     amountCents: centsSchema,
     taxCents: centsSchema,
+    lines: receiptLines,
     paymentMethod: z.enum(paymentMethods).nullable(),
     closedAt: z.string(),
     timeZone: z.string(),
@@ -48,8 +59,8 @@ const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("out
     amountCents: centsSchema,
     taxBasisPoints: z.int(),
     taxCents: centsSchema,
+    lines: receiptLines,
     paymentMethod: z.enum(paymentMethods),
-    techName: z.string().nullable(),
     logoId,
   }),
   z.object({ outcome: z.literal("expired"), business: pageBusiness, logoId }),

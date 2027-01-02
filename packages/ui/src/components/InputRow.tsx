@@ -1,13 +1,15 @@
 // Phone InputRow (design/v4/new-job-any-order/phone.png): InfoRow's look for a value you type. An icon and a
 // small label over the field, as one row of a GroupCard.
+import { directionMark, lineMark } from "@jovi/shared";
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, type TextInput, View } from "react-native";
 import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
+import { PlainInput } from "./PlainInput";
 
 export type InputRowProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -34,7 +36,14 @@ export type InputRowProps = Omit<
 };
 
 const TOP = { textAlignVertical: "top" } as const;
+/** A phone starts a line by its first letter, so an address that begins in Hebrew would turn around. */
+const FROM_THE_LEFT = { writingDirection: "ltr" } as const;
 const LTR = { direction: "ltr" } as const;
+
+const fieldStyle = (value = "", multiline: boolean) => [
+  multiline && TOP,
+  (multiline ? directionMark : lineMark)(value) !== "" && FROM_THE_LEFT,
+];
 
 function lookOf(error: string | undefined, focused: boolean, isNew: boolean) {
   if (error) return "bg-status-danger-bg";
@@ -85,8 +94,7 @@ export function InputRow({
         </Text>
         <View className="flex-row items-center gap-2" style={ltr ? LTR : undefined}>
           {start}
-          {/* Size without line height: iOS draws a one-line field with a line height too low. */}
-          <TextInput
+          <PlainInput
             {...props}
             multiline={multiline}
             aria-label={spokenLabel ?? words}
@@ -104,7 +112,7 @@ export function InputRow({
             }}
             className="min-h-7 min-w-0 flex-1 p-0 font-sans text-[16px] font-[500] text-text-primary"
             // Android centers more than one line; an iPhone starts at the top.
-            style={multiline ? TOP : undefined}
+            style={fieldStyle(props.value, multiline)}
           />
         </View>
         {error ? (

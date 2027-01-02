@@ -88,7 +88,10 @@ export const created: ApiResult<unknown> = {
 export const assigned: ApiResult<unknown> = { ok: true, value: { job: { id: JOB } } };
 export const offered = (count: number): ApiResult<unknown> => ({
   ok: true,
-  value: { job: { id: JOB }, offers: Array.from({ length: count }, (_, i) => ({ id: `o${i}` })) },
+  value: {
+    job: { id: JOB },
+    offers: Array.from({ length: count }, (_, i) => ({ id: `o${i}`, techId: `t${i}` })),
+  },
 });
 export const offline: ApiResult<unknown> = {
   ok: false,

@@ -17,6 +17,7 @@ import { useMyName } from "../../me";
 import { hasScheduleRow, MyScheduleLink } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { useDayIsReady } from "../../opening";
 import { StartBusinessCard } from "../../set-up";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen, useBusinessNames } from "../../shell";
 import { JoinTeamCard, PendingJoin, usePendingJoin } from "../../team";
@@ -55,6 +56,10 @@ export function TodayScreen() {
   const { day, schedule, earlier, problem } = tech;
   // A schedule that can't load takes the next job's place, so nobody misses one without a word.
   const hasNextJob = Boolean(day?.next) || problem !== null;
+  useDayIsReady(
+    boards.every(({ state }) => state !== "loading") &&
+      (!hasScheduleRow(businesses) || day !== undefined || problem !== null),
+  );
   const parts = todayParts(businesses, { hasNextJob });
   const isInNone = Object.keys(businesses).length === 0;
 

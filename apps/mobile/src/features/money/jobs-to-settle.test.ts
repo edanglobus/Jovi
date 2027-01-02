@@ -1,7 +1,7 @@
 // Spec: agent-os/specs/2026-12-25-2330-jobs-to-settle (B670): the words the screen's own test has no case for.
 import type { JobsToSettle, JobToSettle, SettleGroup } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
-import { settleGroupView, settleJobView, toSettleView } from "./jobs-to-settle";
+import { moneyWaiting, settleGroupView, settleJobView, toSettleView } from "./jobs-to-settle";
 
 const TECH = "0193b6a0-7c00-7000-8000-0000000000a1";
 const look = {
@@ -115,5 +115,30 @@ describe("jobs to settle in words", () => {
       { state: "ready", list, saved: "No connection. Saved Dec 21, 2:10 PM", canSend: false },
       { state: "ready", list, saved: "Couldn't refresh. Saved Dec 21, 2:10 PM", canSend: false },
     ]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B997)
+describe("what waits in Money, for More", () => {
+  const group = {} as SettleGroup;
+  const owed = (customersOweCents: number | null, groups = [group]) => ({
+    ...list,
+    groups,
+    totals: { ...list.totals, customersOweCents },
+  });
+  it("Given customers owe, then how much, and something waits; with two businesses no amount, as money is never added across them", () => {
+    expect(moneyWaiting([owed(124_000)])).toEqual({
+      isWaiting: true,
+      toCollect: "$1,240 to collect",
+    });
+    expect(moneyWaiting([owed(100_000), owed(24_000)])).toEqual({
+      isWaiting: true,
+      toCollect: null,
+    });
+  });
+
+  it("Given nothing to settle, nothing read yet, or no right to see it, then no sign and no amount", () => {
+    expect(moneyWaiting([])).toEqual({ isWaiting: false, toCollect: null });
+    expect(moneyWaiting([owed(null, [])])).toEqual({ isWaiting: false, toCollect: null });
   });
 });

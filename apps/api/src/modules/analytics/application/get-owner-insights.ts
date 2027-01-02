@@ -4,6 +4,7 @@
 import {
   BUSY_BLOCK_HOURS,
   BUSY_MONTHS,
+  type Cents,
   cancelKinds,
   DAY_HOURS,
   leadSources,
@@ -13,6 +14,7 @@ import {
   ok,
   paymentMethods,
   type Result,
+  taxOf,
   WEEKDAYS,
 } from "@jovi/shared";
 import { bestMarks } from "../domain/best-marks";
@@ -226,6 +228,22 @@ function firstJobsCard({ tech, jobsEver, firstJobs }: OwnerSums): OwnerInsights[
   };
 }
 
+/** The kept and the expected money with the tax in them (B1004); null for one tech. */
+function withTax(
+  { taxToHandOverCents: tax, booked }: OwnerSums,
+  keptCents: number,
+  expectedCents: number | null,
+): Pick<OwnerInsights, "keptWithTaxCents" | "expectedWithTaxCents"> {
+  if (typeof tax !== "number") return { keptWithTaxCents: null, expectedWithTaxCents: null };
+  const bookedTax = total(booked, ({ quotedPriceCents, taxBasisPoints }) =>
+    taxOf((quotedPriceCents ?? 0) as Cents, taxBasisPoints),
+  );
+  return {
+    keptWithTaxCents: keptCents + tax,
+    expectedWithTaxCents: expectedCents === null ? null : expectedCents + tax + bookedTax,
+  };
+}
+
 function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
   const numbers = numbersOf(sums.days);
   const isBusiness = sums.tech === null;
@@ -242,6 +260,7 @@ function ownerInsightsOf(sums: OwnerSums): OwnerInsights {
     tech: sums.tech,
     numbers,
     taxToHandOverCents: sums.taxToHandOverCents,
+    ...withTax(sums, numbers.keptCents, expected?.keptCents ?? null),
     keptUnknownJobs: sums.keptUnknownJobs,
     before: before && {
       ...before,

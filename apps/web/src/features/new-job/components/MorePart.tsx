@@ -72,14 +72,12 @@ function AptAndEmail({ form }: { form: NewJobForm }) {
 }
 
 export function MorePart({ form }: { form: NewJobForm }) {
-  // The new look clears on close (B956).
-  const add = form.clears ? "newJob.more.plus" : "newJob.more.add";
   const { draft, errors, more } = form;
   return (
     <DrawerMore
       open={more.open}
       onOpenChange={more.setOpen}
-      label={t(more.hasValue ? "newJob.more.show" : add)}
+      label={t(more.hasValue ? "newJob.more.show" : "newJob.more.add")}
       title={t("newJob.more.title")}
       hideLabel={t("newJob.more.hide")}
     >

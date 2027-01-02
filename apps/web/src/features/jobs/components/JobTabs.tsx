@@ -20,8 +20,8 @@ import {
   DrawerNote,
   DrawerSection,
   type DrawerTabsProps,
+  RowButton,
   StepLine,
-  TextLink,
 } from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import type { PanelTech } from "../assign";
@@ -78,7 +78,7 @@ function JobTabPart(props: Props) {
   const techEnd =
     move && !choose.shown ? (
       <span ref={change}>
-        <TextLink onClick={move.onChange}>{t("jobs.tech.change")}</TextLink>
+        <RowButton onClick={move.onChange}>{t("jobs.tech.change")}</RowButton>
       </span>
     ) : undefined;
   return (
@@ -90,6 +90,7 @@ function JobTabPart(props: Props) {
         </DrawerSection>
       ) : null}
       <JobDetails
+        key={`details ${job.id}`}
         job={job}
         lead={leadFacts(job, { me: userId, timeZone, now, techEnd })}
         {...{ timeZone, now, isFromCustomer: props.isFromCustomer ?? false }}
@@ -125,12 +126,13 @@ function BeforeYouGoIn({ job, edit }: Props) {
       title={t("jobPage.before")}
       aside={
         canEdit ? (
-          <TextLink
+          <RowButton
+            icon={notes ? "pencil" : "plus"}
             onClick={() => edit?.onOpen()}
             aria-label={t(notes ? "jobPage.editNote" : "jobPage.addNote")}
           >
             {t(notes ? "jobPage.edit" : "jobPage.add")}
-          </TextLink>
+          </RowButton>
         ) : undefined
       }
     >
@@ -160,6 +162,7 @@ function MoneyPart(props: Props) {
           job={row}
           detail={job}
           me={props.userId ?? null}
+          saved={props.savedMoney}
           {...{ correction, share, timeZone }}
         />
       )}
@@ -216,9 +219,9 @@ function OpenMoney({
               canChange && {
                 end: (
                   <span ref={change}>
-                    <TextLink onClick={share.onChange} aria-label={t("jobPage.changeShare")}>
+                    <RowButton onClick={share.onChange} aria-label={t("jobPage.changeShare")}>
                       {t("jobs.money.change")}
-                    </TextLink>
+                    </RowButton>
                   </span>
                 ),
               }),

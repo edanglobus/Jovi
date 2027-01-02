@@ -4,6 +4,7 @@
 // Spec: agent-os/specs/2026-12-18-2201-month-drilldown
 import {
   DAY_HOURS,
+  hourSpan,
   isUuid,
   type LeadSource,
   leadSources,
@@ -96,22 +97,8 @@ export const ESTIMATES_WAITING_HREF = "/jobs?estimates=waiting";
 export const jobHref = (jobId: string, businessId?: string) =>
   `/jobs?job=${encodeURIComponent(jobId)}${businessId ? `&business=${businessId}` : ""}`;
 
-const NOON = 12;
-const clockHour = (hour: number) => hour % NOON || NOON;
-const half = (hour: number) => t(hour % DAY_HOURS >= NOON ? "ui.drill.pm" : "ui.drill.am");
-
 /** "9 to 10 AM", "11 AM to 12 PM": the hour the jobs start in. */
-export function hourName(hour: number): string {
-  const end = hour + 1;
-  return half(hour) === half(end)
-    ? t("ui.drill.hours", { from: clockHour(hour), to: clockHour(end), half: half(hour) })
-    : t("ui.drill.hoursAcross", {
-        from: clockHour(hour),
-        fromHalf: half(hour),
-        to: clockHour(end),
-        toHalf: half(end),
-      });
-}
+export const hourName = (hour: number): string => t("ui.drill.hours", hourSpan(hour, hour + 1));
 
 /** Names the page knows; a tech or job type it does not know reads "Technician" or "Job type". */
 export type DrillNames = {

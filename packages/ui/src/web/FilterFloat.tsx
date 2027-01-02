@@ -1,7 +1,7 @@
 // Web filters under their button (B945, design/v4/servlex-look): lists side by side over the page, which changes
 // behind it at every press. In a phone's window the same lists are in a Drawer.
 import { Popover } from "@base-ui/react/popover";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { cn } from "./cn";
 import { Drawer } from "./Drawer";
 import { Icon } from "./Icon";
@@ -56,6 +56,77 @@ export function FilterList({
   );
 }
 
+/** Lists that share one column. */
+export const FilterColumn = ({ children }: { children: ReactNode }) => (
+  <div className="flex min-w-0 flex-col gap-5">{children}</div>
+);
+
+/** Two ends of a range as typed, under their name. */
+export function FilterRange({
+  title,
+  from,
+  to,
+  words,
+  inputMode,
+  error,
+  onChange,
+  onDone,
+}: {
+  title: string;
+  from: string;
+  to: string;
+  /** Names of the two fields, and what is between them. */
+  words: { from: string; to: string; any: string; between: string };
+  inputMode: "numeric" | "decimal";
+  error?: string | undefined;
+  onChange: (next: { from: string; to: string }) => void;
+  /** The person left a field or pressed Enter. */
+  onDone?: () => void;
+}) {
+  const line = useId();
+  const field = (end: "from" | "to") => (
+    <input
+      type="text"
+      autoComplete="off"
+      inputMode={inputMode}
+      maxLength={12}
+      aria-label={`${title}, ${words[end]}`}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? line : undefined}
+      placeholder={words.any}
+      value={end === "from" ? from : to}
+      onChange={(event) => onChange({ from, to, [end]: event.target.value })}
+      onBlur={onDone}
+      onKeyDown={(event) => event.key === "Enter" && onDone?.()}
+      className={cn(
+        "m-0 box-border h-9 w-0 min-w-0 flex-1 rounded-control border border-solid bg-bg-surface px-2.5 font-sans text-body-small text-text-primary outline-none placeholder:text-text-quaternary typing-box max-[600px]:h-11 max-[600px]:px-1.5",
+        error
+          ? "border-status-danger"
+          : (end === "from" ? from : to)
+            ? "border-border-brand"
+            : "border-border-strong",
+      )}
+    />
+  );
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0 px-2">
+      <legend className="mb-1 p-0 font-sans text-label font-[600] text-text-primary">
+        {title}
+      </legend>
+      <div className="flex items-center gap-2 font-sans text-body-small text-text-secondary">
+        {field("from")}
+        {words.between}
+        {field("to")}
+      </div>
+      {error ? (
+        <p id={line} role="alert" className="m-0 font-sans text-caption text-status-danger">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
 /** Comes at the end of what scrolls, so it shows itself. */
 function Days({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -75,6 +146,7 @@ export function FilterFloat({
   closeLabel,
   footer,
   days,
+  head,
   children,
 }: {
   open: boolean;
@@ -87,6 +159,8 @@ export function FilterFloat({
   footer: ReactNode;
   /** The calendar under the lists, while days are picked. */
   days?: ReactNode;
+  /** One line over the lists, as the filters a person keeps. */
+  head?: ReactNode;
   /** The `FilterList`s. */
   children: ReactNode;
 }) {
@@ -94,6 +168,11 @@ export function FilterFloat({
   const popup = useRef<HTMLDivElement>(null);
   const body = (
     <>
+      {head ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 border-0 border-b border-solid border-border-default px-2 pb-3">
+          {head}
+        </div>
+      ) : null}
       <div className="grid grid-cols-4 gap-x-4 gap-y-5 max-[900px]:grid-cols-2">{children}</div>
       {days ? <Days>{days}</Days> : null}
     </>
@@ -133,7 +212,7 @@ export function FilterFloat({
             initialFocus={popup}
             finalFocus={anchor}
             className={cn(
-              "m-0 box-border flex max-h-(--available-height) w-[min(780px,calc(100vw-24px))] flex-col rounded-2xl border border-solid border-border-default bg-bg-surface font-sans outline-none",
+              "m-0 box-border flex max-h-(--available-height) w-[min(780px,calc(100vw-24px))] flex-col rounded-sheet border border-solid border-border-default bg-bg-surface font-sans outline-none",
               "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
               FLOAT_SHADOW,
             )}

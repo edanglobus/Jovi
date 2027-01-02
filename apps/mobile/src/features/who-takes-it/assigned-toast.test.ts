@@ -28,6 +28,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 
 const CUSTOMER = { name: "Lucy Hart", phone: "+15125550101", email: null };
@@ -97,7 +98,7 @@ describe("the message after Assign", () => {
 
   it("Given the owner takes it themselves, then it says it is their job now", async () => {
     const sheet = await openSheet();
-    await sheet.pressIn("Olive", "Assign");
+    await sheet.pressIn("I'll take it", "Assign");
 
     expect(toast.words()[0]).toBe("Lucy Hart is your job now");
   });

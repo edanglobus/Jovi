@@ -1,18 +1,19 @@
 // The first tab of the owner's open job (B902), under who can take it (./WhoTakes): how far it is, then what, when, who, how much and
 // where, what to know before going in, and at the end what is pressed once in a while.
 import type { BusinessActions, JobDetail } from "@jovi/shared";
-import { Button, type FactRow, GroupCard, InfoRow, ListRow, StepLine, TextLink } from "@jovi/ui";
+import { Button, type FactRow, GroupCard, InfoRow, ListRow, RowButton, StepLine } from "@jovi/ui";
 import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { t } from "../../../i18n";
 import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
 import { FactsToCopy, jobLine, stepTimes } from "../../job-page";
+import { callTechLabel } from "../../job-words";
 import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
-import { callTechLabel, jobFacts, lateOf } from "../job-tabs";
+import { jobFacts, lateOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
-import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
+import { editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 
 type Props = {
   job: JobDetail;
@@ -26,7 +27,6 @@ type Props = {
   callTech: (() => void) | null;
   /** Their own job. Null: a tech does it, or nobody yet. */
   own: OwnStep | null;
-  onCancel: () => void;
   onNoteRemoved: () => void;
 };
 
@@ -66,6 +66,7 @@ function Facts({ job, view, ctx, me, businesses, own }: Props) {
       ...(now && {
         action: {
           label: t("doNow.button"),
+          icon: "clock" as const,
           spoken: t("today.buttonFor", { button: t("doNow.button"), title: view.title }),
           onPress: () => setDoingNow(now),
         },
@@ -124,12 +125,13 @@ function BeforeYouGoIn({
   // Without the customer the note is not theirs to see, so there is none to add either.
   const link =
     edit && job.customer ? (
-      <TextLink
+      <RowButton
+        icon={hasNote ? "pencil" : "plus"}
         aria-label={t(hasNote ? "jobPage.editNote" : "jobPage.addNote")}
         onPress={() => router.push(edit.route)}
       >
         {t(hasNote ? "jobPage.edit" : "jobPage.add")}
-      </TextLink>
+      </RowButton>
     ) : undefined;
   if (know.length === 0) {
     return link ? (
@@ -147,7 +149,7 @@ function BeforeYouGoIn({
   );
 }
 
-function LastButtons({ job, businesses, closeEarly, callTech, own, onCancel }: Props) {
+function LastButtons({ job, closeEarly, callTech, own }: Props) {
   const router = useRouter();
   return (
     <View>
@@ -164,11 +166,6 @@ function LastButtons({ job, businesses, closeEarly, callTech, own, onCancel }: P
       {own?.onCanceled ? (
         <Button variant="tertiary" onPress={own.onCanceled}>
           {t("techJob.customerCanceled")}
-        </Button>
-      ) : null}
-      {!own?.isWaiting && canCancelJob(job, businesses) ? (
-        <Button variant="quietDestructive" onPress={onCancel}>
-          {t("board.actions.cancel")}
         </Button>
       ) : null}
     </View>

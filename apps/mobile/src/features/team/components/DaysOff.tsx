@@ -1,10 +1,10 @@
 // The days off on a tech's page (B624): the list, and a first and a last day to add. Saved at once.
 import type { TeamMember, TimeOff } from "@jovi/shared";
 import { offDayText } from "@jovi/shared";
-import { Button, Card, FormNote, GroupCard, ListRow, space } from "@jovi/ui";
+import { Button, Card, FormNote, GroupCard, ListRow, RowButton, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import { pickerDate } from "../../job-time";
+import { dayOfPick, pickerDate } from "../../job-time";
 import { PickerField } from "../../picker-field";
 import { ReadNote } from "../../shell";
 import { daysOffText } from "../../time-off";
@@ -68,15 +68,9 @@ function Listed({ days, edit, today, name }: ListedProps) {
         title={t("team.daysOff")}
         action={
           form ? undefined : (
-            <Button
-              variant="tertiary"
-              size="sm"
-              icon="plus"
-              aria-label={t("team.daysOff.addSpoken")}
-              onPress={edit.onAdd}
-            >
+            <RowButton icon="plus" aria-label={t("team.daysOff.addSpoken")} onPress={edit.onAdd}>
               {t("team.daysOff.add")}
-            </Button>
+            </RowButton>
           )
         }
         note={t(days.length > 0 ? "team.daysOff.note" : "team.daysOff.none", { name })}
@@ -90,11 +84,6 @@ function Listed({ days, edit, today, name }: ListedProps) {
 }
 
 const dateOf = (day: string) => pickerDate({ day, minute: 0 });
-/** The picker's Date carries the day in the phone's own zone. */
-const dayOf = (date: Date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join("-");
 
 type FieldsProps = { form: NonNullable<DaysOffForm["form"]>; edit: DaysOffForm; today: string };
 
@@ -107,7 +96,7 @@ function Fields({ form, edit, today }: FieldsProps) {
       value={dateOf(day)}
       minimum={dateOf(first)}
       error={null}
-      onPick={(date) => onPick(dayOf(date))}
+      onPick={(date) => onPick(dayOfPick(date))}
     />
   );
   return (

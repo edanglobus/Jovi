@@ -32,7 +32,10 @@ vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).e
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
-vi.mock("../appearance", () => ({ useIsNewLook: () => phone.isNewLook }));
+vi.mock("../appearance", async () => ({
+  ...(await vi.importActual<object>("../appearance/components/LightClock")),
+  useIsNewLook: () => phone.isNewLook,
+}));
 vi.mock("../brand", () => ({ MascotCheer: "MascotCheer" }));
 vi.mock("../my-schedule", async () => {
   const { valueOrThrow } = await import("../auth");
@@ -217,6 +220,16 @@ describe("Close the job", () => {
     expect(page.parts("Input").map(({ label }) => label)).toContain("Part name");
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices
+  it("Given a part to type, then what one cost and what the customer pays are two fields, and it says the cost is never seen (B1007, B1010)", async () => {
+    const { page } = await openClose();
+    await page.press("Add");
+    const labels = page.parts("Input").map(({ label }) => String(label));
+    expect(labels.some((label) => label.startsWith("One cost"))).toBe(true);
+    expect(labels.some((label) => label.endsWith("pays for one"))).toBe(true);
+    expect(page.words().join(" ")).toContain("never sees the cost");
+  });
+
   it("Given no price was told, or the tax rate can't be read, then the full form opens at once", async () => {
     const none = await openClose({}, { quotedPriceCents: null });
     expect(none.page.parts("SheetPage")).toHaveLength(1);
@@ -313,6 +326,55 @@ describe("Close the job", () => {
     expect(page.canPress("Cash")).toBe(false);
     await page.press("Back to Today");
     expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
+  });
+
+  // Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050)
+  const ASK = "Where did they find you?";
+  const rowLine = (page: Awaited<ReturnType<typeof openClose>>["page"]) =>
+    page.parts("ListRow").find(({ title }) => title === ASK)?.line;
+
+  it("Given the question, when a source is picked, then it is saved at once, the full form has it too, and the close goes without it", async () => {
+    const { page, api } = await openClose({ setJobSource: () => good(undefined) });
+    expect(rowLine(page)).toBe("Optional");
+    await page.press(`Add: ${ASK}`);
+    await page.pick("Google");
+
+    expect(api.asked("setJobSource")).toEqual([
+      expect.objectContaining({
+        params: { jobId: row.id },
+        body: { businessId: A, leadSource: "google" },
+      }),
+    ]);
+    expect(rowLine(page)).toBe("Google");
+    expect(page.parts("ChoiceChips")).toEqual([]);
+    await page.press("The amount was different");
+    expect(rowLine(page)).toBe("Google");
+    await page.press("Cash");
+    await page.press("Close job, $160.00");
+    expect(api.asked("closeJob")[0]?.body).not.toHaveProperty("leadSource");
+  });
+
+  it("Given the source can't be saved, then the row says so with what was there, and the job still closes", async () => {
+    const { page, api } = await openClose(
+      { setJobSource: () => bad("service_unavailable") },
+      { leadSource: "yelp" },
+    );
+    await page.press(`Edit: ${ASK}`);
+    await page.pick("Google");
+    expect(rowLine(page)).toBe("Yelp");
+    expect(page.words()).toContain("Not saved. Try again.");
+
+    await page.press("Cash");
+    expect(api.asked("closeJob")).toHaveLength(1);
+  });
+
+  it("Given a source on its way, then the job can be closed without waiting for it", async () => {
+    const { page, api } = await openClose({ setJobSource: held().route });
+    await page.press(`Add: ${ASK}`);
+    await page.pick("Google");
+    expect(rowLine(page)).toBe("Google");
+    await page.press("Cash");
+    expect(api.asked("closeJob")).toHaveLength(1);
   });
 });
 

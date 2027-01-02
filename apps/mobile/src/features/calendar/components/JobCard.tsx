@@ -54,7 +54,7 @@ function Words({
   const tones = useTones();
   const tech = techOf(row.end);
   const { fontScale } = useWindowDimensions();
-  const spoken = [`${row.time} ${row.half}`, row.name, row.about, row.line, row.status, tech]
+  const spoken = [`${row.time} ${row.half}`.trim(), row.name, row.about, row.line, row.status, tech]
     .filter(Boolean)
     .join(", ");
   const words: ReactNode = (

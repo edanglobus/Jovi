@@ -109,6 +109,33 @@ describe("DayNumbers and ActionTiles", () => {
     view.done();
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given the same money with tax, when it is pressed, then it shows that and says so; a second press goes back", () => {
+    const other = {
+      label: "Left, with tax",
+      value: "$1,054",
+      see: "See it with tax",
+      back: "See it without tax",
+    };
+    const items = [
+      { label: "Booked", value: "$1,575" },
+      { label: "Left for you", value: "$977", isTheirs: true, other },
+    ];
+    const view = mount(<DayNumbers items={items} />);
+    const said = () => view.one("button").getAttribute("aria-label");
+    const before = said();
+    press(view.one("button"));
+    const withTax = [view.host.textContent, said()];
+    press(view.one("button"));
+
+    expect(before).toBe("Left for you, $977. See it with tax");
+    expect(withTax[0]).toContain("Left, with tax$1,054");
+    expect(withTax[1]).toBe("Left, with tax, $1,054. See it without tax");
+    expect(said()).toBe(before);
+    expect(buttons(view)).toHaveLength(1);
+    view.done();
+  });
+
   it("Given no actions, then nothing is drawn; given one, then a press runs it", () => {
     const onPress = vi.fn();
     const none = mount(<ActionTiles actions={[]} />);
@@ -121,6 +148,20 @@ describe("DayNumbers and ActionTiles", () => {
     none.done();
     one.done();
   });
+});
+
+// Spec: agent-os/specs/2027-01-02-1030-built-like-the-pictures (B1041)
+it("Given a tile that is off, then a press does nothing, and it is read in full", () => {
+  const onPress = vi.fn();
+  const tile = { label: "Time", spoken: "Move them to another time", icon: "clock" } as const;
+  const view = mount(<ActionTiles actions={[{ ...tile, disabled: true, onPress }]} />);
+  const button = view.one("button");
+  press(button);
+
+  expect(button.getAttribute("aria-label")).toBe("Move them to another time");
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(onPress).not.toHaveBeenCalled();
+  view.done();
 });
 
 describe("StepGroup and JobRow", () => {

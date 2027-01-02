@@ -1,7 +1,9 @@
 // The New job address field's suggestions (B82): a thin React shell over address-search.ts.
 import {
   type AddressSuggestion,
+  type AddressTrouble,
   type CustomerProperty,
+  customerAddresses,
   resolveAddress as resolveAddressRoute,
   suggestAddresses as suggestAddressesRoute,
 } from "@jovi/shared";
@@ -22,7 +24,7 @@ export function useAddressSuggestions(input: {
 }) {
   const { businessId, properties, onPick } = input;
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
-  const [isOff, setIsOff] = useState(false);
+  const [trouble, setTrouble] = useState<AddressTrouble | null>(null);
   const [typed, setTyped] = useState("");
   // The list shows while the owner types in the field, and hides after a pick.
   const [open, setOpen] = useState(false);
@@ -31,10 +33,11 @@ export function useAddressSuggestions(input: {
     () =>
       createAddressSearch({
         suggest: async (body) =>
-          businessId
-            ? valueOrThrow(await api.call(suggestAddressesRoute, { body: { businessId, ...body } }))
-                .suggestions
-            : [],
+          valueOrThrow(
+            await api.call(suggestAddressesRoute, {
+              body: { businessId: businessId ?? "", ...body },
+            }),
+          ).suggestions,
         resolve: async (body) =>
           valueOrThrow(
             await api.call(resolveAddressRoute, {
@@ -43,7 +46,7 @@ export function useAddressSuggestions(input: {
           ).address,
         newSessionToken: randomUUID,
         onSuggestions: setSuggestions,
-        onSearchOff: setIsOff,
+        onTrouble: setTrouble,
       }),
     [businessId],
   );
@@ -52,7 +55,7 @@ export function useAddressSuggestions(input: {
       search.stop();
       // Another business: its search starts with the next letter.
       setSuggestions([]);
-      setIsOff(false);
+      setTrouble(null);
     },
     [search],
   );
@@ -60,14 +63,25 @@ export function useAddressSuggestions(input: {
   const rows = open
     ? addressRows({ typed, lastAddress: input.lastAddress, properties, suggestions })
     : propertyRows(properties);
+  const type = (text: string) => {
+    setTyped(text);
+    setOpen(true);
+    // With no business nothing is asked, so nothing is missing.
+    if (businessId) search.type(text);
+  };
   return {
     rows,
-    /** Suggestions are off for now (B678). */
-    isOff,
-    type: (text: string) => {
-      setTyped(text);
-      setOpen(true);
-      search.type(text);
+    /** Why a search has no rows (B678, B1005). */
+    trouble,
+    type,
+    /** The field is pressed: an address typed by hand before it opened is searched now. */
+    resume: (
+      { street, picked }: { street: string; picked: unknown },
+      customer: Parameters<typeof customerAddresses>[0],
+    ) => {
+      const isKnown =
+        picked !== null || customerAddresses(customer).some(({ address }) => address === street);
+      if (street !== "" && street !== search.typed && !isKnown) type(street);
     },
     /** What is typed stays as it is, with no list under it. */
     close: () => setOpen(false),

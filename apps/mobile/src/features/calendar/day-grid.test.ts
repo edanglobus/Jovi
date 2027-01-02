@@ -85,12 +85,16 @@ describe("the columns", () => {
     ]);
   });
 
-  it("Given someone who works alone, then No tech is there only with such a job", () => {
+  it("Given someone who works alone, then there is a column for a job nobody has only with such a job, and it says Not taken (B1017)", () => {
     const alone = (jobs: CalendarJob[]) =>
       view(jobs, { week: week(jobs, { techs: [{ id: DANI, name: "Dani" }] }) });
 
     expect(names(alone([omar]), DANI)).toEqual(["You"]);
-    expect(names(alone([omar, kevin]), DANI)).toEqual(["No tech", "You"]);
+    expect(names(alone([omar, kevin]), DANI)).toEqual(["Not taken", "You"]);
+    const mine = { ...alone([omar, kevin]), me: DANI };
+    expect(gridTitle(mine).line).toBe("2 jobs, 1 not taken");
+    expect(grid(mine, DANI).columns[0]?.jobs[0]?.label).toContain("Not taken");
+    expect(JSON.stringify(dotDays(mine))).not.toContain("tech");
   });
 });
 

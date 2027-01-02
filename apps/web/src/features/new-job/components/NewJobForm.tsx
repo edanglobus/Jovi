@@ -2,7 +2,7 @@
 // The rest is under one link.
 // Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-27-1120-new-job-any-order
 import type { BusinessActions } from "@jovi/shared";
-import { Drawer, DrawerFields } from "@jovi/ui/web";
+import { Drawer, DrawerFields, useMedia } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer, type NewJobSlot } from "../../ui";
@@ -13,8 +13,9 @@ import { JobTypeField } from "./JobTypeField";
 import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
 import { footerLine, NewJobFooter } from "./NewJobFooter";
-import { LaterLink, NewJobSheet } from "./NewJobSheet";
+import { BESIDE, hasTeam, LaterLink, NewJobSheet } from "./NewJobSheet";
 import { PriceAndNote } from "./PriceAndNote";
+import { TeamToday } from "./TeamToday";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
 
@@ -23,11 +24,14 @@ function useFirstProblem({ refusals, outcome }: Form) {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refusals === 0) return;
-    const at = body.current?.querySelector("[data-error]")?.parentElement;
+    // Who goes stands beside the form, not in it.
+    const all = body.current?.closest('[role="dialog"]') ?? body.current;
+    const error = all?.querySelector("[data-error]");
+    const at = error?.closest("[data-row]") ?? error?.parentElement;
     // No problem in a field: nobody is free, and who gets it is still to be said.
-    (at ?? body.current?.querySelector('[data-field="who"]'))
+    (at ?? all?.querySelector('[data-field="who"]'))
       ?.querySelector<HTMLElement>(
-        'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"]',
+        'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"], [role="switch"], [aria-haspopup="dialog"]',
       )
       ?.focus();
   }, [refusals]);
@@ -55,6 +59,9 @@ type Props = {
   /** The page says it: this form went before its send ended (B519). */
   onLate: (late: LateJob) => void;
 };
+
+const phoneField = () =>
+  document.querySelector<HTMLInputElement>('[role="dialog"] [data-who] [name="phone"]');
 
 /** A new form when the business changes: what was typed for A must never be kept or sent in B. */
 export function NewJobForm(props: Props) {
@@ -100,6 +107,8 @@ function BusinessForm({
     onClose: () => setOpen(false),
   });
   const body = useFirstProblem(form);
+  const isWide = useMedia(BESIDE);
+  const beside = isWide && hasTeam(form) ? <TeamToday form={form} /> : null;
   return (
     <Drawer
       open={open}
@@ -108,10 +117,15 @@ function BusinessForm({
       }}
       title={t("newJob.title")}
       closeLabel={t("newJob.close")}
-      isCentered={isNewLook}
-      footerStart={isNewLook ? <LaterLink form={form} /> : null}
+      {...(isNewLook && {
+        isCentered: true,
+        side: beside,
+        closeWords: t("newJob.cancel"),
+        // The place to start is lit. Not in a phone's window: its keyboard would cover the form.
+        startAt: () => (isWide ? phoneField() : null),
+      })}
       footerNote={footerLine(form)}
-      footer={<NewJobFooter form={form} />}
+      footer={<NewJobFooter form={form} {...(isNewLook && { first: <LaterLink form={form} /> })} />}
     >
       <div ref={body}>
         {form.outcome?.kind === "open_job" ? (

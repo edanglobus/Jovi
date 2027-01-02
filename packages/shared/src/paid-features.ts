@@ -24,6 +24,15 @@ export const addressSearchOffError = {
   when: "Address search is off for now. No vendor was called. Type the address; it can be sent as typed",
 } as const satisfies RouteError;
 
+/** Why an address search has no rows: search is off, it failed, or nothing fits (B1005). */
+export type AddressTrouble = "off" | "failed" | "none";
+
+/** What the address field says after a refused search. A plan without address search says nothing (B678). */
+export const addressTroubleOf = (code: string | null): AddressTrouble | null => {
+  if (code === featureOffError.code) return null;
+  return code === addressSearchOffError.code ? "off" : "failed";
+};
+
 /** The one rule of both apps: show a paid feature only when its key is in the list from the API.
  * Not loaded, or a business that is not in the list: hidden. */
 export const hasFeature = (

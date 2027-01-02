@@ -1,5 +1,7 @@
 # Pass a job to another business (Ledger v4.4, approved 2026-12-26)
 
+> Older look. New job and who goes are in `../servlex-look/new-job-and-who-goes`. Connecting, the split, closing and settling up are in `../servlex-look/pass-to-business`.
+
 Approved by Edan on 2026-12-26: "first option, but we need to see that it most can be 100%". `pass-3` and `pass-14` show that limit since then. Figma page "08 New look · v4", section 448:6589, file
 https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk . Rules: `agent-os/specs/2026-12-26-1000-pass-to-business`.
 

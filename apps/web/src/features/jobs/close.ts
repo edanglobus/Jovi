@@ -5,11 +5,16 @@ import {
   type Cents,
   type ClosePlan,
   type ClosePreview,
+  chargedCents,
+  customerLineRows,
+  customerLinesOf,
+  firstNameOf,
   formatMoney,
   hasNoSplit,
   isGoneCode,
   type MethodPick,
   type MoneyParty,
+  needsOwnPrice,
   needsPartsConfirm,
   type PartDraft,
   type PaymentMethod,
@@ -31,18 +36,29 @@ const money = (cents: number) => formatMoney(cents as Cents);
 /** A part being typed, before it is added. */
 export interface TypedPart {
   name: string;
+  /** What one cost. */
   price: string;
+  /** What the customer pays for one (B1011); empty: it is inside the job's price. */
+  customerPrice: string;
   paidBy: MoneyParty;
   /** Add was pressed: say what is missing. */
   tried: boolean;
 }
 
-export const EMPTY_PART: TypedPart = { name: "", price: "", paidBy: "business", tried: false };
+export const EMPTY_PART: TypedPart = {
+  name: "",
+  price: "",
+  customerPrice: "",
+  paidBy: "business",
+  tried: false,
+};
 
 export interface CloseDraft extends MethodPick {
   amount: string;
   /** Until it is typed in, the amount is the job's quote, also after Edit job. */
   amountTyped: boolean;
+  /** The service fee as typed (B1011); empty: none. */
+  fee: string;
   /** Tax on top as typed, "8.25%"; until it is typed in, the job's or the business's rate (B719). */
   tax: string;
   taxTyped: boolean;
@@ -59,6 +75,7 @@ export interface CloseDraft extends MethodPick {
 export const START_CLOSE: CloseDraft = {
   amount: "",
   amountTyped: false,
+  fee: "",
   tax: "",
   taxTyped: false,
   notPaid: false,
@@ -110,10 +127,31 @@ export const payWith = (draft: CloseDraft, answer: PayAnswer): CloseDraft =>
     ? { ...draft, notPaid: true, paymentMethod: null }
     : { ...pickMethod(draft, answer), notPaid: false };
 
+/** Cents of the fee: 0 for none, null when it can't be read. */
+const feeCents = ({ fee }: Pick<CloseDraft, "fee">): number | null =>
+  fee.trim() === "" ? 0 : correctionCents(fee);
+
+export const feeInvalid = (draft: CloseDraft): boolean => feeCents(draft) === null;
+
+type Priced = Pick<CloseDraft, "amount" | "fee" | "parts">;
+
+/** The price, the fee and the parts with a price of their own, before tax (B1011); null: no price, or one
+ * that can't be read. */
+function chargedOf(draft: Priced): number | null {
+  const own = correctionCents(draft.amount);
+  const serviceFeeCents = feeCents(draft);
+  if (serviceFeeCents === null) return null;
+  return chargedCents(own, { serviceFeeCents, parts: draft.parts });
+}
+
+/** Not paid, with a fee or a part's price, and no price of the job itself. */
+export const priceMissing = (draft: CloseDraft): boolean =>
+  needsOwnPrice(draft, { serviceFeeCents: feeCents(draft) ?? 0, parts: draft.parts });
+
 /** What the customer pays, tax and all; null while the amount or the tax can't be read. */
-export function customerPays({ amount, tax }: Pick<CloseDraft, "amount" | "tax">): number | null {
-  const cents = correctionCents(amount);
-  const rate = taxRateOfText(tax);
+export function customerPays(draft: Priced & Pick<CloseDraft, "tax">): number | null {
+  const cents = chargedOf(draft);
+  const rate = taxRateOfText(draft.tax);
   if (cents === null || rate === undefined) return null;
   return cents + taxOf(cents as Cents, rate);
 }
@@ -133,19 +171,23 @@ export function closeOf(
   draft: CloseDraft,
   tech: { techId: string | null } | null,
 ): ClosePlan | null {
-  const amountCents = correctionCents(draft.amount);
+  const amountCents = chargedOf(draft);
+  const serviceFeeCents = feeCents(draft);
   const taxBasisPoints = taxRateOfText(draft.tax);
   const { parts, paymentMethod, paidTo, nextTime: nextTimeNote } = draft;
-  if (taxBasisPoints === undefined) return null;
+  if (taxBasisPoints === undefined || serviceFeeCents === null) return null;
   const all = {
     businessId,
     parts,
+    serviceFeeCents,
     taxBasisPoints,
     ...(tech?.techId && { techId: tech.techId }),
     nextTimeNote,
   };
   if (draft.notPaid)
-    return amountInvalid(draft) ? null : { ...all, amountCents, paymentMethod: null };
+    return amountInvalid(draft) || priceMissing(draft)
+      ? null
+      : { ...all, amountCents, paymentMethod: null };
   if (amountCents === null || paymentMethod === null) return null;
   return { ...all, amountCents, paymentMethod, paidTo };
 }
@@ -154,9 +196,13 @@ export function closeOf(
 export const partPriceCents = (part: TypedPart): number | null =>
   correctionCents(part.price) || null;
 
+/** What the customer pays for one, in cents: undefined when left empty, null when it is not a price. */
+export const customerPriceCents = ({ customerPrice }: TypedPart): number | null | undefined =>
+  customerPrice.trim() === "" ? undefined : correctionCents(customerPrice) || null;
+
 /** Typed but never added: it must not be lost in a close. */
 export const partWaits = ({ part }: CloseDraft): boolean =>
-  part !== null && (part.name.trim() !== "" || part.price.trim() !== "");
+  part !== null && [part.name, part.price, part.customerPrice].some((text) => text.trim() !== "");
 
 /** What Close job does: the typed part first, then the parts question, then the send. */
 export function nextStep(
@@ -169,27 +215,35 @@ export function nextStep(
 }
 
 export function partsRow(parts: PartDraft[], techName: string): { title: string; line: string } {
-  const { lines, totalCents, businessPaidCents } = partsTotals(parts);
+  const { lines, totalCents, customerCents, businessPaidCents } = partsTotals(parts);
   const onlyTech = lines > 0 && businessPaidCents === 0;
   return {
     title: onlyTech ? t("jobs.close.partsTheyPaid", { name: techName }) : t("jobs.close.parts"),
     line:
       lines === 0
         ? t("jobs.close.optional")
-        : t("jobs.close.partsCount", { count: lines, cost: money(totalCents) }),
+        : customerCents > 0
+          ? t("jobs.close.partsPriced", {
+              count: lines,
+              price: money(customerCents),
+              cost: money(totalCents),
+            })
+          : t("jobs.close.partsCount", { count: lines, cost: money(totalCents) }),
   };
 }
 
 export const partEach = (part: PartDraft, payer: string | null): string => {
-  const price = money(part.eachCents);
-  return payer === null
-    ? t("jobs.close.partEach", { price })
-    : t("jobs.close.partLine", { price, name: payer });
+  const cost = money(part.eachCents);
+  const price = part.customerEachCents
+    ? t("jobs.close.partPriced", { price: money(part.customerEachCents), cost })
+    : t("jobs.close.partEach", { price: cost });
+  return payer === null ? price : t("jobs.close.partLine", { price, name: payer });
 };
 
 /** Under Not paid: what comes later. `techName` null: an owner's own job, with nothing to split. */
-export function laterHint({ amount }: CloseDraft, techName: string | null): string {
-  if (amount.trim() === "") return t("jobs.close.noPriceYet");
+export function laterHint(draft: CloseDraft, techName: string | null): string {
+  // With a fee or a part's price the price can't come later: the form asks for it now (B1008).
+  if (draft.amount.trim() === "" && !priceMissing(draft)) return t("jobs.close.noPriceYet");
   return techName === null
     ? t("jobs.close.closedNotPaidBody")
     : t("jobs.close.shareLater", { name: techName });
@@ -215,6 +269,38 @@ export function taxLines({
   return [
     { key: "tax", label: t("priced.taxRate", { rate }), value: money(taxCents) },
     { key: "total", label: t("jobs.close.customerPays"), value: money(totalCents) },
+  ];
+}
+
+/** The customer's own lines before the close (B1011), as the receipt will say them; null: no fee and no part price. */
+export function customerCard(
+  draft: CloseDraft,
+  { jobName, customerName }: { jobName: string | null; customerName: string | null },
+): DrawerLine[] | null {
+  const before = chargedOf(draft);
+  const rate = taxRateOfText(draft.tax);
+  if (before === null || rate === undefined) return null;
+  const lines = customerLinesOf(correctionCents(draft.amount), {
+    serviceFeeCents: feeCents(draft) ?? 0,
+    parts: draft.parts,
+  });
+  if (!lines) return null;
+  const words = { job: jobName ?? t("newJob.price"), fee: t("jobs.close.feeLine") };
+  const taxCents = taxOf(before as Cents, rate);
+  const name = firstNameOf(customerName);
+  return [
+    ...customerLineRows(lines, words).map(({ key, label, cents }) => ({
+      key,
+      label,
+      value: money(cents),
+    })),
+    ...taxLines({ taxBasisPoints: rate, taxCents }).slice(0, 1),
+    {
+      key: "total",
+      label: name ? t("jobs.close.namePays", { name }) : t("jobs.close.customerPays"),
+      value: money(before + taxCents),
+      tone: "strong",
+    },
   ];
 }
 
@@ -306,7 +392,8 @@ export function closeFailure(code: string | null): CloseFailure {
   if (isNetworkFailure(code)) return failure(t("jobs.close.noAnswer"), true);
   if (code === "rate_limited") return failure(t("jobs.close.tooMany"), true);
   if (isGoneCode(code)) return failure(t("jobs.close.refused"), false);
-  if (code === "validation_failed") return failure(t("jobs.close.badValues"), false);
+  if (code === "validation_failed" || code === "lines_above_amount")
+    return failure(t("jobs.close.badValues"), false);
   if (code === "invoice_paid") return failure(t("jobs.close.invoicePaid"), false);
   return failure(t("jobs.close.other"), true);
 }

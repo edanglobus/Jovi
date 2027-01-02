@@ -6,18 +6,19 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
-import { canSwipe, type DayAct, DayBoard, DayHead, GetStartedCard } from "../../board";
+import { canSwipe, type DayAct, DayBoard, DayHead, GetStartedCard, QuietCard } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { useDayIsReady } from "../../opening";
 import { FindButton } from "../../search";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
-import { OffersToTake, OfferToast, OutboxBar, TakingSwitches, useJobMoves } from "../../tech-job";
+import { NotTaking, OffersToTake, OfferToast, OutboxBar, useJobMoves } from "../../tech-job";
 import { MyThanks } from "../../thanks";
-import { QuietCard } from "../components/QuietCard";
 import { WorkElsewhere } from "../components/WorkElsewhere";
+import { useEmptyTiles } from "../hooks/use-empty-tiles";
 import { useOwnerDay } from "../hooks/use-owner-day";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
 
@@ -28,9 +29,11 @@ export function OwnerDayScreen({
 }) {
   const own = useOwnerDay(signedIn);
   const { days, has, isLoading, isQuiet, name, quiet, shown, tech, welcomes, worksElsewhere } = own;
+  useDayIsReady(!isLoading);
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
+  const { emptyTiles, onEmptyTile } = useEmptyTiles();
   const { move, movingId, view: moveView } = useJobMoves();
   const onAct = (act: DayAct) => ("move" in act ? move(act.move) : setDoingNow(act.startNow));
   // The first board with a job to swipe says it, never two.
@@ -39,10 +42,9 @@ export function OwnerDayScreen({
   // Under the day's numbers; with two businesses, over both.
   const isOneBoard = shown.boards.length === 1;
   const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
-  const quietCard = quiet ? <QuietCard {...quiet} /> : null;
   const thanks = has("thanks") ? <MyThanks timeZone={own.timeZone} /> : null;
   // The mascot stands in the page here, so the picture behind it never has him.
-  useDayOnPage({ jobs: null, hasMascot: isQuiet });
+  useDayOnPage({ jobs: null, hasMascot: isQuiet || emptyTiles.length > 0 });
 
   return (
     <>
@@ -67,11 +69,12 @@ export function OwnerDayScreen({
         )}
         {/* Under the one blue card: what waits on this phone, and what the API refused (B958). */}
         <OutboxBar works={tech.read?.works} jobs={tech.read?.schedule} />
+        <NotTaking rows={own.switches} />
         {moveView}
         <UnfinishedJobs />
         {isOneBoard ? null : offerCards}
-        {isOneBoard ? null : quietCard}
-        {isQuiet ? null : thanks}
+        {quiet && !isOneBoard ? <QuietCard {...quiet} /> : null}
+        {isQuiet || isLoading ? null : thanks}
         {shown.boards.map((read) => (
           <DayBoard
             key={read.businessId}
@@ -82,19 +85,23 @@ export function OwnerDayScreen({
             hint={read.businessId === hinted ? hint : null}
             onSwiped={hint?.onDone}
             movingId={movingId}
+            quiet={isOneBoard ? quiet : null}
+            hasMascot={isOneBoard || (!quiet && emptyTiles[0] === read.businessId)}
+            onEmptyTile={onEmptyTile}
           >
             {isOneBoard ? offerCards : null}
-            {isOneBoard ? quietCard : null}
             {welcomes ? null : <GetStartedCard businessId={read.businessId} />}
           </DayBoard>
         ))}
         {/* What is next comes before what is done. */}
         {isQuiet ? thanks : null}
         {worksElsewhere ? (
-          <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
+          <>
+            <WorkElsewhere tech={tech} isRead={shown.hasNextJobRead} onDoNow={setDoingNow} />
+            {/* Their own old jobs here are in My jobs already. */}
+            <MyScheduleRow earlier={tech.earlier} />
+          </>
         ) : null}
-        {has("waiting") ? <TakingSwitches rows={own.switches} /> : null}
-        {has("schedule") ? <MyScheduleRow earlier={tech.earlier} /> : null}
       </TabScreen>
       <OfferToast rail={shown.offers.rail} />
       <PendingJoin {...join} />

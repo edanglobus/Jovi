@@ -119,6 +119,10 @@ describe("the tech's page", () => {
     });
     expect(page.words()).toContain("Job 1042");
     expect(placeOf("Elm St")).toEqual({ title: "Elm St", rest: undefined });
+    expect(placeOf("דיסייף - Dsafe, Nakhal Poleg Street, Israel")).toEqual({
+      title: "\u200eדיסייף - Dsafe",
+      rest: "\u200eNakhal Poleg Street, Israel",
+    });
     expect(placeOf(", Springfield")).toEqual({ title: ", Springfield", rest: undefined });
   });
 
@@ -172,7 +176,7 @@ describe("the tech's page", () => {
       ["Job", "Lockout"],
       ["Price told", "$160"],
       ["Customer", "Lucy Hale"],
-      ["Time", "Today, 5:15 PM, about 1 hour"],
+      ["Time", "Today, 5:15 PM"],
       ["Address", "14 Park Row, Springfield, NJ 07081"],
       ["Phone", expect.any(String)],
     ]);
@@ -341,6 +345,17 @@ describe("the owner's own job", () => {
     );
   });
 
+  it("Given a fast double press on On my way, then it isn't I'm here too, and later it can be pressed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { page, api } = await openJob(routes());
+    await page.press("On my way");
+    await page.press("I'm here");
+    expect(api.asked("moveJobStatus")).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 700);
+    await page.press("I'm here");
+    expect(api.asked("moveJobStatus")).toHaveLength(2);
+  });
+
   it("Given a job the owner does, then the customer canceled is there to press", async () => {
     const { page } = await openJob(routes());
     await page.press("Customer canceled");
@@ -356,7 +371,7 @@ describe("the owner's own job", () => {
     "Given a %s waits on the phone, then the office's changes wait too",
     async (_what, waiting) => {
       const later = { scheduledAt: at("20:00") };
-      const shown = ["Change", "Do it now", "Close job", "Cancel job"];
+      const shown = ["Change", "Do it now", "Close job", "More"];
       const { page } = await openJob(routes(later));
       expect(shown.filter(page.canPress)).toEqual(shown);
 

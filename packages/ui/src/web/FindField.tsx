@@ -2,17 +2,19 @@
 // in, with the typed part in blue. Arrow keys move, Enter picks, Escape closes the list and nothing else.
 import { type KeyboardEvent, useId, useState } from "react";
 import { cn } from "./cn";
+import { useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { type FindItem, FoundWords } from "./FoundWords";
 import { Icon } from "./Icon";
 import { Input, type InputProps } from "./Input";
 import { FLOAT_SHADOW } from "./layer";
+import { shapePhone } from "./PhoneInput";
 
 export type { FindItem };
 
 export type FindFieldProps = Pick<
   InputProps,
-  "label" | "name" | "placeholder" | "error" | "errorPath" | "autoFocus"
+  "label" | "name" | "placeholder" | "hint" | "error" | "errorPath" | "autoFocus"
 > & {
   value: string;
   onValueChange: (value: string) => void;
@@ -22,6 +24,12 @@ export type FindFieldProps = Pick<
   onPick: (id: string) => void;
   /** Under the items: "2 more. Keep typing to find them." */
   note?: string | undefined;
+  /** One field of a form, not the one search over it: as tall as its neighbors, with no icon. */
+  isPlain?: boolean;
+  /** Writes a US number as 718-555-0142 while it is typed. */
+  isPhone?: boolean;
+  /** Comes with true when the field has the focus, and false when it is left. */
+  onFocusChange?: (hasFocus: boolean) => void;
 };
 
 const MOVES: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
@@ -33,11 +41,16 @@ export function FindField({
   items,
   onPick,
   note,
+  isPlain = false,
+  isPhone = false,
+  onFocusChange,
+  hint,
   error,
   errorPath,
   ...input
 }: FindFieldProps) {
   const id = useId();
+  const look = useFieldLook();
   const [isOpen, setOpen] = useState(false);
   /** null: no arrow key yet. */
   const [moved, setAt] = useState<number | null>(null);
@@ -72,9 +85,8 @@ export function FindField({
     <div className="relative font-sans">
       <Input
         {...input}
-        type="text"
-        size="lg"
-        icon="search"
+        {...(isPhone ? { type: "tel", inputMode: "tel" } : { type: "text" })}
+        {...(!isPlain && { size: "lg", icon: "search" })}
         autoComplete="off"
         role="combobox"
         aria-expanded={isShown}
@@ -82,16 +94,22 @@ export function FindField({
         aria-autocomplete="list"
         aria-activedescendant={active ? `${id}-${active.id}` : undefined}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error || hint ? `${id}-error` : undefined}
         value={value}
         onChange={(event) => {
           setOpen(true);
           setAt(null);
-          onValueChange(event.target.value);
+          onValueChange(isPhone ? shapePhone(event.currentTarget) : event.target.value);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true);
+          onFocusChange?.(true);
+        }}
         onClick={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onBlur={() => {
+          setOpen(false);
+          onFocusChange?.(false);
+        }}
         onKeyDown={onKeyDown}
       />
       <div
@@ -130,7 +148,9 @@ export function FindField({
         </div>
         {note ? <p className="m-0 px-4 py-2 text-body-small text-text-tertiary">{note}</p> : null}
       </div>
-      <FieldLine id={`${id}-error`} hint={undefined} error={error} errorPath={errorPath} />
+      <div className={cn(look.under, "empty:hidden")}>
+        <FieldLine id={`${id}-error`} hint={hint} error={error} errorPath={errorPath} />
+      </div>
     </div>
   );
 }

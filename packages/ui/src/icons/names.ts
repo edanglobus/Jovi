@@ -12,6 +12,7 @@ export const ICONS = {
   "user-plus": { lucide: "user-plus" },
   user: { lucide: "user" },
   wallet: { lucide: "wallet" },
+  receipt: { lucide: "receipt-text" },
   chart: { lucide: "chart-column" },
   settings: { lucide: "settings" },
   "chevron-back": { lucide: "chevron-left", mirror: true },
@@ -32,6 +33,7 @@ export const ICONS = {
   bookmark: { lucide: "bookmark" },
   undo: { lucide: "undo-2", mirror: true },
   more: { lucide: "ellipsis" },
+  "more-vertical": { lucide: "ellipsis-vertical" },
   briefcase: { lucide: "briefcase" },
   menu: { lucide: "menu" },
   message: { lucide: "message-square" },
@@ -45,6 +47,8 @@ export const ICONS = {
   link: { lucide: "link" },
   clock: { lucide: "clock" },
   copy: { lucide: "copy" },
+  pencil: { lucide: "pencil" },
+  swap: { lucide: "arrow-left-right" },
 } as const satisfies Record<string, { lucide: string; mirror?: true }>;
 
 export type IconName = keyof typeof ICONS;

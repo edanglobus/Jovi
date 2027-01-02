@@ -541,16 +541,6 @@
 }
 
 /* The invite: its picture shows the message, so from 900 px the form's own is only for screen readers. */
-.setup-invite {
-  container-type: inline-size;
-}
-
-@container (width >= 420px) {
-  .setup-invite > * {
-    --share-choices: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (width >= 900px) {
   .setup-invite .invite-message {
     position: absolute;
@@ -739,8 +729,7 @@
 
 [data-new-look="on"] .setup-add-price {
   grid-column: 3;
-  font-size: 14px;
-  color: var(--color-text-link);
+  justify-self: start;
 }
 
 [data-new-look="on"] .setup-usual button {
@@ -793,8 +782,12 @@
   color: var(--color-text-secondary);
 }
 
+/* As the phone's own button beside a row. */
 .setup-phone-answer b {
-  font-size: 16px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--color-text-link);
+  color: var(--color-text-primary);
 }

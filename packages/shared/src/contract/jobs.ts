@@ -16,6 +16,7 @@ import { estimateLimits, taxBasisPoints } from "./estimates";
 import { passedJobRefusal } from "./passed-job-refusal";
 import { receiptSchema } from "./receipts";
 import { defineRoute, pageOf, pageQuerySchema } from "./route";
+import { MAX_SAVED_FILTERS } from "./saved-filters";
 import { cleanLine, linesInput, searchInput } from "./text-inputs";
 
 export const jobTypeSchema = z.object({
@@ -449,7 +450,28 @@ export const partLineSchema = z.object({
   quantity: z.int().min(1).max(999),
   costCents: closeCents.describe("Cents for the whole line"),
   paidBy: z.enum(moneyParties),
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  customerCents: closeCents
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "What the customer pays for the whole line, inside amountCents: its own line on the receipt and the invoice. Null or left out: inside the price, and no customer document names the part",
+    ),
 });
+/** What the customer pays, line by line, as the receipt says it: never a part's cost or who paid it. */
+export const customerLinesSchema = z.object({
+  jobCents: z.int().describe("The job's own line: amountCents less the fee and the parts here"),
+  serviceFeeCents: z.int().describe("0: no fee"),
+  parts: z.array(z.object({ name: z.string(), quantity: z.int(), customerCents: z.int() })),
+});
+export type CustomerLines = z.infer<typeof customerLinesSchema>;
+const customerLines = customerLinesSchema
+  .nullable()
+  .optional()
+  .describe(
+    "Null: no fee and no customer price, or a later amount too low to hold them; the receipt says one line. Left out by an API from before it",
+  );
 export type PartLine = z.infer<typeof partLineSchema>;
 /** A part a close takes in. Answers keep `partLineSchema` (see text-inputs.ts). */
 export const partLineInput = partLineSchema.extend({
@@ -486,6 +508,7 @@ export const closeSchema = z.object({
       ...taxOnAmount,
       parts: z.array(partLineSchema),
       partsCents: z.int(),
+      customerLines,
       paymentMethod: z.enum(paymentMethods),
       paidTo: z.enum(moneyParties),
       techPercent: z.int(),
@@ -532,6 +555,28 @@ export const removeNextTimeNote = defineRoute({
   response: { status: 204 },
   errors: [
     { status: 404, code: "not_found", when: "No such note, or it is not the caller's to remove" },
+  ],
+});
+
+// Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050). Apart from the close, which never waits for it.
+export const setJobSource = defineRoute({
+  id: "setJobSource",
+  method: "put",
+  path: "/v1/jobs/{jobId}/source",
+  tag: "jobs",
+  summary:
+    "Set where the customer of a job came from, in any state of the job, also closed; null clears it. The job's own tech, or who sees every job. Nothing else changes and nobody is told. Sending it again answers the same",
+  access: "job.close",
+  params: z.object({ jobId: z.uuid() }),
+  body: z.object({ businessId: z.uuid(), leadSource: z.enum(leadSources).nullable() }),
+  response: { status: 204 },
+  errors: [
+    {
+      status: 404,
+      code: "not_found",
+      when: "No such job in this business, not the caller's, or a job from a file",
+    },
+    passedJobRefusal,
   ],
 });
 
@@ -632,6 +677,12 @@ const doneExtras = {
       "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null or 0 is no tax",
     ),
   parts: z.array(partLineInput).max(50).default([]),
+  serviceFeeCents: closeCents
+    .min(1)
+    .optional()
+    .describe(
+      "A service fee, inside amountCents: its own line for the customer, split like the rest",
+    ),
   confirmPartsAboveAmount: z
     .boolean()
     .default(false)
@@ -682,7 +733,9 @@ export const closeJob = defineRoute({
         ),
       amountCents: closeCents
         .optional()
-        .describe("The price before tax, in cents. Leave out when there is no price yet"),
+        .describe(
+          "The price before tax, in cents. Leave out when there is no price yet, then with no fee and no customerCents",
+        ),
       ...doneExtras,
     }),
     z.object({
@@ -709,6 +762,11 @@ export const closeJob = defineRoute({
       status: 409,
       code: "invoice_paid",
       when: "A not paid close of a job whose invoice is marked paid: close it as done instead",
+    },
+    {
+      status: 409,
+      code: "lines_above_amount",
+      when: "serviceFeeCents and the parts' customerCents together are more than amountCents, or amountCents is left out",
     },
     {
       status: 409,
@@ -1399,7 +1457,17 @@ export const getJobWork = defineRoute({
     status: 200,
     schema: z.object({
       job: jobSchema,
-      jobType: z.object({ name: z.string(), icon: z.string() }),
+      jobType: z.object({
+        name: z.string(),
+        icon: z.string(),
+        // Spec: agent-os/specs/2027-01-02-0805-length-only-when-set (B1024)
+        durationMinutes: z
+          .int()
+          .optional()
+          .describe(
+            "The type's usual length. The job's own length is said only when it differs. Missing in a copy saved by an older app",
+          ),
+      }),
       customFieldList: customFieldListSchema,
       // Spec: agent-os/specs/2026-12-25-1900-owner-sees-added-by (B601)
       isOwnNote: z
@@ -1709,6 +1777,17 @@ export const jobMoneySchema = z.object({
   businessPercent: z.int().describe("100 less techPercent, so the phone does no percent math"),
   techName: z.string().nullable().describe("null when the tech is not a member now"),
   businessName: z.string(),
+  customerLines,
+  parts: z
+    .array(partLineSchema)
+    .optional()
+    .describe("Each part with its cost, who paid it and what the customer paid for it"),
+  partsAboveCostCents: z
+    .int()
+    .optional()
+    .describe(
+      "What the parts with a customer price sold for above their cost; below zero: for less",
+    ),
   partsByTechCents: z.int().describe("Part lines the tech paid; 0 when none"),
   partsByBusinessCents: z.int().describe("Part lines the business paid; 0 when none"),
   techCutCents: z
@@ -1941,6 +2020,19 @@ const boardSchema = z.object({
         .describe(
           "revenueCents without the jobs whose invoice still waits. Null without job.close. Left out by an API from before B923",
         ),
+      paidBeforeTaxCents: z
+        .int()
+        .nullable()
+        .optional()
+        .describe("paidCents without the tax. Null without job.close. Left out by an older API"),
+      booked: z
+        .object({
+          withTaxCents: z.int().describe("Quoted prices with each job's own tax"),
+          beforeTaxCents: z.int().describe("Quoted prices before tax"),
+          noPrice: z.int().min(0).describe("Jobs among them with no price yet"),
+        })
+        .optional()
+        .describe("Only the jobs not finished yet (B1004). Left out by an older API"),
       techsOweCents: z
         .int()
         .nullable()
@@ -1950,6 +2042,13 @@ const boardSchema = z.object({
         .nullable()
         .describe(
           "What is left for the business of today's jobs, after the techs' part and the parts, before tax: done ones as closed, open ones by their price and the percent the close would use now; a job with no price counts 0. Below zero when parts cost more. Null as techsOweCents, and from an older API",
+        ),
+      leftWithTaxCents: z
+        .int()
+        .nullable()
+        .optional()
+        .describe(
+          "leftCents with the tax on top of the same jobs, less the part a tech gets of it (B1004). Null as leftCents, left out by an older API",
         ),
     })
     .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
@@ -2579,9 +2678,6 @@ export type JobsTablePage = z.infer<typeof searchJobsTable.response.schema>;
 
 // Spec: agent-os/specs/2026-12-15-1025-search-extras (B153). Saved filters are the caller's own
 // records in one business (product spec F10: "Saved filters ... data per business").
-/** Most saved filter sets one person keeps in one business. */
-export const MAX_SAVED_FILTERS = 20;
-
 /** Date picks of the filter sheet, kept relative so a saved set still means "this week" later. */
 export const savedDateRanges = ["this_week", "this_month", "last_month"] as const;
 
@@ -2778,6 +2874,7 @@ export const jobRoutes = [
   editJob,
   getJobWork,
   removeNextTimeNote,
+  setJobSource,
   giveThanks,
   listMyThanks,
   markThanksSeen,

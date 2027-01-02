@@ -146,25 +146,25 @@ describe("Job types screen", () => {
     ]);
   });
 
-  it('Given "AC service call" with no percent, when its row shows, then it reads "AC service call" over `$150–$250, tech\'s own share`', () => {
+  it('Given "AC service call" with no percent, when its row shows, then it reads "AC service call" over `$150 to $250, tech\'s own share`', () => {
     const view = jobTypesView(loaded());
 
     expect(rowsOf(view)[0]).toMatchObject({
       name: "AC service call",
-      line: "$150–$250",
+      line: "$150 to $250",
     });
   });
 
-  it('Given "Water heater repair" at 40%, when its row shows, then it reads `$180–$1,100, tech share 40%`', () => {
+  it('Given "Water heater repair" at 40%, when its row shows, then it reads `$180 to $1,100, tech share 40%`', () => {
     const view = jobTypesView(loaded());
 
-    expect(rowsOf(view)[1]?.line).toBe("$180–$1,100, tech share 40%");
+    expect(rowsOf(view)[1]?.line).toBe("$180 to $1,100, tech share 40%");
   });
 
   it("Given a type at 0%, when its row shows, then it reads `tech share 0%` (0 is a percent, only null is each tech's own)", () => {
     const view = jobTypesView(loaded([{ jobTypeId: AC, name: "AC service call", techPercent: 0 }]));
 
-    expect(rowsOf(view)[0]?.line).toBe("$150–$250, tech share 0%");
+    expect(rowsOf(view)[0]?.line).toBe("$150 to $250, tech share 0%");
   });
 
   it("Given a type with no price range, or not in the job types answer, when its row shows, then only its own share stands under the name, or nothing", () => {
@@ -176,7 +176,7 @@ describe("Job types screen", () => {
   });
 
   // Spec: agent-os/specs/2026-12-26-1635-phone-job-types-edit (B582), "The list".
-  it('Given prices of $150 and $250, then "$150–$250"; only a lowest, "From $120"; only a highest, "Up to $250"; both $120, "$120"; none, no line', () => {
+  it('Given prices of $150 and $250, then "$150 to $250"; only a lowest, "From $120"; only a highest, "Up to $250"; both $120, "$120"; none, no line', () => {
     const lineFor = (min: number | null, max: number | null) =>
       rowsOf(jobTypesView(loaded(percents, [jobType(AC, "AC service call", min, max)])))[0]?.line;
 
@@ -188,7 +188,7 @@ describe("Job types screen", () => {
       lineFor(null, null),
     ];
 
-    expect(lines).toEqual(["$150–$250", "From $120", "Up to $250", "$120", null]);
+    expect(lines).toEqual(["$150 to $250", "From $120", "Up to $250", "$120", null]);
   });
 
   it("Given the reads are loading, fail, or the phone is offline, when the screen shows, then the loading, error with retry, or offline state card shows, and retry asks both reads again", async () => {

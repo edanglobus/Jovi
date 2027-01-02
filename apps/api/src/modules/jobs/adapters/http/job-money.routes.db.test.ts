@@ -124,12 +124,22 @@ async function arrivedJob(s: Shop) {
 
 interface Close {
   amountCents: number;
-  parts?: { name: string; quantity: number; costCents: number; paidBy: "tech" | "business" }[];
+  parts?: {
+    name: string;
+    quantity: number;
+    costCents: number;
+    paidBy: "tech" | "business";
+    customerCents?: number;
+  }[];
+  serviceFeeCents?: number;
   paymentMethod?: "cash" | "card";
 }
 
 /** Dani closes the job done. */
-async function doneJob(s: Shop, { amountCents, parts = [], paymentMethod = "cash" }: Close) {
+async function doneJob(
+  s: Shop,
+  { amountCents, parts = [], paymentMethod = "cash", serviceFeeCents }: Close,
+) {
   const jobId = await arrivedJob(s);
   const closed = await post(
     s.dani.app,
@@ -140,6 +150,7 @@ async function doneJob(s: Shop, { amountCents, parts = [], paymentMethod = "cash
       result: "done",
       amountCents,
       parts,
+      serviceFeeCents,
       paymentMethod,
       confirmPartsAboveAmount: true,
     },
@@ -204,6 +215,28 @@ async function officePerson(s: Shop, key: string, actions: string[]): Promise<Pe
 }
 
 describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  it("Given a $135 job closed with a $49 fee and a $75 deadbolt that cost $40, when the owner asks for its money, then it has the customer's lines, the part with its cost, and $35 above the cost", async () => {
+    const s = await shop();
+    const deadbolt = { ...byTech(4000), name: "Deadbolt", customerCents: 7500 };
+    const jobId = await doneJob(s, {
+      amountCents: 25900,
+      serviceFeeCents: 4900,
+      parts: [deadbolt, byBusiness(1000)],
+    });
+
+    expect(await moneyOf(await money(s, s.olive, jobId))).toMatchObject({
+      amountCents: 25900,
+      customerLines: {
+        jobCents: 13500,
+        serviceFeeCents: 4900,
+        parts: [{ name: "Deadbolt", quantity: 1, customerCents: 7500 }],
+      },
+      parts: [deadbolt, { ...byBusiness(1000), customerCents: null }],
+      partsAboveCostCents: 3500,
+    });
+  });
+
   it("Given a done job of $150, parts $25 paid by the tech, cash, tech percent 35%, when the owner asks for its money, then the answer is 200 with amount 15000, `cash`, paid to `tech`, percent 35, the tech's and the business's names, parts by tech 2500, parts by business 0, tech cut 4375 and business cut 8125", async () => {
     const s = await shop();
     const jobId = await doneJob(s, { amountCents: 15000, parts: [byTech(2500)] });
@@ -218,6 +251,9 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
       businessPercent: 65,
       techName: "Dani",
       businessName: "Bright Home",
+      customerLines: null,
+      parts: [{ ...byTech(2500), customerCents: null }],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       partsByBusinessCents: 0,
       techCutCents: 4375,
@@ -260,6 +296,12 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
     const response = await money(s, s.olive, jobId);
 
     expect(await moneyOf(response)).toMatchObject({
+      customerLines: null,
+      parts: [
+        { ...byTech(2500), customerCents: null },
+        { ...byBusiness(1000), customerCents: null },
+      ],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       partsByBusinessCents: 1000,
       techCutCents: (shares?.tech ?? Number.NaN) - 2500,
@@ -293,6 +335,9 @@ describe("GET /v1/jobs/{jobId}/money against the real database (B316)", () => {
 
     expect(await moneyOf(response)).toMatchObject({
       amountCents: 20000,
+      customerLines: null,
+      parts: [{ ...byTech(2500), customerCents: null }],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       techCutCents: 6125,
       businessCutCents: 11375,
@@ -478,6 +523,9 @@ describe("GET /v1/jobs/{jobId}/money receiptSentAt against the real database (B3
 
     expect(answer).toMatchObject({
       amountCents: 15000,
+      customerLines: null,
+      parts: [{ ...byTech(2500), customerCents: null }],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       techCutCents: 4375,
       businessCutCents: 8125,
@@ -502,6 +550,9 @@ describe("GET /v1/jobs/{jobId}/money receiptSentAt against the real database (B3
       businessPercent: 65,
       techName: "Dani",
       businessName: "Bright Home",
+      customerLines: null,
+      parts: [{ ...byTech(2500), customerCents: null }],
+      partsAboveCostCents: 0,
       partsByTechCents: 2500,
       partsByBusinessCents: 0,
       techCutCents: 4375,

@@ -258,13 +258,7 @@ export const jobTitle = (job: Pick<JobListItem, "number" | "jobType">): string =
 
 /** "Dec 15, 9:30 PM" in the business time zone, whatever the browser's. */
 export const shortDateTime = (at: string, timeZone: string): string =>
-  new Intl.DateTimeFormat(DEFAULT_LOCALE, {
-    timeZone,
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(at));
+  formatDate(at, { locale: DEFAULT_LOCALE, timeZone, show: "monthDayTime" });
 
 const isToday = (at: string, timeZone: string, now: Date): boolean =>
   businessClock(new Date(at), timeZone).day === businessClock(now, timeZone).day;

@@ -79,6 +79,7 @@ const dark: Colors = {
   "border/default": "#2A3A4F",
   "border/strong": "#45566D",
   "border/brand": "#4F7BD9",
+  "border/focus": "#5086EE",
   "action/primary": "#8DB3FF",
   "action/primary-hover": "#A9C6FF",
   "action/destructive": "#FF9A90",
@@ -96,6 +97,7 @@ const dark: Colors = {
   "status/info-bg": "#1C3358",
   "fg/brand": "#8DB3FF",
   "fg/icon": "#93A0B2",
+  "fg/live": "#5FD3A0",
   "chart/card-tint": "#182C4D",
   "chart/kept": "#3A69C8",
   "chart/light": "#2B4C8C",
@@ -221,6 +223,7 @@ function expected(look: Look, background: Background): Colors {
           ...light,
           "text/on-mascot": "#0E1B2B",
           "bg/card": "#FFFFFF",
+          "fg/live": "#12A36E",
           ...stepsOf("light"),
           ...day,
         };

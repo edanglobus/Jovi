@@ -62,7 +62,7 @@ export { ContextMenu, type ContextMenuProps } from "./ContextMenu";
 export { cn } from "./cn";
 export { DataTable } from "./DataTable";
 export { DataTableText, type DataTableTextProps } from "./DataTableText";
-export { DatePicker, type DatePickerProps } from "./DatePicker";
+export { DatePicker, type DatePickerProps, MonthPick, type MonthPickProps } from "./DatePicker";
 export { DateStepper, type DateStepperProps } from "./DateStepper";
 export { DayCard, type DayCardProps } from "./DayCard";
 export { DayHours, type DayHoursJob, type DayHoursProps, type DayHoursSpot } from "./DayHours";
@@ -132,14 +132,32 @@ export { EmptyNote, type EmptyNoteProps } from "./EmptyNote";
 export { EmptyRow, type EmptyRowProps } from "./EmptyRow";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { FieldCard } from "./FieldCard";
+export {
+  CountRow,
+  type CountRowProps,
+  FieldGroup,
+  IconField,
+  OpenRow,
+  type OpenRowProps,
+  SideGroup,
+  SwitchRow,
+  type SwitchRowProps,
+} from "./FieldGroup";
 export { type FilterChip, FilterChips, type FilterChipsProps } from "./FilterChips";
-export { type FilterChoice, FilterFloat, FilterList } from "./FilterFloat";
+export {
+  type FilterChoice,
+  FilterColumn,
+  FilterFloat,
+  FilterList,
+  FilterRange,
+} from "./FilterFloat";
 export { FilterPills, type FilterPillsProps } from "./FilterPills";
 export { FindBox, type FindBoxGroup, type FindBoxItem, type FindBoxProps } from "./FindBox";
 export { FindField, type FindFieldProps, type FindItem } from "./FindField";
+export { FloatPanel, type FloatPanelProps } from "./FloatPanel";
 export { FormNote, type FormNoteProps } from "./FormNote";
 export { FormPage, type FormPageProps } from "./FormPage";
-export { FormCard, FormCardRow, FormSides, FormSideTitle, FormWarning } from "./FormSides";
+export { FormColumn, FormSideTitle, FormWarning } from "./FormSides";
 export { GroupCard, type GroupCardProps } from "./GroupCard";
 export { HeatGrid, type HeatGridProps, HeatLegend, type HeatLegendProps } from "./HeatGrid";
 export { HourLines, type HourLinesProps } from "./HourLines";
@@ -160,6 +178,7 @@ export { ListRow, type ListRowProps, type ListRowTone } from "./ListRow";
 export { Logo, type LogoProps } from "./Logo";
 export { LogoLine, type LogoLineProps } from "./LogoLine";
 export { LogoPanel, type LogoPanelProps } from "./LogoPanel";
+export { FLOAT_SHADOW } from "./layer";
 export { MatchList, type MatchListProps } from "./MatchList";
 export { Menu, type MenuItem, type MenuProps } from "./Menu";
 export { NavButton, NavItem, type NavItemProps } from "./NavItem";
@@ -211,6 +230,7 @@ export {
   type RankTableProps,
   type RankTableRow,
 } from "./RankTable";
+export { RowButton, type RowButtonProps } from "./RowButton";
 export { RunningChart, type RunningChartLine, type RunningChartProps } from "./RunningChart";
 export { ScenePanel, type ScenePanelProps } from "./ScenePanel";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
@@ -240,5 +260,6 @@ export { TextLink, type TextLinkProps } from "./TextLink";
 export { TextPage, type TextPageProps } from "./TextPage";
 export { type ToastInput, ToastProvider, type ToastProviderProps, useToast } from "./Toast";
 export { Tooltip, type TooltipProps } from "./Tooltip";
+export { TurnWheel, type WheelColumn } from "./TurnWheel";
 export { useMedia } from "./use-media";
 export { WeekStrip, type WeekStripDay, type WeekStripProps } from "./WeekStrip";

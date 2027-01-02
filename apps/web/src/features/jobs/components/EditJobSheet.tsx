@@ -188,7 +188,7 @@ function Rest({ edit }: { edit: EditJobView }) {
         <One field="notes">
           <Textarea
             name="notes"
-            label={t("newJob.beforeYouGoIn")}
+            label={t("jobs.edit.beforeYouGoIn")}
             placeholder={t("jobs.edit.notes.placeholder")}
             value={notes}
             onChange={({ target }) => edit.onExtras({ notes: target.value }, "notes")}

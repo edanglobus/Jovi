@@ -1,13 +1,16 @@
-import { PictureChoices, type PictureChoicesProps } from "@jovi/ui/web";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import "../appearance.css";
 
-/** A card of Settings > Appearance (design/v4/backgrounds/web-appearance): its title, a line, pictures. */
-export function ChoiceCard<T extends string>({
+/** A card of Settings > Appearance (design/v4/backgrounds/web-appearance): its title, a line, its `PictureChoices`. */
+export function ChoiceCard({
   title,
   line,
-  ...pictures
-}: { title: string; line: string } & Omit<PictureChoicesProps<T>, "label">) {
+  children,
+}: {
+  title: string;
+  line: string;
+  children: ReactNode;
+}) {
   const titleId = useId();
   return (
     <section className="appearance-card" aria-labelledby={titleId}>
@@ -15,7 +18,7 @@ export function ChoiceCard<T extends string>({
         <h2 id={titleId}>{title}</h2>
         <p>{line}</p>
       </div>
-      <PictureChoices label={title} {...pictures} />
+      {children}
     </section>
   );
 }

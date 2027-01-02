@@ -7,11 +7,14 @@ import {
   businessClock,
   type Cents,
   type CustomerListItem,
+  type CustomerMix,
   type CustomerSearch,
   type CustomerSearchPage,
   customerListName,
+  DEFAULT_CUSTOMER_ORDER,
   DEFAULT_LOCALE,
   formatMoney,
+  isCustomerFiltered,
   isJobOpen,
   type JobListItem,
   type JobSearch,
@@ -49,11 +52,13 @@ export const searchBody = (ask: {
   businessId: string;
   q: string | undefined;
   cursor: string | undefined;
+  mix?: CustomerMix;
 }): CustomerSearch => ({
   businessId: ask.businessId,
   limit: CUSTOMERS_PAGE_SIZE,
-  // As the phone: an import saves customers of years ago last.
-  order: "last_job",
+  // By the last job first, as the phone: an import saves customers of years ago last.
+  order: ask.mix?.order ?? DEFAULT_CUSTOMER_ORDER,
+  ...(ask.mix && isCustomerFiltered(ask.mix.filters) && { filters: ask.mix.filters }),
   ...(ask.q && { q: ask.q }),
   ...(ask.cursor && { cursor: ask.cursor }),
 });

@@ -1,11 +1,13 @@
-// One address search on the New job form (B82): waits for typing to stop, keeps one session
-// token per search (Google bills a search and its pick as one), drops late answers. Plain TS so
+// One address search on the New job form (B82): asks while the person types (B1023), keeps one session
+// token per search (Google bills a search and its pick as one), never goes back to an older answer. Plain TS so
 // it is tested without React; hooks/use-address-suggestions.ts wraps it.
 import {
   type AddressSuggestion,
+  type AddressTrouble,
   ApiFailure,
+  addressAskWait,
   addressLanguage,
-  addressSearchOffError,
+  addressTroubleOf,
   keepsPick,
   pickedAddress,
   placeSearchText,
@@ -13,8 +15,6 @@ import {
   withUnit,
 } from "@jovi/shared";
 import type { AddressRow } from "./address-suggest";
-
-export const ADDRESS_TYPING_WAIT_MS = 300;
 
 export type AddressPick = { street: string; placeId: string | null };
 
@@ -29,16 +29,26 @@ export interface AddressSearchDeps {
   newSessionToken(): string;
   /** The latest suggestions; [] hides the list. */
   onSuggestions(list: AddressSuggestion[]): void;
-  /** After each answer: address search is off for now, so the field says to type it all (B678). */
-  onSearchOff(isOff: boolean): void;
+  /** After each answer: why there are no rows, which the field says (B678, B1005). */
+  onTrouble(trouble: AddressTrouble | null): void;
 }
+
+const troubleOf = (list: AddressSuggestion[]): AddressTrouble | null =>
+  list.length === 0 ? "none" : null;
 
 export function createAddressSearch(deps: AddressSearchDeps) {
   let typed = "";
   let sessionToken: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // Each ask gets a number; only the newest one may show its answer.
-  let latest = 0;
+  // Each ask gets a number: an answer shows unless a newer one did.
+  let lastAsk = 0;
+  let seen = 0;
+  let lastText: string | null = null;
+  let pace: { at: number; asks: number } | null = null;
+  /** What the field waits for now; null when there is nothing to search. */
+  let wanted: string | null = null;
+  /** Goes up with each key and pick, so a full address that comes late writes over nothing. */
+  let edits = 0;
   /** The picked suggestion's text: with an apt added after it, there is nothing to search. */
   let picked: string | null = null;
   /** Answers by what was asked, so a deleted letter asks, and pays, nothing. */
@@ -50,27 +60,37 @@ export function createAddressSearch(deps: AddressSearchDeps) {
   };
   const stop = () => {
     clearTimeout(timer);
-    latest += 1;
+    edits += 1;
+    wanted = null;
+    seen = lastAsk;
   };
 
-  const show = (list: AddressSuggestion[], isOff = false) => {
+  const show = (list: AddressSuggestion[], trouble: AddressTrouble | null = null) => {
     deps.onSuggestions(list);
-    deps.onSearchOff(isOff);
+    deps.onTrouble(trouble);
   };
 
   async function ask(text: string) {
-    const mine = ++latest;
+    const mine = ++lastAsk;
+    pace = { at: Date.now(), asks: (pace?.asks ?? 0) + 1 };
+    lastText = text;
     let list: AddressSuggestion[];
-    let isOff = false;
+    let trouble: AddressTrouble | null;
     try {
       list = await deps.suggest({ text, sessionToken: token() });
       kept.set(text, list);
+      trouble = troubleOf(list);
     } catch (error) {
       // 503, 429 or offline: no list; what was typed stays and can be sent as is.
       list = [];
-      isOff = error instanceof ApiFailure && error.code === addressSearchOffError.code;
+      // Failed, so the same text may be asked again.
+      if (text === lastText) lastText = null;
+      trouble = addressTroubleOf(error instanceof ApiFailure ? error.code : null);
     }
-    if (mine === latest) show(list, isOff);
+    // Rows for fewer letters show while the person types on; only the newest text says why there are none.
+    if (mine <= seen || (text !== wanted && list.length === 0)) return;
+    seen = mine;
+    show(list, trouble);
   }
 
   return {
@@ -79,19 +99,25 @@ export function createAddressSearch(deps: AddressSearchDeps) {
     },
     type(text: string) {
       typed = text;
-      stop();
+      clearTimeout(timer);
+      edits += 1;
       if (picked !== null && !keepsPick(picked, text)) picked = null;
       const asked = picked === null ? placeSearchText(withoutUnit(text).address) : undefined;
       if (asked === undefined) {
+        stop();
         show([]);
         return;
       }
       const known = kept.get(asked);
       if (known) {
-        show(known);
+        stop();
+        show(known, troubleOf(known));
         return;
       }
-      timer = setTimeout(() => void ask(asked), ADDRESS_TYPING_WAIT_MS);
+      wanted = asked;
+      // A key that changes nothing, such as a space, does not ask again what is on its way.
+      if (asked === lastText && lastAsk > seen) return;
+      timer = setTimeout(() => void ask(asked), addressAskWait(pace, Date.now()));
     },
     /**
      * Fills in the picked row at once, with its placeId (null for a saved address), so a Save right after
@@ -101,7 +127,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
      */
     async pick(row: AddressRow, fill: (pick: AddressPick) => void): Promise<void> {
       stop();
-      const mine = latest;
+      const mine = edits;
       const found = row.kind === "suggestion" ? pickedAddress(typed, row) : null;
       // Not whole: Google knows the street only, and its middle is not where the house is.
       const placeId = row.kind === "suggestion" && found?.isWhole ? row.placeId : null;
@@ -114,6 +140,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
       show([]);
       const endedToken = token();
       sessionToken = null;
+      pace = null;
       kept.clear();
       if (placeId === null) return;
       const full = await deps
@@ -123,7 +150,7 @@ export function createAddressSearch(deps: AddressSearchDeps) {
           ...(addressLanguage(typed) === "he" && { language: "he" }),
         })
         .catch(() => null);
-      if (full && mine === latest) fillIn(withUnit(full.text, found?.unit ?? ""));
+      if (full && mine === edits) fillIn(withUnit(full.text, found?.unit ?? ""));
     },
     /** Stops a waiting ask, e.g. when the screen closes. */
     stop,

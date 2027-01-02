@@ -1,7 +1,7 @@
 // An open job's tech share in the panel's Money part (B296, B374), the "Tech share for this job"
 // card (design jobs-job-drawer-tech-share-row-change, Figma 223:11916) and the footer's Cancel and
 // Save share while it is open.
-import { Button, type DrawerFact, TextLink } from "@jovi/ui/web";
+import { Button, type DrawerFact, RowButton, TextLink } from "@jovi/ui/web";
 import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef } from "react";
 import { t } from "../../../i18n";
 import { muted, OffReason, PercentStepper, text } from "../../ui";
@@ -33,10 +33,10 @@ export function shareFact(
     value: (
       <span
         ref={changeRef}
-        style={{ display: "inline-flex", gap: "var(--space-md)", alignItems: "baseline" }}
+        style={{ display: "inline-flex", gap: "var(--space-md)", alignItems: "center" }}
       >
         {t("jobs.money.percent", { percent: row.percent })}{" "}
-        {onChange ? <TextLink onClick={onChange}>{t("jobs.money.change")}</TextLink> : null}
+        {onChange ? <RowButton onClick={onChange}>{t("jobs.money.change")}</RowButton> : null}
       </span>
     ),
   };

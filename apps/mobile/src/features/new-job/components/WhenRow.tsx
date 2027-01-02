@@ -1,7 +1,7 @@
 // When: Now, a time later today, or a day and a time, in the business time zone (../when.ts). Both later
 // choices open the phone's own picker, and When changes only once a time is picked.
 import { type When, whenChoices } from "@jovi/shared";
-import { Button, FormNote, GroupCard, ListRow, Segmented, space } from "@jovi/ui";
+import { Button, FormNote, GroupCard, ListRow, RowButton, Segmented, space } from "@jovi/ui";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { type TextKey, t } from "../../../i18n";
@@ -61,11 +61,7 @@ export function WhenRow({
             businessTimeZone: zone.timeZone ?? draft.pickedZone ?? undefined,
             deviceTimeZone: deviceTimeZone(),
           })}
-          end={
-            <Button variant="tertiary" size="sm" onPress={() => open(when)}>
-              {t(changeLabel)}
-            </Button>
-          }
+          end={<RowButton onPress={() => open(when)}>{t(changeLabel)}</RowButton>}
         />
       ) : null}
     </GroupCard>

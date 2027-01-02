@@ -1,7 +1,6 @@
 // The tech share: business default, or a whole percent only for this tech with − and + (F4). Moved
 // down from the tech panel for the invite form (B479).
 import { type ReactNode, useId } from "react";
-import { t } from "../../i18n";
 import { PercentStepper } from "./PercentStepper";
 import type { ShareChoice } from "./share-choice";
 
@@ -36,8 +35,10 @@ function Choice({
 }
 
 export type ShareChoicesProps = {
-  /** Whose own share: "Only for Luis". */
-  name: string;
+  /** One white card with a line between the two, on the gray of a form. */
+  isCard?: boolean;
+  defaultTitle: string;
+  customTitle: string;
   choice: ShareChoice | null;
   defaultLine: string | null;
   customLine: string;
@@ -48,7 +49,9 @@ export type ShareChoicesProps = {
 };
 
 export function ShareChoices({
-  name,
+  isCard = false,
+  defaultTitle,
+  customTitle,
   choice,
   defaultLine,
   customLine,
@@ -61,13 +64,13 @@ export function ShareChoices({
   const group = useId();
   const custom = choice?.kind === "custom" ? choice.percent : null;
   return (
-    <div className="share-choices">
+    <div className="share-choices" data-card={isCard || undefined}>
       <Choice
         group={group}
         picked={choice?.kind === "default"}
         disabled={disabled}
         onPick={onPickDefault}
-        title={t("team.member.default")}
+        title={defaultTitle}
         line={defaultLine}
       />
       <Choice
@@ -75,7 +78,7 @@ export function ShareChoices({
         picked={custom !== null}
         disabled={disabled}
         onPick={onPickCustom}
-        title={t("team.member.custom", { name })}
+        title={customTitle}
         line={customLine}
       >
         {custom === null ? null : (

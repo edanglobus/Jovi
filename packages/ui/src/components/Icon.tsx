@@ -3,6 +3,7 @@
 // package root would ship every Lucide icon.
 import type { LucideIcon } from "lucide-react-native";
 import AirVent from "lucide-react-native/icons/air-vent";
+import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import ArrowUpRight from "lucide-react-native/icons/arrow-up-right";
 import Bell from "lucide-react-native/icons/bell";
 import Bookmark from "lucide-react-native/icons/bookmark";
@@ -22,6 +23,7 @@ import Copy from "lucide-react-native/icons/copy";
 import Download from "lucide-react-native/icons/download";
 import Droplets from "lucide-react-native/icons/droplets";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
+import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Fan from "lucide-react-native/icons/fan";
 import Faucet from "lucide-react-native/icons/faucet";
 import Flame from "lucide-react-native/icons/flame";
@@ -36,21 +38,25 @@ import ListChecks from "lucide-react-native/icons/list-checks";
 import Lock from "lucide-react-native/icons/lock";
 import Mail from "lucide-react-native/icons/mail";
 import MapPin from "lucide-react-native/icons/map-pin";
+import Megaphone from "lucide-react-native/icons/megaphone";
 import Menu from "lucide-react-native/icons/menu";
 import MessageCircle from "lucide-react-native/icons/message-circle";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import Microwave from "lucide-react-native/icons/microwave";
 import Minus from "lucide-react-native/icons/minus";
 import Navigation from "lucide-react-native/icons/navigation";
+import Pencil from "lucide-react-native/icons/pencil";
 import Phone from "lucide-react-native/icons/phone";
 import Plug from "lucide-react-native/icons/plug";
 import Plus from "lucide-react-native/icons/plus";
+import Receipt from "lucide-react-native/icons/receipt-text";
 import Refrigerator from "lucide-react-native/icons/refrigerator";
 import Search from "lucide-react-native/icons/search";
 import Settings from "lucide-react-native/icons/settings";
 import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
 import Snowflake from "lucide-react-native/icons/snowflake";
 import Sparkles from "lucide-react-native/icons/sparkles";
+import Tag from "lucide-react-native/icons/tag";
 import Thermometer from "lucide-react-native/icons/thermometer";
 import Toilet from "lucide-react-native/icons/toilet";
 import TriangleExclamationPoint from "lucide-react-native/icons/triangle-exclamation-point";
@@ -83,6 +89,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   users: Users,
   user: User,
   wallet: Wallet,
+  receipt: Receipt,
   chart: ChartColumn,
   settings: Settings,
   "chevron-back": ChevronLeft,
@@ -103,6 +110,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   bookmark: Bookmark,
   undo: Undo2,
   more: Ellipsis,
+  "more-vertical": EllipsisVertical,
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,
@@ -116,6 +124,10 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  pencil: Pencil,
+  swap: ArrowLeftRight,
+  tag: Tag,
+  megaphone: Megaphone,
   droplets: Droplets,
   faucet: Faucet,
   toilet: Toilet,

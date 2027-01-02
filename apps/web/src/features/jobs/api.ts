@@ -15,6 +15,7 @@ import {
   HELD_READ_MS,
   type JobsTablePage,
   type JobsTableSearch,
+  type LeadSource,
   listJobTypes,
   listMembers,
   type MovableStatus,
@@ -28,6 +29,7 @@ import {
   sendOffers,
   sendReceipt,
   setJobPercent,
+  setJobSource,
   takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
@@ -95,6 +97,15 @@ export const readJobDetail = async (businessId: string, jobId: string) =>
 export const readJobMoney = async (businessId: string, jobId: string) =>
   valueOrThrow(await getApi().call(getJobMoney, { params: { jobId }, query: { businessId } }))
     .money;
+
+/** Read again each time: a correction changes it. */
+export const jobMoneyQuery = (businessId: string | null, jobId: string | null) =>
+  ({
+    queryKey: ["jobs", "money", businessId, jobId],
+    queryFn: () => readJobMoney(businessId as string, jobId as string),
+    staleTime: 0,
+    gcTime: 0,
+  }) as const;
 
 // Moved down to features/ui (B241); kept here so the job drawer's imports stay.
 export { readCorrectionPreview, saveCorrection } from "../ui";
@@ -213,6 +224,13 @@ export const sendTheReceipt = async (
       idempotencyKey,
     }),
   ).receipt;
+
+/** Where the customer came from, in any state of the job (B1050); null clears it. */
+export async function saveSource(businessId: string, jobId: string, leadSource: LeadSource | null) {
+  valueOrThrow(
+    await getApi().call(setJobSource, { params: { jobId }, body: { businessId, leadSource } }),
+  );
+}
 
 /** "Nice work" to the tech of a done job (B867); null: without own words. */
 export async function thankTech(businessId: string, jobId: string, text: string | null) {

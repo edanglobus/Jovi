@@ -1,10 +1,12 @@
 // Web DayTiles and DayNumbers (design/v4/servlex-look/19-compare-phone-and-browser.webp): Today in a phone's window. How many
 // jobs stand at each step, a press shows only those; and the day's money in one low card. As the phone app's.
-import type { StepColor } from "@jovi/shared";
+import { type OtherAmount, type StepColor, turnedAmount } from "@jovi/shared";
+import { useState } from "react";
 import type { IconName } from "../icons/names";
 import { cn } from "./cn";
 import { Icon } from "./Icon";
 import { STEP_FILL } from "./step-classes";
+import { TurnButton } from "./TurnButton";
 
 export type DayTilesProps<Id extends string> = {
   /** What the tiles do, for screen readers: "Show only". */
@@ -73,31 +75,50 @@ export function DayTiles<Id extends string>({ label, tiles, onPress }: DayTilesP
 }
 
 export type DayNumbersProps = {
-  /** `isTheirs`: green, money that is theirs. */
-  items: readonly { label: string; value: string; isTheirs?: boolean }[];
+  /** `isTheirs`: green, money that is theirs. `other`: a press turns it into that, and back. */
+  items: readonly { label: string; value: string; isTheirs?: boolean; other?: OtherAmount }[];
 };
+
+function DayNumber({
+  item,
+  isFirst,
+}: {
+  item: DayNumbersProps["items"][number];
+  isFirst: boolean;
+}) {
+  const [isOther, setOther] = useState(false);
+  const { label, value, spoken } = turnedAmount(item, isOther);
+  return (
+    <div
+      className={cn(
+        "relative min-w-0 flex-1 px-3",
+        !isFirst && "border-0 border-s border-solid border-border-default",
+      )}
+    >
+      <dt className="m-0 text-body-small text-text-tertiary">{label}</dt>
+      <dd
+        className={cn(
+          "m-0 text-body font-[600] tabular-nums [overflow-wrap:anywhere]",
+          item.isTheirs ? "text-step-done-text" : "text-text-primary",
+        )}
+      >
+        {spoken ? (
+          <TurnButton spoken={spoken} onPress={() => setOther(!isOther)}>
+            {value}
+          </TurnButton>
+        ) : (
+          value
+        )}
+      </dd>
+    </div>
+  );
+}
 
 export function DayNumbers({ items }: DayNumbersProps) {
   return (
     <dl className="m-0 flex rounded-sheet bg-bg-card py-2.5 font-sans">
-      {items.map(({ label, value, isTheirs = false }, index) => (
-        <div
-          key={label}
-          className={cn(
-            "min-w-0 flex-1 px-3.5",
-            index > 0 && "border-0 border-s border-solid border-border-default",
-          )}
-        >
-          <dt className="m-0 text-body-small text-text-tertiary">{label}</dt>
-          <dd
-            className={cn(
-              "m-0 text-body font-[600] tabular-nums [overflow-wrap:anywhere]",
-              isTheirs ? "text-step-done-text" : "text-text-primary",
-            )}
-          >
-            {value}
-          </dd>
-        </div>
+      {items.map((item, index) => (
+        <DayNumber key={item.label} item={item} isFirst={index === 0} />
       ))}
     </dl>
   );

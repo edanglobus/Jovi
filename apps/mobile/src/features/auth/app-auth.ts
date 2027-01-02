@@ -53,11 +53,21 @@ onPersonLeaves(sessionStore, () => {
   run += 1;
 });
 
+/** The saved log in stands, but there is no network to get a token that still works. */
+class NoTokenYet extends Error {}
+
 /** The token of who is signed in now. */
 const tokenNow = () => {
   const state = sessionStore.state();
   return state.status === "signed_in" ? state.session.accessToken : null;
 };
+
+/** Nothing was sent, as with no network. */
+const unsent = {
+  ok: false,
+  error: { code: "service_unavailable", message: "Can't reach the API" },
+  isUnsent: true,
+} as const;
 
 /**
  * Calls a contract route as the signed-in person. A 401 signs them out. An answer that comes after
@@ -73,6 +83,9 @@ export const api: ApiClient = {
       fetch: (url, init) => fetch(url, init),
       getAccessToken: async () => {
         const token = await sessionStore.accessToken();
+        // Signed in, and no network to refresh the token: nothing goes out without one, or the 401 it
+        // gets would look like a refusal and empty the page.
+        if (run === mine && token === null && tokenNow() !== null) throw new NoTokenYet();
         // Never the next person's token on this person's call.
         return run === mine ? token : null;
       },
@@ -82,7 +95,10 @@ export const api: ApiClient = {
       },
       newId: randomUUID,
     });
-    const result = await client.call(route, input);
+    const result = await client.call(route, input).catch((cause: unknown): typeof unsent => {
+      if (!(cause instanceof NoTokenYet)) throw cause;
+      return unsent;
+    });
     offlineSignal.seen(result);
     // The call whose own token ended the session still answers its 401. Another late 401 may only say
     // that no token went out. A deleted account's answer says that the phone owes it a wipe, by user id.

@@ -97,10 +97,13 @@ export function createFakeMapsProvider(): MapsProvider & { calls: SuggestInput[]
           ),
         );
       }
+      const rank = (country = "us") => countries.indexOf(country);
       return places
         .filter(({ country = "us" }) => countries.includes(country))
         .filter((place) => words.every((word) => place.text.toLowerCase().includes(word)))
-        .sort((a, b) => (near ? awayFrom(near, a) - awayFrom(near, b) : 0))
+        .sort((a, b) =>
+          near ? awayFrom(near, a) - awayFrom(near, b) : rank(a.country) - rank(b.country),
+        )
         .slice(0, 5)
         .map(({ placeId, mainText, secondaryText }) => ({ placeId, mainText, secondaryText }));
     },

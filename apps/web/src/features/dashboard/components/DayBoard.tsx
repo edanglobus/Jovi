@@ -6,6 +6,7 @@ import {
   type BoardJob,
   callUrl,
   type DayCardAct,
+  type DayTileId,
   dayCustomer,
   dayTech,
 } from "@jovi/shared";
@@ -144,7 +145,7 @@ export function DayBoard({
               <NoJobs {...{ of, hasMascot }} canAdd={onNewJob !== null} />
             </>
           ) : (
-            <NothingHere isShown={groups.length === 0} />
+            <NothingHere tile={groups.length === 0 ? picked.tile : null} hasMascot={hasMascot} />
           )}
           {groups.map((group) => (
             <DayJobs
@@ -200,9 +201,15 @@ function useDayFits(groups: readonly DayGroup[]): boolean {
   return isTall && !isPhone;
 }
 
-/** A pressed tile may count no job. */
-const NothingHere = ({ isShown }: { isShown: boolean }) =>
-  isShown ? <FormNote align="center">{t("day.tile.empty")}</FormNote> : null;
+/** A pressed tile may count no job: what comes there, and when. */
+const NothingHere = ({ tile, hasMascot }: { tile: DayTileId | null; hasMascot: boolean }) =>
+  tile ? (
+    <QuietNote
+      title={t(`day.tile.empty.${tile}`)}
+      line={t(`day.tile.emptyLine.${tile}`)}
+      hasMascot={hasMascot}
+    />
+  ) : null;
 
 /** The one blue card: the day's progress in the logo, what matters most, and the numbers. */
 function Head({
@@ -271,7 +278,7 @@ function NoJobs({
   return (
     <EmptyState
       {...words}
-      className="today-empty"
+      className={hasMascot ? "today-empty" : "today-empty is-low"}
       object={hasMascot ? objects.today : objects.jobs}
     >
       <OpenPage href="/calendar" label={t("dashboard.schedule.openCalendar")} />
@@ -299,11 +306,23 @@ function NothingAhead({
   hasMascot: boolean;
 }) {
   if (!day.isQuiet || day.now.kind === "noJobs") return null;
+  return <QuietNote title={t("day.quietMore")} line={t("day.quietLine")} hasMascot={hasMascot} />;
+}
+
+function QuietNote({
+  title,
+  line,
+  hasMascot,
+}: {
+  title: string;
+  line: string;
+  hasMascot: boolean;
+}) {
   return (
-    <div className="today-quiet">
+    <div className="today-quiet" role="status">
       <div>
-        <h2>{t("day.quietMore")}</h2>
-        <p>{t("day.quietLine")}</p>
+        <h2>{title}</h2>
+        <p>{line}</p>
       </div>
       {hasMascot ? <Mascot pose="thumbs-up" size={MASCOT} /> : null}
     </div>

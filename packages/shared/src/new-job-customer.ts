@@ -42,6 +42,10 @@ export function customerAsk({ phone, name, address }: TypedCustomer): CustomerAs
   return digits === "" && typedName === "" && isPlace ? { q: street, by: "address" } : null;
 }
 
+/** Nothing, or less than `customerAsk` looks for: a few digits or one letter. */
+export const isTooShortToAsk = ({ phone, name }: Omit<TypedCustomer, "address">): boolean =>
+  !toE164(phone).ok && customerAsk({ phone, name, address: "" }) === null;
+
 /** The field that a text in the one search belongs to (B908, B907): a number, a street, else a name. */
 export function fieldOfTyped(text: string): "phone" | "address" | "name" {
   if (/^[\d\s()+.-]*$/.test(text)) return "phone";

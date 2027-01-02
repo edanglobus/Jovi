@@ -159,7 +159,9 @@
           "correctness": {
             "noReactNativeRawText": {
               "level": "error",
-              "options": { "skip": ["Badge", "Button", "FormNote", "NoteBox", "TextLink"] }
+              "options": {
+                "skip": ["Badge", "Button", "FormNote", "NoteBox", "RowButton", "TextLink"]
+              }
             }
           }
         }

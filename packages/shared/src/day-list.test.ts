@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Board, BoardJob } from "./contract/jobs";
 import {
   createTranslator,
+  dayBooked,
   dayNumbers,
   dayOwnRowWords,
   dayRowWords,
@@ -107,7 +108,15 @@ describe("the counts and the money", () => {
       ["Done", 0, false],
     ]);
     expect(dayTileSteps("underWay")).toEqual(["on_the_way", "arrived"]);
-    expect(dayTiles({ steps, worksAlone: true }, null, { t })).toHaveLength(3);
+  });
+
+  // B996: Edan's iPhone had three tiles where the web always has "Not taken yet".
+  it("Given a business of one with no job waiting, then Not taken is still there, at 0", () => {
+    const [first, ...rest] = dayTiles({ steps, worksAlone: true }, null, { t });
+
+    expect(first).toMatchObject({ id: "needsTech", label: "Not taken", count: 0 });
+    expect(first?.spoken).toBe("Not taken, 0 jobs");
+    expect(rest).toHaveLength(3);
   });
 
   it("Given someone who may not see the money, then only what is booked shows", () => {
@@ -123,5 +132,53 @@ describe("the counts and the money", () => {
       value: "$977",
       isTheirs: true,
     });
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+describe("Booked", () => {
+  it("Given finished jobs, then Booked leaves them out; an API from before it still counts them", () => {
+    const booked = { withTaxCents: 10_850, beforeTaxCents: 10_000, noPrice: 1 };
+    const totals = { bookedCents: 32_550, leftCents: null, paidCents: 16_275 } as Board["totals"];
+
+    expect(dayNumbers({ totals: { ...totals, booked }, revenueCents: 16_275 }, { t })).toEqual([
+      { label: "Booked", value: "$108.50" },
+      { label: "Paid so far", value: "$162.75" },
+    ]);
+    expect(dayBooked(totals)).toBe("$325.50");
+  });
+
+  it("Given tax, then a press turns what is left into the amount with the tax; with no tax there is nothing to press", () => {
+    const left = (leftWithTaxCents: number) =>
+      dayNumbers(
+        {
+          totals: { bookedCents: 0, leftCents: 24_300, leftWithTaxCents } as Board["totals"],
+          revenueCents: 0,
+        },
+        { t },
+      ).at(-1);
+
+    expect(left(25_575)).toEqual({
+      label: "Left for you",
+      value: "$243",
+      isTheirs: true,
+      other: {
+        label: "Left, with tax",
+        value: "$255.75",
+        see: "See it with tax",
+        back: "See it without tax",
+      },
+    });
+    expect(left(24_300)).not.toHaveProperty("other");
+  });
+
+  it("Given $10,000 or more, then the low card leaves the cents out so the amount stays on one line", () => {
+    const totals = { bookedCents: 5_287_650, leftCents: 999_950, paidCents: 1_000_000 };
+
+    expect(
+      dayNumbers({ totals: totals as Board["totals"], revenueCents: 0 }, { t }).map(
+        ({ value }) => value,
+      ),
+    ).toEqual(["$52,877", "$10,000", "$9,999.50"]);
   });
 });

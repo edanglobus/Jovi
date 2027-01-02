@@ -11,6 +11,8 @@ const ONE_LINE = { paddingHorizontal: 16, gap: 8 } as const;
 export interface Choice<T extends string> {
   value: T;
   label: string;
+  /** A person's letters before their name, in the Servlex look. */
+  avatar?: string;
 }
 
 export function ChoiceChips<T extends string>({
@@ -23,6 +25,7 @@ export function ChoiceChips<T extends string>({
   more,
   oneLine = false,
   hideLabel = false,
+  onCard = false,
 }: {
   label: string;
   choices: readonly Choice<T>[];
@@ -37,6 +40,8 @@ export function ChoiceChips<T extends string>({
   oneLine?: boolean;
   /** Keeps the label for screen readers only: what stands over the chips says it already. */
   hideLabel?: boolean;
+  /** The chips stand on a white card, not on the page. */
+  onCard?: boolean;
 }) {
   const isNew = useNewGroups();
   return (
@@ -56,7 +61,9 @@ export function ChoiceChips<T extends string>({
             <Chip
               key={choice.value}
               label={choice.label}
+              {...(choice.avatar && { avatar: choice.avatar })}
               on={on}
+              onCard={onCard}
               role="radio"
               aria-checked={on}
               aria-disabled={disabled}
@@ -69,6 +76,7 @@ export function ChoiceChips<T extends string>({
           <Chip
             label={more.label}
             on={false}
+            onCard={onCard}
             role="button"
             disabled={disabled}
             onPress={more.onMore}
@@ -99,13 +107,18 @@ function Line({ isOne, children }: { isOne: boolean; children: ReactNode }) {
   );
 }
 
-type ChipProps = Omit<PressableProps, "children" | "style"> & { label: string; on: boolean };
+type ChipProps = Omit<PressableProps, "children" | "style"> & {
+  label: string;
+  on: boolean;
+  onCard: boolean;
+  avatar?: string;
+};
 
 function Chip(props: ChipProps) {
   return useNewGroups() ? <RoundPill {...props} /> : <LinedChip {...props} />;
 }
 
-function LinedChip({ label, on, ...props }: ChipProps) {
+function LinedChip({ label, on, avatar: _avatar, onCard: _onCard, ...props }: ChipProps) {
   const [pressed, setPressed] = useState(false);
   const rest = pressed ? "bg-bg-selected" : "bg-bg-surface";
   return (

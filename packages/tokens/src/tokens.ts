@@ -117,7 +117,8 @@ export const color = {
     "border": {
       "default": "#E6E3DC",
       "strong": "#D6D2C9",
-      "brand": "#84ADFF"
+      "brand": "#84ADFF",
+      "focus": "#5086EE"
     },
     "action": {
       "primary": "#155EEF",
@@ -144,7 +145,8 @@ export const color = {
     },
     "fg": {
       "brand": "#155EEF",
-      "icon": "#6F7682"
+      "icon": "#6F7682",
+      "live": "#12A36E"
     },
     "chart": {
       "cardTint": "#E4EDFF",

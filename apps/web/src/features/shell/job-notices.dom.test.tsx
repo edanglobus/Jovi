@@ -15,7 +15,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   A,
   api,
@@ -43,7 +43,7 @@ import {
   words,
 } from "../../../test/jobs-page.fake";
 import { JobsPage, jobsSearch } from "../jobs";
-import { NotificationsBell } from "../notifications";
+import { loadPanel, NotificationsBell } from "../notifications";
 import { LinkProvider, RouterLink } from "../ui";
 
 vi.mock("../../api", async () => (await import("../../../test/jobs-page.fake")).fakeApi);
@@ -121,6 +121,8 @@ async function openBell() {
   return { url: () => router.state.location.href };
 }
 
+// The panel comes in its own file (B959), slow the first time.
+beforeAll(loadPanel);
 beforeEach(() => {
   setUp();
   omar = job();

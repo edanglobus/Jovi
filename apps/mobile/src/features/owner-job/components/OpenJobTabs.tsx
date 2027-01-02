@@ -1,18 +1,32 @@
 // The owner's open job in the new look (B902, design/v4/servlex-look 6-jobs): Job, Money, Parts and photos, and History.
 // ../screens/OwnerJobScreen reads the job and says what can't show; the two looks stand side by side until B920.
-import type { JobDetail, JobPercentPreview } from "@jovi/shared";
+import type { BusinessActions, JobDetail, JobPercentPreview } from "@jovi/shared";
 import { callUrl } from "@jovi/shared";
 import { Button, FactRows, GroupCard, HistoryLine } from "@jovi/ui";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { type ComponentProps, type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { EstimateCard } from "../../estimates";
 import { InvoiceCard } from "../../invoices";
-import { historyEvents, JobFrame, type JobTab, useContactTiles } from "../../job-page";
-import { callTechLabel, moneyTab, SHARE, subtitleOf } from "../job-tabs";
+import {
+  historyEvents,
+  type JobAction,
+  JobFrame,
+  type JobTab,
+  useContactTiles,
+} from "../../job-page";
+import { callTechLabel } from "../../job-words";
+import { changeTechRoute } from "../../who-takes-it";
+import { moneyTab, SHARE, subtitleOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
-import { closeJobButton, editJobButton, type JobHolder, ownerJobView } from "../owner-job";
+import {
+  canCancelJob,
+  closeJobButton,
+  editJobButton,
+  type JobHolder,
+  ownerJobView,
+} from "../owner-job";
 import { JobTabContent } from "./JobTabContent";
 import { LateCard } from "./LateCard";
 import { WhoTakes } from "./WhoTakes";
@@ -49,6 +63,7 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
 
   return (
     <JobFrame
+      more={moreOf(job, businesses, own, { onChange: router.push, onCancel: on.onCancel })}
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
       title={view.title}
       subtitle={subtitleOf(job, ctx)}
@@ -98,12 +113,29 @@ export function OpenJobTabs({ job: read, share, holder, timeZone, sheet, own, ..
   );
 }
 
+/** Pressed once in a while (B1028). What waits on the phone goes first. */
+function moreOf(
+  job: JobDetail,
+  businesses: BusinessActions,
+  own: OwnStep | null,
+  on: { onChange: (route: Href) => void; onCancel: () => void },
+): JobAction[] {
+  if (own?.isWaiting) return [];
+  const change = changeTechRoute(job, job.businessId, businesses);
+  return [
+    ...(change ? [{ label: t("whoTakesIt.changeTech"), onPress: () => on.onChange(change) }] : []),
+    ...(canCancelJob(job, businesses)
+      ? [{ label: t("board.actions.cancel"), isRed: true, onPress: on.onCancel }]
+      : []),
+  ];
+}
+
 /** Before the tech is there the close waits at the end of the tab. */
 const earlyClose = (close: ReturnType<typeof closeJobButton>, own: OwnStep | null) =>
   close && !close.isMain && !own?.isWaiting ? close : null;
 
-type ContentProps = Omit<ComponentProps<typeof JobTabContent>, "onCancel" | "onNoteRemoved"> &
-  Omit<Props, "timeZone" | "sheet"> & { tab: JobTab };
+type ContentProps = Omit<ComponentProps<typeof JobTabContent>, "onNoteRemoved"> &
+  Omit<Props, "timeZone" | "sheet" | "onCancel"> & { tab: JobTab };
 
 function Content({ tab, share, holder, onShare, ...of }: ContentProps) {
   const { job, me, ctx } = of;

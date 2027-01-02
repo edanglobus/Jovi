@@ -21,6 +21,8 @@ const read = (path: string) => {
 const isThere = (path: string) => fs.existsSync(new URL(path, src));
 
 const TABS = ["today", "jobs", "money", "me"];
+/** Over the bar too, with their own title (B997). */
+const PAGES_ON_BAR = ["calendar", "my-schedule"];
 const tabRoute = (tab: string) => read(`app/(tabs)/${tab}.tsx`);
 const tabsLayout = () => read("app/(tabs)/_layout.tsx");
 const rootLayout = () => read("app/_layout.tsx");
@@ -39,10 +41,12 @@ describe("tabs in the app", () => {
   it("Given each tab's route, then its name and path are the same as before", () => {
     const layout = tabsLayout();
 
-    expect(TABS.filter((tab) => !isThere(`app/(tabs)/${tab}.tsx`))).toEqual([]);
+    expect([...TABS, ...PAGES_ON_BAR].filter((tab) => !isThere(`app/(tabs)/${tab}.tsx`))).toEqual(
+      [],
+    );
     expect(layout).toMatch(/from "expo-router\/js-tabs"/);
-    expect(layout).toMatch(/APP_TABS\.map\(/);
-    expect(layout).toMatch(/<Tabs\.Screen[^>]*name=\{(?:tab\.)?id\}/);
+    expect(layout).toMatch(/TAB_ROUTES\.map\(/);
+    expect(layout).toMatch(/<Tabs\.Screen[^>]*name=\{name\}/);
   });
 });
 
@@ -218,7 +222,7 @@ describe("sheet and links", () => {
     const sheet = read("../../../packages/ui/src/components/SheetPage.tsx");
 
     expect(form).toContain("<SheetPage");
-    expect(tagOf(sheet, "ScrollView")).toContain("nestedScrollEnabled");
+    expect(tagOf(sheet, "FormScroll")).toContain("nestedScrollEnabled");
   });
 
   it("Given a push tap on an offer or a job, or an invite link, then the same route opens as before", () => {

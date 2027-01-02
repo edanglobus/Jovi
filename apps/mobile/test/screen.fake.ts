@@ -341,10 +341,10 @@ const part = (value: unknown) => (typeof value === "function" ? (value as () => 
 const UI_PARTS = (
   "AmountCard AmountInput Avatar CountBadge Badge BarList Button Card CardPart ChartCard Checkbox ChoiceChips ChoicePair CodeBoxes ColumnChart " +
   "CompareTable CopyRow CountField CountRow DateStepper DayCard DayNumbers DetailPage Dialog DisclosureRow DonePage EmptyRow EmptyState " +
-  "FieldCard FilterChips FormNote FormPage FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
-  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture " +
+  "FieldCard FilterChips FormNote FormPage FormScroll FramePlayer GroupCard HeadCard Icon IconButton InfoRow Input InputRow " +
+  "JobRow LegacyButton ListRow Logo MoneyLines MonthGrid MoreRow NoteBox Notice NumberColumns OfferRail OutlineRows PageFooter ProblemCard PaleBlue PagePicture PersonCard " +
   "LoadingRows PageSection PasswordInput PeekOver PhoneInput PictureChoices ProgressBar QuickActions RunningChart Segmented ShareChoices SheetPage StartPage " +
-  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField TextLink WelcomePage"
+  "StateCard StatStrip StepGroup StepLine StepRow StepTiles DayCardShape DayShape GapRow SwipeHint TabBar TextField RowButton TextLink WelcomePage"
 ).split(" ");
 
 /** The parts that take their rows and buttons as a list: each is on its own here, so a test can read and press it. */
@@ -359,6 +359,7 @@ const listParts = {
       ),
     ),
   NewGroups: ({ children }: Props) => children,
+  WhiteCard: ({ children }: Props) => children,
   ActionTiles: ({ actions: tiles }: Props) =>
     (tiles as Props[]).map((one) => host("ActionTile", one, null)),
   AskCard: ({ title, line, answers }: Props) => [
@@ -381,6 +382,22 @@ const listParts = {
         label,
       ),
     ),
+  RangeFields: ({ label, words, from, to, error, onChange, onDone }: Props) => [
+    ...(["from", "to"] as const).map((end) =>
+      host(
+        "Input",
+        {
+          label: `${label}, ${(words as Record<string, string>)[end]}`,
+          value: end === "from" ? from : to,
+          onChangeText: (text: string) =>
+            (onChange as (next: unknown) => void)({ from, to, [end]: text }),
+          onBlur: onDone,
+        },
+        null,
+      ),
+    ),
+    error ? host("Text", {}, error as string) : null,
+  ],
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
   BlueWelcome: ({ actions: ways, children, ...page }: Props) =>
@@ -395,7 +412,7 @@ const listParts = {
     (rows as (Props & { action?: Props; copy?: Props })[]).map(({ action: link, copy, ...row }) =>
       host("FactRow", { ...row, onPress: copy?.onPress, accessibilityLabel: copy?.spoken }, [
         copy?.done,
-        link && host("TextLink", { ...link, accessibilityLabel: link.spoken }, null),
+        link && host("RowButton", { ...link, accessibilityLabel: link.spoken }, null),
       ]),
     ),
   HistoryLine: ({ events }: Props) =>
@@ -423,6 +440,7 @@ export const ui = () => ({
   ...Object.fromEntries(UI_PARTS.map((name) => [name, name])),
   ...listParts,
   PressArea: "Pressable",
+  PlainInput: "TextInput",
   TabPage: tabPage,
   TopFade: "TopFade",
   useWordsBack: () => undefined,
@@ -577,6 +595,7 @@ const backPage =
 export async function shell() {
   const zone = await vi.importActual<object>("../src/features/shell/hooks/use-business-time-zone");
   const active = await vi.importActual<object>("../src/features/shell/hooks/use-app-active");
+  const alone = await vi.importActual<object>("../src/features/shell/hooks/use-works-alone");
   const back = await vi.importActual<object>("../src/features/shell/back");
   const pageBack = await vi.importActual<
     typeof import("../src/features/shell/hooks/use-page-back")
@@ -587,6 +606,8 @@ export async function shell() {
   const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
+    titleLine: (line: string | undefined, isLoading: boolean) =>
+      line ?? (isLoading ? " " : undefined),
     useBusinessName: () => "Key Pro",
     ...back,
     ...pageBack,
@@ -604,12 +625,18 @@ export async function shell() {
       title,
       line,
       onClose,
+      onDismiss,
     }: Props) =>
       isOpen
-        ? host("BottomSheet", { title, body: line, onClose }, [action(link), children, footer])
+        ? host("BottomSheet", { title, body: line, onClose, onDismiss }, [
+            action(link),
+            children,
+            footer,
+          ])
         : null,
     ...zone,
     ...active,
+    ...alone,
     useTabBarRoom: () => 0,
     useTabHead: () => ({ head: null, onScroll: undefined, endRoom: 0 }),
     useLockedSheetInsets: () => ({ topInset: 0, bottomInset: 0 }),
@@ -842,7 +869,9 @@ function page(root: Root) {
     all().filter(
       ({ props, kids }) =>
         typeof props.onPress === "function" &&
-        (props.accessibilityLabel === label || wordsOf(kids).includes(label)),
+        (props.accessibilityLabel === label ||
+          props["aria-label"] === label ||
+          wordsOf(kids).includes(label)),
     );
   const field = (label: string) =>
     all().find((node) => FIELDS.includes(node.type) && node.props.label === label);

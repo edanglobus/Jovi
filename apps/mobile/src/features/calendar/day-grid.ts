@@ -12,6 +12,7 @@ import {
   firstNameOf,
   formatTime,
   GRID_HOURS,
+  hourText,
   jobStep,
   lanes,
   lateNote,
@@ -24,11 +25,12 @@ import {
   spanOf,
   stepTextKey,
   weekDays,
+  worksAlone,
 } from "@jovi/shared";
 import type { DayGridColumn, DayGridJob, DayGridProps, DotDay } from "@jovi/ui";
 import type { Href } from "expo-router";
 import { personName, t } from "../../i18n";
-import { type DayView, hourText, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
+import { type DayView, monthDay, originalDay, weekdayText, weekStrip } from "./day-list";
 import type { Slot } from "./slot";
 
 /** Under this a block is too low for its two lines, and for a finger. */
@@ -50,9 +52,13 @@ const workOn = ({ week }: DayView, day: string): CalendarJob[] | null =>
         ?.jobs.filter(isWork) ?? [])
     : null;
 
-const needText = (jobs: readonly CalendarJob[] | null): string | null => {
+/** "2 need a tech"; who works alone has jobs that are not taken (B1017). */
+const needText = (jobs: readonly CalendarJob[] | null, { week, me }: DayView): string | null => {
   const count = jobs?.filter(needsTech).length ?? 0;
-  return count > 0 ? t("calendar.needTech", { count }) : null;
+  if (count === 0) return null;
+  return t(worksAlone(week?.techs ?? [], me ?? null) ? "calendar.notTaken" : "calendar.needTech", {
+    count,
+  });
 };
 
 /** "8 jobs", "No jobs": a canceled one is no work. Null until the days are read. */
@@ -67,7 +73,7 @@ export function gridTitle(view: DayView): { title: string; line: string } {
   const words = commas([
     isToday(view) ? null : monthDay(view.day),
     countText(jobs),
-    needText(jobs),
+    needText(jobs, view),
   ]);
   return {
     title: isToday(view) ? t("calendar.backToToday") : weekdayText(view.day),
@@ -79,7 +85,7 @@ export function gridTitle(view: DayView): { title: string; line: string } {
 export const dotDays = (view: DayView): DotDay[] =>
   weekStrip({ ...view, techId: null }).map((day) => {
     const jobs = workOn(view, day.day);
-    const needs = needText(jobs);
+    const needs = needText(jobs, view);
     return {
       ...day,
       label: commas([
@@ -97,6 +103,7 @@ export const dotDays = (view: DayView): DotDay[] =>
 function stepOf(
   job: CalendarJob,
   now: Date,
+  isAlone: boolean,
 ): Pick<DayGridJob, "color" | "isOver"> & { words: string } {
   const late = lateNote(job, now);
   if (late?.kind === "late") {
@@ -110,19 +117,24 @@ function stepOf(
   const step = jobStep(job);
   // Gray: red is for what still needs somebody.
   if (!step) return { color: "waiting", isOver: true, words: t("status.canceled") };
-  return { color: STEP_LOOK[step].color, isOver: step === "done", words: t(stepTextKey(step)) };
+  return {
+    color: STEP_LOOK[step].color,
+    isOver: step === "done",
+    words: t(isAlone && step === "needs_tech" ? "day.tile.notTaken" : stepTextKey(step)),
+  };
 }
 
 type Person = { id: string | null; name: string; full: string };
 
-/** "No tech" first, the techs, then "You". Who works alone has no "No tech" unless a job is there. */
+/** "No tech" first, the techs, then "You". Who works alone has "Not taken", and only with a job there. */
 function people({ techs, jobs }: Calendar, me: string): Person[] {
   const short = shortNames(techs);
   const others = techs.filter(({ id }) => id !== me);
   const own = techs.filter(({ id }) => id === me);
-  const isAlone = own.length > 0 && others.length === 0;
+  const isAlone = worksAlone(techs, me);
   const isOpen = jobs.some(({ techId }) => techId === null);
-  const noTech = { id: null, name: t("calendar.noTech"), full: t("calendar.noTech") };
+  const nobody = t(isAlone ? "day.tile.notTaken" : "calendar.noTech");
+  const noTech = { id: null, name: nobody, full: nobody };
   return [
     ...(isAlone && !isOpen ? [] : [noTech]),
     ...others.map(({ id, name }) => {
@@ -148,7 +160,7 @@ function blockOf(
   const { timeZone } = day;
   const name = job.customerName ?? job.jobType.name;
   const work = job.customerName ? job.jobType.name : null;
-  const step = stepOf(job, view.now);
+  const step = stepOf(job, view.now, worksAlone(view.week?.techs ?? [], view.me ?? null));
   const route = view.opens(job);
   return {
     id: job.id,

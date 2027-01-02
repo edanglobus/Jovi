@@ -6,3 +6,11 @@ export const partsAboveAmount = (
   amountCents: Cents,
   parts: readonly Pick<PartLine, "costCents">[],
 ): boolean => parts.reduce((sum, part) => sum + part.costCents, 0) > amountCents;
+
+/** The fee and what the customer pays for parts are inside the amount: the job's own line is the rest (B1008). */
+export const linesAboveAmount = (
+  amountCents: Cents,
+  serviceFeeCents: number | undefined,
+  parts: readonly Pick<PartLine, "customerCents">[],
+): boolean =>
+  parts.reduce((sum, part) => sum + (part.customerCents ?? 0), serviceFeeCents ?? 0) > amountCents;

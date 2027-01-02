@@ -35,6 +35,7 @@ import {
   shown,
   tearDown,
   tech,
+  techsAnswer,
   unpaidGrace,
   words,
 } from "../../../test/jobs-page.fake";
@@ -59,7 +60,7 @@ const lineOf = (name: string) => {
 };
 const parts = (name: string) =>
   [...lineOf(name).children]
-    .filter((one) => !one.hasAttribute("data-box"))
+    .filter((one) => !one.hasAttribute("data-box") && !one.hasAttribute("data-more"))
     .map((one) => words(one));
 const pill = (name: string) => {
   const one = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
@@ -465,8 +466,10 @@ describe("Jobs in the new look: giving a job", () => {
     auth.businesses = { [A]: ["job.view_all", "customer.view"] };
     await open(<JobsPage />);
 
-    expect(lineOf("Kevin Brooks").querySelectorAll("button")).toHaveLength(1);
-    expect(lineOf("Omar Haddad").querySelectorAll("button")).toHaveLength(1);
+    const ownButtons = (name: string) =>
+      lineOf(name).querySelectorAll(":not([data-more]) > button");
+    expect(ownButtons("Kevin Brooks")).toHaveLength(1);
+    expect(ownButtons("Omar Haddad")).toHaveLength(1);
     expect(parts("Omar Haddad")[3]).toBe("DRDani");
   });
 
@@ -487,6 +490,16 @@ describe("Jobs in the new look: giving a job", () => {
     expect(pills()).not.toContain("Mine");
     await press(named(lineOf("Kevin Brooks"), "Take it Kevin Brooks"));
     expect(sentTo("assignJob").at(-1)?.input.body).toEqual({ businessId: A, techId: CARLOS });
+
+    api.answers.assignJob = () => failed("tech_busy");
+    api.answers.getFreeTechs = techsAnswer(tech(CARLOS, "Carlos Mendez", { overlapMinutes: 30 }));
+    await open(<JobsPage />);
+    await press(named(lineOf("Kevin Brooks"), "Take it Kevin Brooks"));
+    await settle();
+    expect(shown()).toContain("You're busy then");
+    expect(shown()).toContain("Take it anyway");
+    expect(shown()).toContain("Not now");
+    expect(shown()).not.toMatch(/Carlos Mendez is busy|Pick another tech/);
   });
 });
 
@@ -605,6 +618,28 @@ describe("Jobs in the new look: the right button of the mouse", () => {
     expect(labels()).not.toContain("Cancel this job");
     expect(labels()).not.toContain("Choose");
     expect(labels()).not.toContain("Change tech");
+  });
+
+  it("Given the three dots of a line, then they have the same menu, without Choose, and the job stays shut; Keep it gives the keyboard back to them", async () => {
+    await open(<JobsPage />);
+    const dots = () => named(lineOf("Kevin Brooks"), "What to do with Kevin Brooks");
+    await press(dots());
+
+    expect(labels()).toEqual(["Open", "Assign", "Copy the address", "Cancel this job"]);
+    expect(dialog()).toBeNull();
+    await pick("Cancel this job");
+    expect(words(question())).toContain("Cancel 1 job?");
+    await press(named(question() as HTMLElement, "Keep it"));
+    await vi.waitFor(() => expect(document.activeElement).toBe(dots()));
+    expect(sentTo("cancelJob")).toHaveLength(0);
+  });
+
+  it("Given Assign from the three dots, then the list of techs of that job opens", async () => {
+    await open(<JobsPage />);
+    await press(named(lineOf("Kevin Brooks"), "What to do with Kevin Brooks"));
+    await pick("Assign");
+
+    await vi.waitFor(() => expect(words(menu())).toContain("Mike"));
   });
 
   it("Given a press beside the jobs, then the browser's own menu opens", async () => {
@@ -991,6 +1026,7 @@ describe("Jobs in the new look: the other states", () => {
     expect(document.querySelector(".jobs-days")).toBeNull();
     expect(document.querySelector("table")).not.toBeNull();
     expect(shown()).toContain("What needs you first, then day by day.");
+    expect(document.querySelector('[aria-label^="What to do with"]')).toBeNull();
   });
 });
 
@@ -1009,6 +1045,7 @@ describe("Jobs in a phone's window", () => {
 
     expect(words(lineOf("Kevin Brooks"))).toMatch(/^Kevin Brooks.*M.*Assign/);
     expect(words(lineOf("Omar Haddad"))).toMatch(/^Omar Haddad.*Dani.*5:15 PM/);
+    expect(document.querySelector('[aria-label^="What to do with"]')).toBeNull();
   });
 
   it("Given Assign or the row is pressed, then who can go opens, or the job", async () => {

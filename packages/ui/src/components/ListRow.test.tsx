@@ -60,6 +60,25 @@ describe("@jovi/ui ListRow", () => {
     view.done();
   });
 
+  // Spec 2027-01-02-1030-built-like-the-pictures (B1041): a long name ends with three dots.
+  it("Given a row about a person, then the name stays on one line; given large text, it goes on under itself", () => {
+    const name = "Bartholomew Montgomery-Featherstonehaugh";
+    const linesOf = (title: string) => {
+      const view = mount(<ListRow avatar={name} title={title} />);
+      const words = [...view.host.querySelectorAll("*")].filter((at) => at.textContent === title);
+      const isOne = words.some((at) => getComputedStyle(at).textOverflow === "ellipsis");
+      view.done();
+      return isOne ? "one line" : "all";
+    };
+
+    expect(linesOf(name)).toBe("one line");
+    // A title that says an amount is never cut.
+    expect(linesOf(`${name} owes $406.23`)).toBe("all");
+    text.fontScale = 2;
+    expect(linesOf(name)).toBe("all");
+    text.fontScale = 1;
+  });
+
   // B476, spec 2026-12-24-0400-phone-business-settings.
   it("Given a value, then it stands before the chevron, and the row is read with it", () => {
     const view = mount(<ListRow title="Address" value="Not set" onPress={() => undefined} />);

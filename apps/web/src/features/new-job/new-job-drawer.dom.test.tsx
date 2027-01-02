@@ -362,7 +362,7 @@ describe("F1 Create a job", () => {
 
     expect((input("customerName") as HTMLInputElement).value).toBe("Maria Lopez");
     expect((input("address") as HTMLInputElement).value).toBe(maria.lastAddress);
-    expect(clean(drawer())).toContain("3 past jobs, last $180.00");
+    expect(clean(drawer())).toContain("3 past jobs, last $180");
     expect(clean(drawer())).toContain("Same as last time");
     expect(bodyOf("lookupCustomer")).toEqual({ businessId: A, phone: "+17185550142" });
   });
@@ -1431,20 +1431,48 @@ describe("Address search is off (B678)", () => {
     expect(suggestions()).toBe(2);
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-addresses-both-countries (B1005)
   it.each(["maps_unavailable", "rate_limited", "network_error"])(
-    "Given maps are down, too many searches or no network (%s), when an address is typed, then there is no hint; the hint of an earlier answer is gone",
+    "Given maps are down, too many searches or no network (%s), when an address is typed, then the field says the lookup failed and the job saves",
     async (code) => {
-      await openDrawer();
-      await typeAndWait("5200 McK");
-      const before = line();
-
       world.suggest = () => failed(code);
-      await typeAndWait("5200 McKinney");
+      await openDrawer();
 
-      expect(before).toBe(OFF_HINT);
-      expect(line()).toBe("");
+      await typeAndWait("5200 McKinney");
+      const said = line();
+      await sendJob();
+
+      expect(said).toBe("We couldn't look up addresses. Type the street, city and ZIP.");
+      expect(bodyOf("createJob")).toMatchObject({ address: "5200 McKinney" });
     },
   );
+
+  it("Given a picked address, when the field is pressed again, then it is not searched", async () => {
+    world.suggest = suggest;
+    await openDrawer();
+    await typeAndWait("5200 McK");
+    await press(drawer()?.querySelector<HTMLElement>('[data-place="place_1"]'));
+    await pause();
+    const before = asked("suggestAddresses").length;
+
+    await act(async () => {
+      input("address")?.blur();
+      input("address")?.focus();
+    });
+    await pause();
+
+    expect(before).toBe(1);
+    expect(asked("suggestAddresses")).toHaveLength(1);
+  });
+
+  it("Given an answer with no address, then the field says none was found", async () => {
+    world.suggest = () => ({ ok: true, value: { suggestions: [] } });
+    await openDrawer();
+
+    await typeAndWait("5200 McKinney");
+
+    expect(line()).toBe("No address found. Check it, or keep what you typed.");
+  });
 
   it("Given the field has its own hint or an error, when suggestions are off, then the field's own line shows", async () => {
     world.create = () =>

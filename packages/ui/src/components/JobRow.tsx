@@ -8,6 +8,7 @@ import { useColors } from "../look";
 import { Avatar } from "./Avatar";
 import { FoundText } from "./FoundText";
 import { Icon } from "./Icon";
+import { LiveDot } from "./LiveDot";
 import { DimmingPressable } from "./PressArea";
 import { type SwipeAction, type SwipeForward, SwipeRow } from "./SwipeRow";
 
@@ -17,6 +18,8 @@ export type JobRowProps = {
   avatar?: string | undefined;
   /** A small sign after the title: "You" on a job of the person who reads. */
   mark?: string | undefined;
+  /** It is under way right now: a green dot after the title, read as these words ("Live now"). */
+  live?: string | undefined;
   line?: string | undefined;
   /** The line in the color of its step: what is late or not paid is red. */
   lineColor?: StepColor | undefined;
@@ -37,7 +40,7 @@ export type JobRowProps = {
     | undefined;
   /** With `end`: an arrow after it, for a row that leads to a list of its own. */
   hasArrow?: boolean;
-  /** Money before the `action`: "$834.75". */
+  /** Money at the end, before the `action` if there is one: "$834.75". */
   amount?: string | undefined;
   /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". `busy`: "Saving", while it can't be pressed. */
   action?:
@@ -92,6 +95,43 @@ function End({ top, topColor, under, underColor, icon }: NonNullable<JobRowProps
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function Amount({ children, isHidden }: { children: string; isHidden?: boolean }) {
+  return (
+    <Text
+      aria-hidden={isHidden}
+      className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** `isAlone`: no money stands before it. */
+function ActionButton({
+  action,
+  isAlone,
+}: {
+  action: NonNullable<JobRowProps["action"]>;
+  isAlone: boolean;
+}) {
+  return (
+    <DimmingPressable
+      role="button"
+      aria-label={action.busy ?? action.spoken}
+      aria-busy={action.busy !== undefined}
+      disabled={action.disabled || action.busy !== undefined}
+      onPress={action.onPress}
+      className={`${isAlone ? "ms-auto" : ""} min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
+    >
+      <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
+        <Text className="font-sans text-label font-[600] text-text-link">
+          {action.busy ?? action.label}
+        </Text>
+      </View>
+    </DimmingPressable>
   );
 }
 
@@ -164,11 +204,12 @@ function ChosenRow({ checked, onPress, ...row }: JobRowProps & { checked: boolea
 function Words({
   title,
   mark,
+  live,
   line,
   lineColor,
   typed,
   note,
-}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "typed" | "note">) {
+}: Pick<JobRowProps, "title" | "mark" | "live" | "line" | "lineColor" | "typed" | "note">) {
   const { fontScale } = useWindowDimensions();
   const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
@@ -182,6 +223,7 @@ function Words({
         >
           <FoundText text={title} typed={typed} />
         </Text>
+        {live ? <LiveDot /> : null}
         {mark ? (
           <View className="shrink-0 rounded-full bg-bg-brand-selected px-2 py-0.5">
             <Text className="font-sans text-caption font-[600] text-text-link">{mark}</Text>
@@ -211,7 +253,10 @@ function Start({
   avatar,
   hasAction,
   ...words
-}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "typed" | "note"> & {
+}: Pick<
+  JobRowProps,
+  "avatar" | "title" | "mark" | "live" | "line" | "lineColor" | "typed" | "note"
+> & {
   hasAction: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -239,6 +284,7 @@ function Row({
   avatar,
   amount,
   mark,
+  live,
   line,
   lineColor,
   typed,
@@ -253,7 +299,7 @@ function Row({
 }) {
   const { fontScale } = useWindowDimensions();
   const words = (
-    <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />
+    <Start {...{ title, avatar, mark, live, line, lineColor, typed, note }} hasAction={!!action} />
   );
   const basis = basisOf(amount, fontScale);
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
@@ -265,7 +311,7 @@ function Row({
           <DimmingPressable
             {...spoken}
             role="button"
-            aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
+            aria-label={[title, live, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
             style={basis}
@@ -277,35 +323,16 @@ function Row({
             {words}
           </View>
         )}
-        {amount ? (
-          <Text
-            // The row's own button says it.
-            aria-hidden={onPress !== undefined}
-            className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
-          >
-            {amount}
-          </Text>
-        ) : null}
-        <DimmingPressable
-          role="button"
-          aria-label={action.busy ?? action.spoken}
-          aria-busy={action.busy !== undefined}
-          disabled={action.disabled || action.busy !== undefined}
-          onPress={action.onPress}
-          className={`${amount ? "" : "ms-auto"} min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
-        >
-          <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
-            <Text className="font-sans text-label font-[600] text-text-link">
-              {action.busy ?? action.label}
-            </Text>
-          </View>
-        </DimmingPressable>
+        {/* The row's own button says it. */}
+        {amount ? <Amount isHidden={onPress !== undefined}>{amount}</Amount> : null}
+        <ActionButton action={action} isAlone={!amount} />
       </View>
     );
   }
   const row = (
     <>
       {words}
+      {amount ? <Amount>{amount}</Amount> : null}
       {end ? <End {...end} /> : null}
       {hasArrow ? <Arrow /> : null}
     </>
@@ -321,7 +348,7 @@ function Row({
     <DimmingPressable
       {...spoken}
       role="button"
-      aria-label={[title, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
+      aria-label={[title, live, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className={inside}
     >

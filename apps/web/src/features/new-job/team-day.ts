@@ -1,5 +1,5 @@
-// The team's day beside New job (B908, design/v4/servlex-look/2-web-uses-its-width.webp), as plain data: each
-// person's jobs, the first time they are free for this job, and where it lands. The API decides who may get it.
+// The team's day beside New job (B908, B1036, design/v4/servlex-look/new-job-and-who-goes, 4), as plain data: each
+// person's jobs, if they are free at the job's time, and where it lands. The API decides who may get it.
 // Spec: agent-os/specs/2026-12-28-1400-servlex-look
 import {
   businessClock,
@@ -23,18 +23,14 @@ import {
 } from "@jovi/shared";
 import type { TeamHoursColumn, TeamHoursJob } from "@jovi/ui/web";
 import { personName, t } from "../../i18n";
-import { shortTime, timeLabel, timeText } from "../ui";
-import { chipText } from "./form";
-import { NOW_PART } from "./when-choices";
+import { timeLabel, timeText } from "../ui";
+import { atTime, NOW_PART } from "./when-choices";
 import type { TechRow } from "./who";
 
-/** Where a free time is looked for on a day ahead. */
-const FIRST_HOUR = 8;
 /** What is right before the picked time stays in view. */
 const HOURS_BEFORE = 1;
 /** With no job type yet. */
 export const USUAL_MINUTES = 60;
-const QUARTER = 15;
 /** "3 done" is one line. */
 const DONE_MINUTES = 30;
 
@@ -45,22 +41,25 @@ export interface TeamDayView {
   others: readonly TodayTech[];
   /** As the list says them: picked, off or busy. */
   rows: readonly TechRow[];
-  /** On a job this minute, by the board. A later time picked by a spot doesn't change it. */
+  /** On a job this minute, by the board. */
   busyNow: readonly string[];
   /** The caller, when they may take the job; null: no column. */
   me: { id: string; name: string | null; isPicked: boolean } | null;
-  /** From here on a free time is looked for: what When says, not what a spot changed. */
-  asked: WhenPart;
-  /** What the job has now. */
+  /** When the job is. */
   part: WhenPart;
   minutes: number;
-  /** "Grace", or null while nobody is picked. */
+  /** "Grace Kim", or null with no name yet. */
   customer: string | null;
+  /** Something is still missing. */
+  isDraft: boolean;
 }
 
 export interface TeamDayActions {
   onName: (id: string) => void;
-  onSpot: (id: string, part: WhenPart) => void;
+  /** I'll take it: the job is made and it is the caller's. */
+  onTake: () => void;
+  /** An empty hour of a column. */
+  onTime: (id: string, part: WhenPart) => void;
 }
 
 /** The minute of the day shown; null: another day, or a time still to pick. */
@@ -71,15 +70,6 @@ function minuteOf({ calendar, now }: TeamDayView, { when, scheduledAt }: WhenPar
     calendar.timeZone,
   );
   return clock.day === calendar.from ? clock.minute : null;
-}
-
-const nextQuarter = (minute: number) => (Math.floor(minute / QUARTER) + 1) * QUARTER;
-
-/** Where a free time is looked for: the time asked for, else the first one of the day that is ahead. */
-function askedMinute(view: TeamDayView): number {
-  const { calendar, asked, now } = view;
-  const minute = nowLine(now, calendar.from, calendar.timeZone);
-  return minuteOf(view, asked) ?? (minute === null ? FIRST_HOUR * 60 : nextQuarter(minute));
 }
 
 function colorOf(job: CalendarJob, now: Date): StepColor {
@@ -121,29 +111,35 @@ function jobsOf({ calendar, now }: TeamDayView, id: string): TeamHoursJob[] {
   return shown.map((job) => ({ ...job, lane: beside.get(job.id) ?? { lane: 0, of: 1 } }));
 }
 
-/** The first time they can go; null: none left that day. */
-function spotOf(view: TeamDayView, id: string) {
-  const { calendar, asked, minutes, now, busyNow } = view;
+/** A pressed time of the day shown; one that is over, or is running, is now. */
+function partAt({ calendar: { from, timeZone }, now }: TeamDayView, minute: number): WhenPart {
+  const passed = nowLine(now, from, timeZone);
+  return passed !== null && minute <= passed
+    ? NOW_PART
+    : atTime(businessTimeToUtc(from, minute, timeZone).toISOString());
+}
+
+/** "Free", "Until 4:45 PM", "Next at 3:30 PM" or "Busy", for the whole job at its time. */
+function freeWords(view: TeamDayView, id: string, at: number): string {
+  const { calendar, minutes, now, busyNow, part } = view;
   const { from: day, timeZone } = calendar;
-  const from = askedMinute(view);
-  const person = { jobs: calendar.jobs.filter((job) => job.techId === id), day, timeZone, now };
-  const isNow = asked.when === "now" && minuteOf(view, asked) !== null;
-  let minute = firstFreeMinute(person, from, minutes);
+  const jobs = calendar.jobs.filter((job) => job.techId === id);
+  const person = { jobs, day, timeZone, now };
+  const until = firstFreeMinute(person, at, minutes);
   // The board knows what the day doesn't show, as a job from yesterday.
-  if (isNow && minute === from && busyNow.includes(id))
-    minute = firstFreeMinute(person, nextQuarter(from), minutes);
-  if (minute === null) return null;
-  if (isNow && minute === from) return { minute, part: NOW_PART, isNow };
-  // To the second as it was asked.
-  const at = minute === minuteOf(view, asked) ? asked.scheduledAt : null;
-  return {
-    minute,
-    part: {
-      when: "scheduled" as const,
-      scheduledAt: at ?? businessTimeToUtc(day, minute, timeZone).toISOString(),
-    },
-    isNow: false,
-  };
+  const isBusyNow = part.when === "now" && busyNow.includes(id);
+  if (until === at) return t(isBusyNow ? "newJob.page.busy" : "newJob.page.free");
+  // Free when it starts, but not to its end.
+  const next = jobs
+    .filter(({ status }) => status !== "canceled" && status !== "done")
+    .map((job) => placeBlock(job, day, timeZone).startMinute)
+    .filter((start) => start > at && start < at + minutes)
+    .sort((a, b) => a - b)[0];
+  const isFreeFirst = !isBusyNow && firstFreeMinute(person, at, 1) === at;
+  if (isFreeFirst && next !== undefined) return t("newJob.page.nextAt", { time: timeLabel(next) });
+  return until === null
+    ? t("newJob.page.busy")
+    : t("newJob.page.until", { time: timeLabel(until) });
 }
 
 type Person = {
@@ -151,59 +147,51 @@ type Person = {
   name: string;
   fullName: string;
   isPicked: boolean;
-  /** Undefined: the caller, whose own "off" is their choice. */
+  /** Undefined: the caller. */
   row?: TechRow | undefined;
 };
 
-function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): TeamHoursColumn {
+function columnOf(
+  view: TeamDayView,
+  person: Person,
+  actions: TeamDayActions | false,
+): TeamHoursColumn {
   const { id, name, fullName, isPicked, row } = person;
   const { part } = view;
-  const lengthFrom = (minute: number) => Math.min(view.minutes, MINUTES_PER_DAY - minute);
+  const at = minuteOf(view, part);
+  const box = at !== null && {
+    startMinute: at,
+    minutes: Math.min(view.minutes, MINUTES_PER_DAY - at),
+  };
   const isOff = row?.state === "off";
-  const spot = isOff ? null : spotOf(view, id);
-  const lands = isPicked ? minuteOf(view, part) : null;
-  // The job is there already.
-  const isSpotTaken = lands !== null && spot?.minute === lands;
-  const time = spot && timeLabel(spot.minute);
   return {
     id,
     name,
     fullName,
     isPicked,
-    onName: () => actions.onName(id),
-    ...(isOff && row?.line && { line: row.line }),
+    // The caller takes it in their own column.
+    ...(actions && row && { onName: () => actions.onName(id) }),
+    line: isOff && row.line ? row.line : at === null ? "" : freeWords(view, id, at),
     jobs: jobsOf(view, id),
-    ...(spot &&
-      time &&
-      !isSpotTaken && {
-        spot: {
-          startMinute: spot.minute,
-          minutes: lengthFrom(spot.minute),
-          words: spot.isNow
-            ? t("newJob.spot.now")
-            : t("newJob.spot.at", { time: shortTime(spot.minute) }),
-          label: spot.isNow
-            ? t("newJob.spot.nowName", { name })
-            : t("newJob.spot.atName", { name, time }),
-          onPress: () => actions.onSpot(id, spot.part),
+    ...(actions &&
+      !isOff && { onTime: (minute: number) => actions.onTime(id, partAt(view, minute)) }),
+    ...(box &&
+      isPicked && {
+        picked: {
+          ...box,
+          words: view.customer ?? t("newJob.title"),
+          line: timeLabel(box.startMinute),
+          isDraft: view.isDraft,
         },
       }),
-    ...(lands !== null && {
-      picked: {
-        startMinute: lands,
-        minutes: lengthFrom(lands),
-        words: view.customer ?? t("newJob.spot.new"),
-        line: t("newJob.spot.picked", {
-          time: part.when === "now" ? t("newJob.when.now") : shortTime(lands),
-          length: chipText(view.minutes),
-        }),
-      },
-    }),
+    ...(actions &&
+      box &&
+      !row && { take: { ...box, words: t("newJob.page.me"), onPress: actions.onTake } }),
   };
 }
 
-/** Each tech, then the caller as "You". */
-export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHoursColumn[] {
+/** The caller as "You", then each tech. */
+export function teamColumns(view: TeamDayView, actions: TeamDayActions | false): TeamHoursColumn[] {
   const { others, rows, me } = view;
   const names = shortNames(others.map(({ id, name }) => ({ id, name: personName(name) })));
   const columns = others.map((tech) => {
@@ -220,7 +208,7 @@ export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHou
   });
   if (!me) return columns;
   const you = { ...me, name: t("day.you"), fullName: me.name || t("day.you") };
-  return [...columns, columnOf(view, you, actions)];
+  return [columnOf(view, you, actions), ...columns];
 }
 
 /** All 24 hours are there (B954); it opens a little before the time that is picked, else as any day. */

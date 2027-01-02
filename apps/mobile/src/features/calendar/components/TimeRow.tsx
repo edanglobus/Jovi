@@ -25,14 +25,16 @@ export function TimeRow({
   // The card reads its time aloud itself.
   return isStacked ? (
     <View style={styles.stack}>
-      <Text aria-hidden style={styles.time}>{`${time} ${half}`}</Text>
+      <Text aria-hidden style={styles.time}>
+        {`${time} ${half}`.trim()}
+      </Text>
       <View style={styles.row}>{children}</View>
     </View>
   ) : (
     <View style={styles.row}>
       <View aria-hidden style={[styles.column, column]}>
         <Text style={styles.time}>{time}</Text>
-        <Text style={styles.half}>{half}</Text>
+        {half ? <Text style={styles.half}>{half}</Text> : null}
       </View>
       {children}
     </View>

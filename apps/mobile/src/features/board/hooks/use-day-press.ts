@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Linking } from "react-native";
 import { t } from "../../../i18n";
-import { customerCallUrl } from "../../call-customer";
+import { customerCallUrl, techCallUrl } from "../../call-customer";
 import type { DayAct, DayPress } from "../day-look";
 
 export function useDayPress(
@@ -29,6 +29,7 @@ export function useDayPress(
     else if ("job" in what) onJob(what.job);
     else if ("move" in what || "startNow" in what) onAct(what);
     else if ("url" in what) void call(async () => what.url);
+    else if ("callTechOf" in what) void call(() => techCallUrl(what.callTechOf, businessId));
     else void call(() => customerCallUrl(what.callCustomerOf, businessId));
   };
   return { press, problem };

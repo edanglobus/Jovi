@@ -6,6 +6,7 @@ import { useSettled, useVisible } from "../../ui";
 import { freeAtQuery, techsQuery } from "../api";
 import { draftLength, type NewJobDraft } from "../form";
 import {
+  askLabel,
   busyNow,
   freeOf,
   isWhoMissing,
@@ -116,6 +117,8 @@ export function useWho({
     isRefused: isGoneCode(codeOf(board.error)),
     retry: () => void board.refetch(),
     label: mainLabel(view),
+    /** The same on New job's one page (B1036). */
+    askLabel: askLabel(view),
     /** Nobody is free and nobody is picked: nothing to send yet. */
     isMissing: isWhoMissing(view),
     sendTo: {

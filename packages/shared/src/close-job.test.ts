@@ -61,6 +61,7 @@ describe("Given the rules moved to `@jovi/shared`, then every phone close test p
     expect(partsTotals(parts)).toEqual({
       lines: 2,
       totalCents: 3100,
+      customerCents: 0,
       techPaidCents: 1820,
       businessPaidCents: 1280,
     });

@@ -273,7 +273,7 @@ select is(
                      'suppressed', false,
                      'address', '{"street": "412 7th St", "unit": "Suite 2", "city": "Austin",
                                   "region": "TX", "postal_code": "78701", "country": "US"}'::jsonb,
-                     'number', pg_temp.number_of('c1'), 'title', 'Lockout', 'amountCents', 37000, 'taxCents', 0,
+                     'number', pg_temp.number_of('c1'), 'title', 'Lockout', 'amountCents', 37000, 'taxCents', 0, 'lines', null,
                      'closedAt', pg_temp.closed_at('c1'), 'timeZone', 'America/Chicago',
                      'logoId', null, 'customerName', 'Maria Garcia', 'phone', '+15125550100',
                      'paymentMethod', 'cash'),
@@ -332,7 +332,7 @@ select is(
                      'number', pg_temp.number_of('c1'), 'closedAt', pg_temp.closed_at('c1'),
                      'timeZone', 'America/Chicago', 'customerName', 'Maria Garcia',
                      'address', '1 Main St', 'title', 'Lockout', 'amountCents', 37000,
-                     'taxBasisPoints', 0, 'taxCents', 0,
+                     'taxBasisPoints', 0, 'taxCents', 0, 'lines', null,
                      'paymentMethod', 'cash', 'techName', 'Dani Rosen', 'logoId', null),
   'Given a receipt token of a done job paid in cash, when messaging.receipt_page is called, then it answers found with the business name and phone, the job number, close time, time zone, customer and tech names, job address, type, amount and payment method, and no part, share, percent, customer phone or customer email'
 );

@@ -83,7 +83,7 @@ describe("the next step in a list", () => {
     expect(seen.actionSheet).toHaveBeenCalledTimes(1);
   });
 
-  it("Given two presses before the first answer, then one move; after it, the next one goes", async () => {
+  it("Given two presses before the first answer, then one move; right after it a fast press is the same double press, and later the next one goes", async () => {
     const answer = held();
     routes.routes.moveJobStatus = answer.route;
     const { press, movingId } = await openMoves();
@@ -94,6 +94,9 @@ describe("the next step in a list", () => {
     answer.answer(good({ job: { ...job, status: "on_the_way" } }));
     await settle();
     expect(movingId()).toBeNull();
+    await press({ ...move, to: "arrived" as never });
+    expect(routes.asked("moveJobStatus")).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 700);
     await press({ ...move, to: "arrived" as never });
     expect(routes.asked("moveJobStatus")).toHaveLength(2);
   });
@@ -113,6 +116,14 @@ describe("the next step in a list", () => {
     await press(move);
     expect(page.words()).toHaveLength(1);
     expect(seen.actionSheet).not.toHaveBeenCalled();
+  });
+
+  it("Given the API says no, then a press right after it tries again", async () => {
+    routes.routes.moveJobStatus = () => bad("invalid_transition", 409);
+    const { press } = await openMoves();
+    await press(move);
+    await press(move);
+    expect(routes.asked("moveJobStatus")).toHaveLength(2);
   });
 
   it("Given Close the job, then the page that asks how they paid opens, and nothing is sent", async () => {

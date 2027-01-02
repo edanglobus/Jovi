@@ -154,7 +154,7 @@ describe("nothing left today (B958)", () => {
   it("Given nothing tomorrow, then new ones can come in, after a day of work or an empty one; or how to take jobs again", () => {
     expect(rest({ earned: one }).title).toBe("New ones can still come in");
     expect(rest({}).title).toBe("Ready for the next call");
-    expect(rest({}, false).title).toBe("Not taking jobs");
+    expect(rest({}, false).title).toBe("No jobs ahead");
   });
 
   it("Given a close that waits for a connection and no other job, then the card says whose job is closed", () => {

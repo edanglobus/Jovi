@@ -195,11 +195,11 @@ async function pickWay(name: string) {
 /** A share choice by the start of its words. */
 const share = (name: string) =>
   [...host.querySelectorAll<HTMLInputElement>("input[type=radio]")].find((one) =>
-    words(one.closest("label")).startsWith(name),
+    words(one.closest("label")).includes(name),
   );
-/** "Only for Dani", one step over the 35% default. */
+/** "Another share", one step over the 35% default. */
 async function pickOwnShare() {
-  const own = share("Only for Dani");
+  const own = share("Another share");
   if (!own) throw new Error("No share of their own on the page");
   await act(async () => own.click());
   const raise = host.querySelector<HTMLElement>('button[aria-label="Raise share"]');
@@ -281,7 +281,7 @@ const atReady = (page: { pathname: () => string }) =>
   vi.waitFor(() => expect(page.pathname()).toBe("/setup/ready"));
 
 describe("page (B290)", () => {
-  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first tech", "Step 5 of 6", the shared form with "Business default" picked, "Open Messages", Back and "Skip for now", with no workspace sidebar (B472)', async () => {
+  it('Given an owner on `/setup/invite`, when the page shows, then it has "Invite your first tech", "Step 5 of 6", the shared form with "The same as the other techs" picked, "Open Messages", Back and "Skip for now", with no workspace sidebar (B472)', async () => {
     const page = await open();
 
     await vi.waitFor(() =>
@@ -295,7 +295,7 @@ describe("page (B290)", () => {
     expect(button("Finish later")).toBeUndefined();
     expect(maybeField("Mobile phone")).toBeDefined();
     expect(maybeField("Name")).toBeDefined();
-    expect(share("Business default")?.checked).toBe(true);
+    expect(share("The same as the other techs")?.checked).toBe(true);
     expect(button(SEND)).toBeDefined();
     expect(button("Skip for now")).toBeDefined();
     expect(host.querySelector("nav")).toBeNull();
@@ -367,7 +367,7 @@ describe("send (B290)", () => {
     });
   });
 
-  it('Given Business default, when "Open Messages" is pressed, then the body has no techPercent (business default)', async () => {
+  it('Given the default share, when "Open Messages" is pressed, then the body has no techPercent (business default)', async () => {
     const page = await openLoaded();
     await fill();
 

@@ -7,11 +7,13 @@ import { View } from "react-native";
 import { t } from "../../../i18n";
 import { NotLoaded, useBusinessTimeZone } from "../../shell";
 import { useJobsToSettle } from "../hooks/use-jobs-to-settle";
+import { useMoneyPaid, useNobodyToSettle } from "../hooks/use-money-alone";
 import { useOwnerBalances } from "../hooks/use-owner-balances";
 import { useSettle } from "../hooks/use-settle";
-import { moneyBar, type OwesRow, techRows } from "../owner-balances";
+import { aloneBar, moneyBar, type OwesRow, techRows } from "../owner-balances";
 import { NoBalances } from "./NoBalances";
 import { NotRead } from "./NotRead";
+import { PaidGroup } from "./PaidGroup";
 import { PaidLine, PayChecks, usePayChecks } from "./PayChecks";
 import { SavedLine } from "./SavedLine";
 import { SettleConfirm } from "./SettleConfirm";
@@ -38,22 +40,26 @@ export function OwesGroups({
   const settle = useSettle({ userId, businessId, isRefused: view.state === "refused" });
   const toSettle = useJobsToSettle(businessId).query.data;
   const checks = usePayChecks();
+  const isAlone = useNobodyToSettle(businessId);
+  const paid = useMoneyPaid(businessId, timeZone, isAlone);
   const retry = () => void query.refetch();
   if (!balances) {
     return (
       <View style={BLOCK}>
         {name ? <FormNote>{name}</FormNote> : null}
-        {view.state === "failed" ? (
-          <NotLoaded what={t("tabs.money")} tab="money" onRetry={retry} />
-        ) : (
-          <NotRead state={view.state} message={view.message} onRetry={retry} />
-        )}
+        <Unread view={view} onRetry={retry} />
       </View>
     );
   }
   const list = toSettle && !isRefused(toSettle) ? toSettle : undefined;
-  const rows = techRows(balances, { actions, timeZone, me: userId });
-  const { numbers, ...bar } = moneyBar(balances, list, settleDay);
+  const rows = isAlone ? [] : techRows(balances, { actions, timeZone, me: userId });
+  const { numbers, ...bar } =
+    isAlone && timeZone
+      ? aloneBar(list, paid.data, { timeZone, now: new Date() })
+      : moneyBar(balances, list, settleDay);
+  // Alone, only when both are read: an empty page is never a guess.
+  const isNothingPaid = !isAlone || (list !== undefined && paid.data?.lately.length === 0);
+  const isEmpty = rows.length === 0 && !list?.groups.length && isNothingPaid;
   const openAll = () => router.push(`/jobs-to-settle/${businessId}`);
   return (
     <View style={BLOCK}>
@@ -91,11 +97,25 @@ export function OwesGroups({
         onMarkPaid={checks.show}
         onAll={openAll}
       />
-      {rows.length === 0 && !list?.groups.length ? <NoBalances /> : null}
+      <PaidGroup paid={paid} timeZone={timeZone} />
+      {isEmpty ? <NoBalances isAlone={isAlone} /> : null}
       <SettleConfirm settle={settle} canSend={canSend} />
       <PayChecks checks={checks} businessId={businessId} canSend={canSend} />
     </View>
   );
+}
+
+function Unread({
+  view: { state, message },
+  onRetry,
+}: {
+  view: ReturnType<typeof useOwnerBalances>["view"];
+  onRetry: () => void;
+}) {
+  if (state === "failed") {
+    return <NotLoaded what={t("tabs.money")} tab="money" onRetry={onRetry} />;
+  }
+  return <NotRead state={state} message={message} onRetry={onRetry} />;
 }
 
 function Tech({

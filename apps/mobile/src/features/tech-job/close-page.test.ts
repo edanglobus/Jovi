@@ -103,7 +103,7 @@ describe("Close the job on one page", () => {
     const end = read("./components/CloseEnd.tsx");
     const part = (name: string) => end.split(`function ${name}(`)[1]?.split("\n}\n")[0] ?? "";
 
-    expect(part("Closed")).toContain("lines={closedLines(summary)}");
+    expect(part("Closed")).toContain("lines={closedLines(summary, jobName)}");
     expect(part("Closed").indexOf('summary.kind === "canceled"')).toBeLessThan(
       part("Closed").indexOf("<Cheer"),
     );

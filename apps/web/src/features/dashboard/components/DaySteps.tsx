@@ -148,7 +148,7 @@ function RowButton({ row, onOpenJob, onAssign, onDoNow }: { row: StepRow } & Ste
   }
 }
 
-const HOURS = [9, 12, 15, 18].map((hour) => hourLabel(hour));
+const HOURS = [9, 12, 15, 18];
 
 /** A day with no jobs still looks like a day (design/v4/empty-states/web-today.png). */
 function OpenDay({ canAdd, onFirstJob }: { canAdd: boolean; onFirstJob: (() => void) | null }) {
@@ -167,7 +167,7 @@ function OpenDay({ canAdd, onFirstJob }: { canAdd: boolean; onFirstJob: (() => v
           body={canAdd ? t("dashboard.schedule.noneBody") : undefined}
         />
       )}
-      <HourLines hours={HOURS} />
+      <HourLines hours={HOURS.map(hourLabel)} />
     </>
   );
 }

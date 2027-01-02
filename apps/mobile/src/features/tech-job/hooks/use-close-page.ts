@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSignedIn } from "../../auth";
+import { useJobSource } from "../../job-source";
 import { readSavedJobWork } from "../../my-schedule";
 import {
   answeredWith,
@@ -41,8 +42,11 @@ import { useCloseTax } from "./use-close-tax";
 
 /** What the page needs of the job; no rate is null, or missing in an older saved copy. */
 export type PageJob = Pick<JobWork["job"], "quotedPriceCents" | "taxBasisPoints"> & {
+  jobType?: { name: string };
   /** Null: not theirs to see. */
   customer?: { name: string | null } | null;
+  /** Null: nobody said where they came from. */
+  leadSource?: JobWork["job"]["leadSource"];
 };
 
 export function useClosePage(
@@ -86,8 +90,10 @@ export function useClosePage(
     isJobReading: isReading,
     form: withQuote(form, priceTold),
   });
+  const names = useNames(pageJob, work);
   const preview = useClosePreview(businessId, jobId, toPreview(filled, isAsking), techId);
   const photo = useClosePhoto();
+  const source = useSource(businessId, jobId, pageJob ?? work?.job);
 
   const sendClose = (confirmed: boolean, done = filled) => {
     const choice: CloseChoice =
@@ -103,7 +109,7 @@ export function useClosePage(
     const answered = answer(filled);
     clearOutcome();
     setForm(answer);
-    setAskedFor(answered.amountText);
+    setAskedFor(askedKey(answered));
     if (nextAction(answered, part) === "confirm") setAskConfirm(true);
     else sendClose(false, answered);
   };
@@ -112,8 +118,7 @@ export function useClosePage(
     number: work?.job.number ?? null,
     techName: seen?.name ?? null,
     asksWhoPaid: asksWhoPaid(preview.view, { isForTech: seen !== null, hasShare }),
-    /** Null: no name, or not known here. */
-    customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
+    ...names,
     /** As typed; `filled` has the price and the tax rate it starts with. */
     form,
     filled,
@@ -133,18 +138,18 @@ export function useClosePage(
     reasonNeeded: triedReason && cleanLines(reason) === "",
     preview,
     photo,
+    source,
     outcome,
     savedBody,
     savedState,
     sending: send.isPending,
     canSend: mode === "canceled" || (canGoOn(filled) && !waits && photo.state.kind !== "working"),
     /** The F4 question: asked before sending, or when the API says the parts cost more (409). */
-    asksConfirm:
-      askedFor === filled.amountText && (askConfirm || outcome?.kind === "confirm_parts"),
+    asksConfirm: askedFor === askedKey(filled) && (askConfirm || outcome?.kind === "confirm_parts"),
     onClose: () => {
       clearOutcome();
       setTriedReason(true);
-      setAskedFor(filled.amountText);
+      setAskedFor(askedKey(filled));
       const action = mode === "canceled" ? "send" : nextAction(filled, part);
       if (action === "part_waits") {
         setPartWaits(true);
@@ -162,6 +167,33 @@ export function useClosePage(
     },
   };
 }
+
+/** Saved by itself (B1050). Null: not known here, so it isn't asked over one that may be there. */
+function useSource(
+  businessId: string,
+  jobId: string,
+  job: Pick<PageJob, "leadSource"> | undefined,
+) {
+  const read = job?.leadSource;
+  const source = useJobSource(businessId, jobId, read ?? null);
+  return read === undefined ? null : source;
+}
+
+const askedKey = ({ amountText, feeText }: CloseForm) => `${amountText} ${feeText}`;
+
+/** Null and undefined: no name, or not known here. `jobName`: what the receipt calls the job. */
+function useNames(pageJob: PageJob | undefined, work: JobWork | null | undefined) {
+  const now = namesOf(pageJob, work);
+  const [kept, setKept] = useState(now);
+  // A closed job leaves the saved ones: its page still says what it was.
+  if (now.jobName !== undefined && now.jobName !== kept.jobName) setKept(now);
+  return now.jobName === undefined ? kept : now;
+}
+
+const namesOf = (pageJob: PageJob | undefined, work: JobWork | null | undefined) => ({
+  customerName: pageJob?.customer?.name ?? work?.customer.name ?? null,
+  jobName: pageJob?.jobType?.name ?? work?.jobType?.name,
+});
 
 /** A tech, who shares the price with the business. */
 const useHasShare = (businessId: string) =>

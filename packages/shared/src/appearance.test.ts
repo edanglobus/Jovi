@@ -1,8 +1,10 @@
 // Spec: agent-os/specs/2026-12-25-2235-backgrounds-dark-mode (Look, B672). Which look shows, the same
 // in both apps.
+import { SCENES } from "@jovi/tokens";
 import { describe, expect, it } from "vitest";
 import {
   BACKGROUND_CHOICES,
+  BACKGROUND_GROUPS,
   backgroundChoiceOf,
   DEFAULT_BACKGROUND_CHOICE,
   DEFAULT_LOOK_CHOICE,
@@ -16,6 +18,9 @@ import {
 
 const ALL_BACKGROUNDS = [
   "clean",
+  "sky",
+  "sand",
+  "sage",
   "street",
   "road",
   "workshop",
@@ -23,9 +28,6 @@ const ALL_BACKGROUNDS = [
   "lights",
   "kites",
   "close",
-  "sky",
-  "sand",
-  "sage",
 ];
 
 describe("the look (B672)", () => {
@@ -83,6 +85,16 @@ describe("the background (B673)", () => {
     expect(BACKGROUND_CHOICES).toEqual(ALL_BACKGROUNDS);
     expect(read).toEqual(ALL_BACKGROUNDS);
     expect([DEFAULT_BACKGROUND_CHOICE, backgroundChoiceOf(null)]).toEqual(["clean", "clean"]);
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0745-background-groups (B1022)
+  it("Given the groups, then Regular has the plain and calm ones, Special every drawn one, and each is in one of them", () => {
+    const [regular, special] = BACKGROUND_GROUPS;
+
+    expect(BACKGROUND_GROUPS.map(({ group }) => group)).toEqual(["regular", "special"]);
+    expect(regular?.choices).toEqual(["clean", "sky", "sand", "sage"]);
+    expect(special?.choices).toEqual(["street", ...SCENES]);
+    expect(BACKGROUND_GROUPS.flatMap(({ choices }) => choices)).toEqual(ALL_BACKGROUNDS);
   });
 
   it.each(["", "Sky", " sky", "beach", "null", "toString", "__proto__"])(

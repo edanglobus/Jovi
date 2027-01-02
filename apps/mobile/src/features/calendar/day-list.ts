@@ -14,6 +14,7 @@ import {
   formatDate,
   formatTime,
   freeHourFrom,
+  hourText,
   lateNote,
   minutesSince,
   nowLine,
@@ -49,6 +50,8 @@ export interface DayView {
   now: Date;
   businessId: string;
   businesses: BusinessActions;
+  /** Who reads it; only the new look has words for who works alone (B1017). */
+  me?: string;
   /** Where a press on the job goes; null: nowhere. */
   opens: (job: CalendarJob) => Href | null;
 }
@@ -61,7 +64,7 @@ export interface JobRow {
   kind: "job";
   id: string;
   time: string;
-  /** "AM" or "PM": a lock job at 7:00 can be either. */
+  /** "AM" or "PM": a lock job at 7:00 can be either. Empty in a 24-hour clock. */
   half: string;
   name: string;
   /** The job type, beside the customer; null when it is the name. */
@@ -116,8 +119,6 @@ export const monthDay = (day: string) => dayText(day, { month: "long", day: "num
 export const weekdayText = (day: string) => dayText(day, { weekday: "long" });
 const jobsText = (count: number) =>
   count === 0 ? t("calendar.noJobs") : t("calendar.jobs", { count });
-export const hourText = (hour: number) =>
-  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
 /** The API names an erased person with empty text. */
 const nameOf = (name: string | undefined) => personName(name || null);
 
@@ -363,6 +364,8 @@ function whoIsFree(view: DayView): string {
   const asked = picked ? [picked] : techs;
   const atWork = asked.filter(({ id }) => offOn(view.timeOff ?? [], id, view.day) === null);
   if (asked.length > 0 && atWork.length === 0) return offText(view) ?? t("calendar.freeDayOff");
+  const isMe = atWork.length === 1 && atWork[0]?.id === view.me;
+  if (isMe) return t("calendar.freeDayMe");
   const [one, two, three, more] = atWork.map((tech) => names.get(tech.id) || nameOf(tech.name));
   if (!one || more) return t("calendar.freeDayAll");
   if (!two) return t("calendar.freeDayOne", { name: one });

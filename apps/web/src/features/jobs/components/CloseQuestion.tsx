@@ -2,11 +2,20 @@
 // did themselves asks one thing, and the answer closes it. All else a close can say is behind the rows, in the
 // form of today, so nothing is saved in two ways.
 import { closeAskTitle } from "@jovi/shared";
-import { AnswerTiles, Button, Dialog, DrawerRow, openDrawer, TextLink } from "@jovi/ui/web";
+import {
+  AnswerTiles,
+  Button,
+  Dialog,
+  DrawerRow,
+  openDrawer,
+  RowButton,
+  TextLink,
+} from "@jovi/ui/web";
 import { t } from "../../../i18n";
 import { Banner } from "../../ui";
 import { howOf, partsRow, payAnswers } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
+import { SourceRow } from "./SourcePart";
 
 export function CloseQuestion({ close }: { close: CloseJobView }) {
   const { question, draft, changed, failed, sending } = close;
@@ -54,26 +63,31 @@ export function CloseQuestion({ close }: { close: CloseJobView }) {
           title={t("close.ask.partsUsed")}
           line={parts.line}
           end={
-            <TextLink
+            <RowButton
+              icon={draft.parts.length > 0 ? "pencil" : "plus"}
               disabled={sending}
               aria-label={t("close.ask.partsUsed")}
               onClick={() => close.onFull(true)}
             >
               {t(draft.parts.length > 0 ? "jobs.close.edit" : "jobs.close.add")}
-            </TextLink>
+            </RowButton>
           }
         />
+        {close.sourceJob ? (
+          <SourceRow key={close.sourceJob.id} job={close.sourceJob} disabled={sending} />
+        ) : null}
         <DrawerRow
           title={t("jobs.close.photoOrNote")}
           line={t("jobs.close.optional")}
           end={
-            <TextLink
+            <RowButton
+              icon="plus"
               disabled={sending}
               aria-label={t("jobs.close.photoOrNote")}
               onClick={() => close.onFull(false)}
             >
               {t("jobs.close.add")}
-            </TextLink>
+            </RowButton>
           }
         />
       </div>

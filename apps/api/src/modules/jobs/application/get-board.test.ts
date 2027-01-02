@@ -1,3 +1,4 @@
+import type { Board } from "@jovi/shared";
 import { describe, expect, it } from "vitest";
 import { getBoard } from "./get-board";
 import type { BoardRead, DayMoney } from "./ports";
@@ -37,7 +38,13 @@ describe("getBoard", () => {
     const { leftToday: _left, seesPaid: _sees, ...answer } = board;
     expect(await read(OLIVE, BUSINESS)).toEqual({
       ...answer,
-      totals: { ...board.totals, leftCents: null, paidCents: 0 },
+      totals: {
+        ...board.totals,
+        leftCents: null,
+        leftWithTaxCents: null,
+        paidCents: 0,
+        paidBeforeTaxCents: 0,
+      },
     });
     expect(asked).toEqual([[OLIVE, BUSINESS]]);
   });
@@ -78,6 +85,7 @@ describe("what came in today", () => {
     const answer = await getBoard({ boards: { read: async () => read } })(OLIVE, BUSINESS);
 
     expect(answer.totals.paidCents).toBe(20_800);
+    expect(answer.totals.paidBeforeTaxCents).toBe(20_000);
     expect(answer.revenueCents).toBe(31_600);
   });
 
@@ -87,6 +95,7 @@ describe("what came in today", () => {
     const answer = await getBoard({ boards })(OLIVE, BUSINESS);
 
     expect(answer.totals.paidCents).toBeNull();
+    expect(answer.totals.paidBeforeTaxCents).toBeNull();
     expect(answer).not.toHaveProperty("seesPaid");
   });
 });
@@ -131,6 +140,27 @@ describe("what is left for the business today", () => {
   it("Given a business that shares the tax with its techs, then the tech's part of the tax comes off", async () => {
     // 40% of 108.00 is 43.20.
     expect(await left(0, [job({ taxBasisPoints: 800, techSharesTax: true })])).toBe(5680);
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax, then the same jobs with their tax are beside it, without the part a tech gets of it", async () => {
+    const closed = [
+      { amountCents: 10_000, taxCents: 800 },
+      { amountCents: null, taxCents: 0 },
+    ] as Board["closed"];
+    const withTax = async (open: DayMoney["open"]) => {
+      const boards = {
+        read: async () => ({ ...board, closed, leftToday: { doneCents: 6000, open } }),
+      };
+      return (await getBoard({ boards })(OLIVE, BUSINESS)).totals.leftWithTaxCents;
+    };
+
+    expect(await withTax([])).toBe(6800);
+    expect(await withTax([job({ taxBasisPoints: 800 })])).toBe(6800 + 6000 + 800);
+    // The tech's 40% of the 8.00 is theirs.
+    expect(await withTax([job({ taxBasisPoints: 800, techSharesTax: true })])).toBe(
+      6800 + 5680 + 800,
+    );
   });
 
   it("Given a business with no jobs today, then it is 0, not null", async () => {

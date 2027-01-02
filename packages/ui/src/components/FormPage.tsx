@@ -7,6 +7,7 @@ import { useNewGroups } from "../group-look";
 import { useColors } from "../look";
 import { LINE_SHADOW } from "../shadows";
 import { BackWords } from "./BackWords";
+import { FormScroll } from "./FormScroll";
 import { Icon } from "./Icon";
 import type { PageInsets } from "./WelcomePage";
 
@@ -49,40 +50,37 @@ function OpenForm({
 }: FormPageProps) {
   return (
     <View className="flex-1 bg-bg-page" style={{ paddingTop: insets.top }}>
-      <KeyboardAvoidingView
+      <FormScroll
         style={FILL}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        // The home bar's room under the button is under the keyboard then.
-        keyboardVerticalOffset={footer !== undefined ? -insets.bottom : 0}
+        bottomInset={insets.bottom}
+        contentContainerStyle={{ paddingBottom: footer !== undefined ? FOOT : insets.bottom + END }}
+        footer={
+          footer !== undefined ? (
+            <View
+              className="gap-3 bg-bg-page px-4 pt-2"
+              style={{ paddingBottom: insets.bottom + FOOT }}
+            >
+              {footer}
+            </View>
+          ) : undefined
+        }
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingBottom: footer !== undefined ? FOOT : insets.bottom + END,
-          }}
-        >
-          <View className="px-5 pt-1">
-            <BackWords label={backLabel} onPress={onBack} />
-            <Text role="heading" className="font-sans text-large-title text-text-primary">
-              {title}
-            </Text>
-            {subtitle || subtitleEnd ? (
-              <View className="flex-row flex-wrap gap-x-1.5 pt-0.5">
-                {subtitle ? (
-                  <Text className="font-sans text-body text-text-secondary">{subtitle}</Text>
-                ) : null}
-                {subtitleEnd}
-              </View>
-            ) : null}
-          </View>
-          <View className="gap-4 px-4 pt-5">{children}</View>
-        </ScrollView>
-        {footer !== undefined ? (
-          <View className="gap-3 px-4 pt-2" style={{ paddingBottom: insets.bottom + FOOT }}>
-            {footer}
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
+        <View className="px-5 pt-1">
+          <BackWords label={backLabel} onPress={onBack} />
+          <Text role="heading" className="font-sans text-large-title text-text-primary">
+            {title}
+          </Text>
+          {subtitle || subtitleEnd ? (
+            <View className="flex-row flex-wrap gap-x-1.5 pt-0.5">
+              {subtitle ? (
+                <Text className="font-sans text-body text-text-secondary">{subtitle}</Text>
+              ) : null}
+              {subtitleEnd}
+            </View>
+          ) : null}
+        </View>
+        <View className="gap-4 px-4 pt-5">{children}</View>
+      </FormScroll>
     </View>
   );
 }

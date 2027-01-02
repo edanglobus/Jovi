@@ -181,6 +181,14 @@ export type OnTheWayFacts =
     }
   | { outcome: "skipped"; reason: "not_found" | "not_on_the_way" | "no_email" };
 
+/** What the customer paid, line by line (B1009): a part has the customer's price, never its cost. */
+export interface ReceiptLines {
+  jobCents: Cents;
+  /** 0: no fee. */
+  serviceFeeCents: Cents;
+  parts: { name: string; quantity: number; amountCents: Cents }[];
+}
+
 /** What the receipt email is made from (B126): the job as saved when the listener reads it. */
 export type ReceiptFacts =
   | {
@@ -198,6 +206,7 @@ export type ReceiptFacts =
       /** Before tax. */
       amountCents: Cents;
       taxCents: Cents;
+      lines: ReceiptLines | null;
       paymentMethod: PaymentMethod | null;
       closedAt: string;
       timeZone: string;
@@ -220,8 +229,8 @@ export type ReceiptPageFacts =
       amountCents: Cents;
       taxBasisPoints: number;
       taxCents: Cents;
+      lines: ReceiptLines | null;
       paymentMethod: PaymentMethod;
-      techName: string | null;
       logoId: string | null;
     }
   | { outcome: "expired"; business: { name: string; phone: string | null }; logoId: string | null }

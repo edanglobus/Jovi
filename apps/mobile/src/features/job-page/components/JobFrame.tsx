@@ -7,15 +7,16 @@ import {
   FormNote,
   NewGroups,
   PageFooter,
+  RowButton,
   Segmented,
-  TextLink,
   themed,
 } from "@jovi/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { ScrollView, Text } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { BackPage } from "../../shell";
+import { type JobAction, JobMenu } from "./JobMenu";
 
 export type JobTab = "job" | "money" | "parts" | "history";
 const TABS = ["job", "money", "parts", "history"] as const;
@@ -29,6 +30,8 @@ type Props = {
   /** Across from the way back: Edit, or the job's number. */
   edit?: { label: string; onPress: () => void } | null;
   number?: number;
+  /** Behind three dots after that (B1028): Change tech, Cancel job. None: no dots. */
+  more?: readonly JobAction[];
   tiles: readonly ActionTile[];
   /** A tile opened nothing: the phone has no app for it. */
   hasLinkFailed: boolean;
@@ -45,6 +48,7 @@ export function JobFrame({
   top,
   edit,
   number,
+  more = [],
   tiles,
   hasLinkFailed,
   tabs,
@@ -53,13 +57,22 @@ export function JobFrame({
 }: Props) {
   const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
-  const end = edit ? (
-    <TextLink aria-label={edit.label} onPress={edit.onPress}>
+  const first = edit ? (
+    <RowButton aria-label={edit.label} onPress={edit.onPress}>
       {t("jobPage.edit")}
-    </TextLink>
+    </RowButton>
   ) : number === undefined ? undefined : (
     <Text style={styles.number}>{t("jobPage.number", { number })}</Text>
   );
+  const end =
+    more.length > 0 ? (
+      <View style={styles.end}>
+        {first}
+        <JobMenu title={title} actions={more} />
+      </View>
+    ) : (
+      first
+    );
   return (
     <NewGroups>
       <BackPage
@@ -105,5 +118,6 @@ export function JobFrame({
 const useStyles = themed((colors) => ({
   fill: { flex: 1 },
   content: { gap: tokens.space[3] },
+  end: { flexDirection: "row", alignItems: "center", gap: tokens.space[2] },
   number: { ...tokens.text.body, color: colors.text.tertiary },
 }));

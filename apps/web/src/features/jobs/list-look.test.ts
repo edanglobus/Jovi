@@ -244,6 +244,8 @@ describe("a line of the list", () => {
     );
     const open = job("Nina", "2026-12-28T20:15:00Z", NONE);
     expect(rowOf(open, { worksAlone: true }).canGive).toBe(true);
+    expect(rowOf(open, { worksAlone: true }).step.words).toBe("Not taken");
+    expect(rowOf(open).step.words).toBe("Needs a tech");
   });
 
   it("Given a person who can't assign, a tech who is there, a closed job and a removed tech, then any open job can go to another, and a removed one has a name", () => {

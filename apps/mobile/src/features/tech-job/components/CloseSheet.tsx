@@ -1,10 +1,20 @@
 // Closing a job in the new look (B903, design/v4/servlex-look 9-tech): it asks only how the customer paid,
 // and the answer closes it. Everything else (another amount, tax, parts, photo, note, email, who has the
 // money) is on the full form, one press away.
-import { AnswerTiles, BottomSheet, Button, FormNote, GroupCard, ListRow, TextLink } from "@jovi/ui";
+import {
+  AnswerTiles,
+  BottomSheet,
+  Button,
+  FormNote,
+  GroupCard,
+  ListRow,
+  RowButton,
+  TextLink,
+} from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { SourceRow } from "../../job-source";
 import { askLine, askTitle } from "../close-ask";
 import type { ClosePage } from "../hooks/use-close-page";
 import { payAnswers } from "./PaidPart";
@@ -58,26 +68,31 @@ export function CloseSheet({
             title={t("close.ask.partsUsed")}
             line={t("close.ask.noParts")}
             end={
-              <TextLink
+              <RowButton
+                icon="plus"
                 aria-label={`${t("close.rowAdd")}: ${t("close.ask.partsUsed")}`}
                 disabled={isBusy}
                 onPress={() => onMore("parts")}
               >
                 {t("close.rowAdd")}
-              </TextLink>
+              </RowButton>
             }
           />
+          {page.source ? (
+            <SourceRow source={page.source} empty={t("close.optional")} disabled={isBusy} />
+          ) : null}
           <ListRow
             title={t("close.ask.more")}
             line={t("close.optional")}
             end={
-              <TextLink
+              <RowButton
+                icon="plus"
                 aria-label={`${t("close.rowAdd")}: ${t("close.ask.more")}`}
                 disabled={isBusy}
                 onPress={() => onMore("all")}
               >
                 {t("close.rowAdd")}
-              </TextLink>
+              </RowButton>
             }
           />
         </GroupCard>

@@ -9,11 +9,14 @@ const OTHER = "other";
 
 export function LengthField({
   label = t("newJob.length.title"),
+  unset,
   minutes,
   error,
   onChange,
 }: {
   label?: string;
+  /** New job's one page: what stands there while nobody set a length ("Add"). */
+  unset?: string | undefined;
   /** The shown length: the one picked, else the job type's. */
   minutes: number;
   error: string | undefined;
@@ -28,7 +31,10 @@ export function LengthField({
       <Select
         name="length"
         label={label}
+        {...(unset === undefined &&
+          label === t("newJob.length.title") && { hint: t("newJob.length.hint") })}
         options={[
+          ...(unset === undefined ? [] : [{ value: "", label: unset }]),
           // While Other is open its own minutes are in the box, not in the list.
           ...lengthOptions(isOther ? 0 : minutes).map((one) => ({
             value: String(one.minutes),
@@ -36,7 +42,7 @@ export function LengthField({
           })),
           { value: OTHER, label: t("newJob.length.other") },
         ]}
-        value={isOther ? OTHER : String(minutes)}
+        value={isOther ? OTHER : unset === undefined ? String(minutes) : ""}
         onChange={({ target }) => {
           if (target.value === OTHER) return setTyped(String(minutes));
           setTyped(null);

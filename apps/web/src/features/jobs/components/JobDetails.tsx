@@ -1,11 +1,21 @@
 // Details in the job panel (B374): what we know about the place and the customer. A field with
 // nothing in it is left out. Open goes to the customer on the customers page (B255). The phone, the
 // address and all of it can be copied (B789).
-import { callUrl, type JobDetail, jobCopyText } from "@jovi/shared";
-import { type DrawerFact, DrawerFacts, DrawerNote, DrawerSection, TextLink } from "@jovi/ui/web";
+import { callUrl, isJobOpen, type JobDetail, jobCopyText } from "@jovi/shared";
+import {
+  type DrawerFact,
+  DrawerFacts,
+  DrawerNote,
+  DrawerSection,
+  RowButton,
+  TextLink,
+} from "@jovi/ui/web";
 import { t } from "../../../i18n";
+import { useBusinesses } from "../../auth";
 import { AppLink, phoneText, useCopy } from "../../ui";
 import { addedByText, customFieldText } from "../detail";
+import { useJobSource } from "../hooks/use-job-source";
+import { SourceChoices, sourceFact } from "./SourcePart";
 
 /** As TextLink, on the router's link. */
 export const linkLook = {
@@ -62,6 +72,23 @@ function customerFacts(
   ];
 }
 
+/** Where they came from. A closed job has it last, with its button, for who may change it (the API decides); an open
+ * one changes it in Edit job. */
+function useSourceLine(job: JobDetail) {
+  const source = useJobSource(job);
+  const actions = useBusinesses()[job.businessId] ?? [];
+  const isTheirs = actions.includes("job.close") && actions.includes("job.view_all");
+  if (isTheirs && !isJobOpen(job.status)) {
+    const choices = <SourceChoices source={source} />;
+    return { shown: [], toChange: [sourceFact(source)], choices };
+  }
+  const { leadSource } = job;
+  const shown: DrawerFact[] = leadSource
+    ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]
+    : [];
+  return { shown, toChange: [], choices: null };
+}
+
 export function JobDetails({
   job,
   timeZone,
@@ -77,21 +104,21 @@ export function JobDetails({
   /** What the job is, in the new look (B905): the notes then have their own part. */
   lead?: DrawerFact[];
 }) {
-  const { customer, leadSource } = job;
+  const { customer } = job;
+  const source = useSourceLine(job);
   const copying = useCopy<CopyKey>();
   const addedBy = addedByText(job, timeZone, now);
   const added = addedBy === null ? [] : [{ label: t("jobs.panel.addedBy"), value: addedBy }];
   const facts: DrawerFact[] = [
     ...(lead ?? added),
     ...(customer ? customerFacts(customer, isFromCustomer, copying) : []),
-    ...(leadSource
-      ? [{ label: t("jobs.panel.foundYouOn"), value: t(`jobs.detail.source.${leadSource}`) }]
-      : []),
+    ...source.shown,
     ...job.customFieldList.map(({ label, value }) => ({ label, value: customFieldText(value) })),
     ...(lead ? added : []),
     ...(customer?.notes && !lead
       ? [{ label: t("jobs.panel.notes"), value: customer.notes, wide: true }]
       : []),
+    ...source.toChange,
   ];
   const { phone, address } = customer ?? {};
   const onCopyAll = () => {
@@ -107,7 +134,9 @@ export function JobDetails({
         phone || address ? (
           <>
             <span role="status">{copying.copied ? t(COPIED[copying.copied]) : ""}</span>{" "}
-            <TextLink onClick={onCopyAll}>{t("jobs.copy.all")}</TextLink>
+            <RowButton icon="copy" onClick={onCopyAll}>
+              {t("jobs.copy.all")}
+            </RowButton>
           </>
         ) : undefined
       }
@@ -115,6 +144,7 @@ export function JobDetails({
       {copying.isRefused ? <DrawerNote role="alert">{t("jobs.copy.refused")}</DrawerNote> : null}
       {customer ? null : <DrawerNote>{t("jobs.detail.noAccess")}</DrawerNote>}
       {facts.length > 0 ? <DrawerFacts items={facts} /> : null}
+      {source.choices}
     </DrawerSection>
   );
 }

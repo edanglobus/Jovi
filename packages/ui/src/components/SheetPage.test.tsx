@@ -3,7 +3,7 @@
 // visual/phone-sheet.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, SheetPage } from "../index";
+import { Badge, NewGroups, SheetPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -35,6 +35,25 @@ describe("@jovi/ui SheetPage", () => {
     view.done();
   });
 
+  it("Given a long name as the way back, then it stays on one line", () => {
+    const view = mount(
+      <NewGroups>
+        <SheetPage
+          title="Ask more people"
+          action={{ label: "Maximiliana Featherstonehaugh-Cholmondeley", onPress: () => undefined }}
+          bottomInset={0}
+        >
+          <Badge>{ROWS}</Badge>
+        </SheetPage>
+      </NewGroups>,
+    );
+
+    const back = view.one("button").querySelector('[dir="auto"]');
+
+    expect(back?.getAttribute("data-lines")).toBe("1");
+    view.done();
+  });
+
   it("Given no subtitle and no note, then no empty line is drawn", () => {
     const view = mount(
       <SheetPage title="Who should take it?" bottomInset={0}>
@@ -45,6 +64,23 @@ describe("@jovi/ui SheetPage", () => {
     const shown = lines(view.host);
 
     expect(shown).toEqual(["Who should take it?", "Rows"]);
+    view.done();
+  });
+
+  // B1013, spec 2027-01-02-0800-built-app-review.
+  it("Given `close`, then an X with its name stands after the title and closes", () => {
+    const onPress = vi.fn();
+    const view = mount(
+      <SheetPage title="Who takes Nina?" bottomInset={0} close={{ label: "Close", onPress }}>
+        <Badge>{ROWS}</Badge>
+      </SheetPage>,
+    );
+
+    const button = view.one("button");
+    press(button);
+
+    expect(button.getAttribute("aria-label")).toBe("Close");
+    expect(onPress).toHaveBeenCalledOnce();
     view.done();
   });
 

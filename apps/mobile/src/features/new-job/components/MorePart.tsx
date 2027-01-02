@@ -37,7 +37,7 @@ export function MorePart({
         title={t("newJob.more.about")}
         hideLabel={t("newJob.more.hide")}
       >
-        <MoreCards form={form} draft={draft} isOwn={isOwn} savedRate={savedRate} />
+        <MoreCards form={form} draft={draft} />
       </MoreRow>
     );
   }

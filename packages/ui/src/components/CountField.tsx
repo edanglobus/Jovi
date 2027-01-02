@@ -1,8 +1,9 @@
 // Phone CountField (design/v4/servlex-look 32, "Add an item"): how many, as a row of a GroupCard. One less and one
 // more, or typed between them.
-import { Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import { useColors } from "../look";
 import { Icon } from "./Icon";
+import { PlainInput } from "./PlainInput";
 import { DimmingPressable } from "./PressArea";
 
 export type CountFieldProps = {
@@ -19,6 +20,8 @@ export type CountFieldProps = {
   more: { label: string; onPress?: (() => void) | undefined };
   /** Under the label, in red. */
   error?: string | undefined;
+  /** A question among others: its name is not the title of anything. */
+  isPlain?: boolean;
 };
 
 /** Three digits; it grows with the text. */
@@ -34,14 +37,18 @@ export function CountField({
   less,
   more,
   error,
+  isPlain = false,
 }: CountFieldProps) {
   const { text } = useColors();
   const { fontScale } = useWindowDimensions();
   return (
-    <View className="min-h-14 flex-row flex-wrap items-center gap-x-3 px-4 py-1.5">
+    <View className="min-h-14 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-1.5">
       <View className="min-w-0 shrink grow">
         {/* The field says its label itself. */}
-        <Text aria-hidden className="font-sans text-body font-[600] text-text-primary">
+        <Text
+          aria-hidden
+          className={`font-sans text-body ${isPlain ? "text-text-secondary" : "font-[600] text-text-primary"}`}
+        >
           {label}
         </Text>
         {error ? (
@@ -56,7 +63,7 @@ export function CountField({
       </View>
       <View className="flex-row items-center rounded-full bg-bg-selected">
         <By {...less} icon="minus" />
-        <TextInput
+        <PlainInput
           aria-label={accessibilityLabel}
           accessibilityHint={error}
           value={value}

@@ -21,6 +21,7 @@ vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui()
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-linking", async () => (await import("../../../test/screen.fake")).expoLinking());
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
+vi.mock("../picker-field", async () => (await import("../../../test/screen.fake")).pickerField());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 vi.mock("../search", async () => (await import("../../../test/screen.fake")).search());
 vi.mock("../new-job", async () => (await import("../../../test/screen.fake")).newJob());
@@ -28,6 +29,7 @@ vi.mock("../brand", () => ({ Mascot: "Mascot" }));
 vi.mock("../calendar", () => ({ CalendarButton: () => null, calendarRoute: "/calendar" }));
 vi.mock("../business-settings", () => ({ BusinessRows: () => null }));
 vi.mock("../me", () => ({ MeLinks: () => null }));
+vi.mock("../tech-job", () => ({ TakingSwitches: () => null, useTakingSwitches: () => [] }));
 vi.mock("../team", () => ({ JoinTeamCard: () => null }));
 
 const { readFileSync } = (

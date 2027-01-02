@@ -13,6 +13,7 @@ import {
   JOB,
   jobDetail,
   MIKE,
+  tech,
 } from "./fake-who";
 import { changeTechRoute } from "./routes";
 import { WhoTakesItScreen } from "./screens/WhoTakesItScreen";
@@ -28,6 +29,7 @@ vi.mock("@tanstack/react-query", async () =>
 vi.mock("@jovi/ui", async () => (await import("../../../test/screen.fake")).ui());
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
 vi.mock("expo-crypto", async () => (await import("../../../test/screen.fake")).expoCrypto());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => (await import("../../../test/screen.fake")).auth());
 vi.mock("../shell", async () => (await import("../../../test/screen.fake")).shell());
 
@@ -158,6 +160,17 @@ describe("the sheet on a held job", () => {
 
     expect(move).toContain("Move the job to Carlos Mendez?");
     expect(`${move} ${page.text()}`).not.toContain("Dani gets a message");
+  });
+
+  // Spec: agent-os/specs/2027-01-02-1030-built-like-the-pictures (B1041)
+  it("Given the owner can take it from the tech, then their own row says I'll take it, not their name", async () => {
+    const own = tech(seen.userId, "Olive");
+    const { page } = await openSheet(held, {
+      getFreeTechs: () => good(freeTechs([own, carlos, { ...daniBusy, current: true }])),
+    });
+
+    expect(page.text()).toContain("I'll take it");
+    expect(page.text()).not.toContain("Olive");
   });
 
   it("Given Take back, when pressed, then it asks first, then `takeBackJob` is sent with no tech", async () => {

@@ -1,9 +1,10 @@
 // Figma "Components · Inputs & Search" (node 42:446): label above, helper below, an error
 // replaces the helper. An optional fixed prefix sits inside the field ("+1" on Phone number).
 import { useState } from "react";
-import { Text, TextInput, type TextInputProps, View } from "react-native";
+import { Text, type TextInputProps, View } from "react-native";
 import { themed, useColors } from "../look";
 import { radius, space, textStyles } from "../tokens";
+import { PlainInput } from "./PlainInput";
 
 export interface TextFieldProps
   extends Pick<
@@ -62,7 +63,7 @@ export function TextField({
         style={[styles.field, { borderColor }, !editable && styles.disabled, ltr && styles.ltr]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
-        <TextInput
+        <PlainInput
           {...input}
           editable={editable}
           accessibilityLabel={label}

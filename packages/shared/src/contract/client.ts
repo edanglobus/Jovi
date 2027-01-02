@@ -3,6 +3,7 @@
 import type { z } from "zod";
 import { type ApiError, parseApiError } from "../errors";
 import { NoAnswerInTime, withinLimit } from "../within-limit";
+import { plainProblem } from "./plain-problem";
 import type { RouteContract } from "./route";
 
 /**
@@ -159,7 +160,9 @@ function checkInput(route: RouteContract, given: Record<string, unknown>): ApiRe
   for (const part of ["params", "query", "body"] as const) {
     const schema = route[part];
     if (!schema) continue;
-    const parsed = schema.safeParse(given[part] ?? (part === "body" ? undefined : {}));
+    const parsed = schema.safeParse(given[part] ?? (part === "body" ? undefined : {}), {
+      error: plainProblem,
+    });
     if (!parsed.success) {
       const error = { code: "validation_failed", message: "Check the fields" };
       return { ok: false, error: { ...error, details: toIssues(parsed.error) } };

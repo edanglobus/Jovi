@@ -2,9 +2,9 @@
 // at the start, what it is in the middle, and who took it under it.
 import { tokens } from "@jovi/shared";
 import { IconButton, PHOTO_STAGE, space } from "@jovi/ui";
-import { StatusBar } from "expo-status-bar";
 import { type GestureResponderHandlers, Image, Modal, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LightClock } from "../../appearance";
 
 export function PhotoPage({
   uri,
@@ -28,7 +28,7 @@ export function PhotoPage({
 }) {
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
-      <StatusBar style="light" />
+      <LightClock />
       <SafeAreaView style={styles.page}>
         <View style={styles.bar}>
           <IconButton

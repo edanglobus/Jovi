@@ -12,6 +12,9 @@ export const insightTexts = {
   "insights.keptIn": "You kept in {month}",
   "insights.keptFromTech": "You kept from {name}'s jobs",
   "insights.keptFromTechIn": "You kept from {name}'s jobs in {month}",
+  "insights.withTax": "{topic}, with tax",
+  "insights.seeWithTax": "See it with tax",
+  "insights.seeWithoutTax": "See it without tax",
   "insights.expected": {
     one: "About {amount} by {day}, with the {count} job already booked",
     other: "About {amount} by {day}, with the {count} jobs already booked",
@@ -60,9 +63,7 @@ export const insightTexts = {
   "insights.busiest": "{day}, {hours}, is your busiest time",
   "insights.quiet": "Quiet",
   "insights.busy": "Busy",
-  "insights.hour": "{hour} {half}",
-  "insights.hours": "{from} to {to} {half}",
-  "insights.hoursAcross": "{from} to {to}",
+  "insights.hours": "{from} to {to}",
   "insights.block": "{day}, {hours}: {jobs}",
   "insights.gotAway": "What got away",
   "insights.nothingGotAway": "No jobs got away this month",
@@ -175,8 +176,6 @@ export const insightTexts = {
   "insights.dayShort.4": "Thu",
   "insights.dayShort.5": "Fri",
   "insights.dayShort.6": "Sat",
-  "insights.am": "AM",
-  "insights.pm": "PM",
 } satisfies Record<string, TextEntry>;
 
 export type InsightTextKey = keyof typeof insightTexts;

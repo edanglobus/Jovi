@@ -9,6 +9,7 @@ import { type DayTools, dayMoneyText, dayTech, dayTypeAndPlace } from "./day-car
 import { formatDate, formatTime } from "./format/date";
 import { shortAddress } from "./format/short-address";
 import { STEP_LOOK, type StepColor, type StepLook } from "./job-steps";
+import type { OtherAmount } from "./other-amount";
 import type { DayJob, DayStep, OwnerDay } from "./owner-day";
 import { paidCents } from "./tax";
 
@@ -41,36 +42,81 @@ export interface DayTile extends StepLook {
   on: boolean;
 }
 
-/** The four counts; a business of one has no "Needs a tech" unless a job waits to be taken. */
+/** The four counts, always there (B996); a business of one has no techs, so its first says "Not taken". */
 export function dayTiles(
   { steps, worksAlone }: Pick<OwnerDay, "steps" | "worksAlone">,
   only: DayTileId | null,
   { t }: Pick<DayTools, "t">,
 ): DayTile[] {
-  return TILE_IDS.flatMap((id) => {
+  return TILE_IDS.map((id) => {
     const isOf = dayTileSteps(id);
     const count = steps
       .filter(({ step }) => isOf.includes(step))
       .reduce((total, { jobs }) => total + jobs.length, 0);
-    if (id === "needsTech" && worksAlone && count === 0) return [];
     const label = t(id === "needsTech" && worksAlone ? "day.tile.notTaken" : `day.tile.${id}`);
     const spoken = t("day.tile.spoken", { label, count });
-    return [{ id, label, count, spoken, ...TILE_LOOK[id], on: id === only }];
+    return { id, label, count, spoken, ...TILE_LOOK[id], on: id === only };
   });
 }
 
+export interface DayNumberWords {
+  label: string;
+  value: string;
+  isTheirs?: boolean;
+  /** What a press turns it into, and back. */
+  other?: OtherAmount;
+}
+
+/**
+ * Booked is what today's jobs that are not finished will bring, with tax (B1004); a closed one is in Paid so far once
+ * it is paid. An API from before it counts the finished ones too.
+ */
+const bookedOf = ({ booked, bookedCents }: Board["totals"]): number =>
+  booked?.withTaxCents ?? bookedCents;
+export const dayBooked = (totals: Board["totals"]): string => dayMoneyText(bookedOf(totals));
+
+const paidOf = ({
+  totals: { paidCents },
+  revenueCents,
+}: Pick<Board, "totals" | "revenueCents">): number | null =>
+  paidCents === undefined ? revenueCents : paidCents;
+
+/** What came in, with tax, or null for who may not see it. */
+export function dayPaid(board: Pick<Board, "totals" | "revenueCents">): string | null {
+  const paid = paidOf(board);
+  return paid === null ? null : dayMoneyText(paid);
+}
+
+/** From here up the cents are left out of the low card: three amounts stand side by side on a phone. */
+const LONG_CENTS = 10_000_00;
+const shortMoney = (cents: number): string =>
+  dayMoneyText(Math.abs(cents) < LONG_CENTS ? cents : Math.round(cents / 100) * 100);
+
 /** Booked, paid so far and left for the owner; the last two only for who may see them. */
 export function dayNumbers(
-  { totals, revenueCents }: Pick<Board, "totals" | "revenueCents">,
+  board: Pick<Board, "totals" | "revenueCents">,
   { t }: Pick<DayTools, "t">,
-): { label: string; value: string; isTheirs?: boolean }[] {
-  const { bookedCents, leftCents, paidCents = revenueCents } = totals;
+): DayNumberWords[] {
+  const { leftCents, leftWithTaxCents } = board.totals;
+  // With no tax both are the same, so there is nothing to see.
+  const hasTax = typeof leftWithTaxCents === "number" && leftWithTaxCents !== leftCents;
+  const withTax = hasTax
+    ? {
+        other: {
+          label: t("day.money.leftWithTax"),
+          value: shortMoney(leftWithTaxCents),
+          see: t("day.money.seeWithTax"),
+          back: t("day.money.seeWithoutTax"),
+        },
+      }
+    : {};
+  const paid = paidOf(board);
   return [
-    { label: t("day.money.booked"), value: dayMoneyText(bookedCents) },
-    ...(paidCents === null ? [] : [{ label: t("day.money.paid"), value: dayMoneyText(paidCents) }]),
+    { label: t("day.money.booked"), value: shortMoney(bookedOf(board.totals)) },
+    ...(paid === null ? [] : [{ label: t("day.money.paid"), value: shortMoney(paid) }]),
     ...(leftCents === null
       ? []
-      : [{ label: t("day.money.left"), value: dayMoneyText(leftCents), isTheirs: true }]),
+      : [{ label: t("day.money.left"), value: shortMoney(leftCents), isTheirs: true, ...withTax }]),
   ];
 }
 

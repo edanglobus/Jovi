@@ -66,15 +66,22 @@ function lastJobLine(
     : t("customers.line", { type, date: day });
 }
 
-/** One row of the list; the money is what they paid so far, and nothing when that is nothing. */
+/** Null: nothing. 0: a job closed with no price yet, still not paid. */
+const owedEnd = ({ owesCents }: CustomerListItem): JobRowProps["end"] =>
+  typeof owesCents === "number"
+    ? { top: owesCents === 0 ? t("notPaid.noPrice") : money(owesCents), topColor: "late" }
+    : undefined;
+
+/** One row of the list; the money is what they paid so far, or owe where that is asked, and nothing when that is nothing. */
 export const customerLook = (
   item: CustomerListItem,
   timeZone: string | undefined,
   now: Date,
+  hasOwed = false,
 ): Pick<JobRowProps, "title" | "line" | "end"> => ({
   title: customerListName(item) ?? phoneText(item.phone),
   line: lastJobLine(item, timeZone, now),
-  end: item.spentCents > 0 ? { top: money(item.spentCents) } : undefined,
+  end: hasOwed ? owedEnd(item) : item.spentCents > 0 ? { top: money(item.spentCents) } : undefined,
 });
 
 const monthOf = (at: Date, timeZone: string, now: Date) =>

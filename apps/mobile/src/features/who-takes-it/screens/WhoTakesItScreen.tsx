@@ -3,6 +3,7 @@
 import { Button, FormNote, SheetPage } from "@jovi/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { Techs } from "../components/Techs";
 import { closeSheet, useWhoTakesIt } from "../hooks/use-who-takes-it";
 import type { MessageView } from "../view";
@@ -19,18 +20,28 @@ export function WhoTakesItScreen({
 }) {
   const { view, flow, isReading, readAgain } = useWhoTakesIt(businessId, jobId, { isChange });
   const { bottom } = useSafeAreaInsets();
+  const isNewLook = useIsNewLook();
+  const close = isNewLook && { close: { label: t("whoTakesIt.close"), onPress: closeSheet } };
+  const waiting = isNewLook ? "whoTakesIt.whoJob" : "whoTakesIt.title";
   if (view.kind !== "list") {
     return (
       <SheetPage
-        title={t(isChange ? "whoTakesIt.changeTitle" : "whoTakesIt.title")}
+        title={t(isChange ? "whoTakesIt.changeTitle" : waiting)}
         bottomInset={bottom}
+        {...close}
       >
         <Message view={view} isReading={isReading} onReadAgain={readAgain} />
       </SheetPage>
     );
   }
   return (
-    <SheetPage title={view.title} subtitle={view.subtitle} note={view.note} bottomInset={bottom}>
+    <SheetPage
+      title={view.title}
+      subtitle={view.subtitle}
+      note={view.note}
+      bottomInset={bottom}
+      {...close}
+    >
       <Techs view={view} flow={flow} />
     </SheetPage>
   );

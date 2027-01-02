@@ -197,7 +197,7 @@ export function offerCard(facts: Facts, now: Date, ask: string, addressLater: st
   return [
     `<div class="card offer"><div class="top">${p(ask, "small")}`,
     `<h1>${escapeHtml(facts.jobType)}</h1>`,
-    `<p><b>${escapeHtml(timeText(facts, now))}</b> · ${lengthText(facts.durationMinutes)}</p></div>`,
+    `<p><b>${escapeHtml(timeText(facts, now))}</b>${facts.saidMinutes === null ? "" : ` · ${lengthText(facts.saidMinutes)}`}</p></div>`,
     '<div class="facts">',
     area ? fact(icons.place, area, addressLater) : fact(icons.place, addressLater, null),
     fact(icons.wallet, text.keep(facts.techPercent), text.plusParts, "keep"),

@@ -1,5 +1,15 @@
 # Shape: pass a job to another business
 
+## Changed by Edan on 2027-01-02
+
+These win over the text below. Approved screens: `design/v4/servlex-look/pass-to-business`; the rest wait for approval, in Figma 617:18; the API parts that exist (B661) stay.
+
+- **The two businesses connect first**: one invites, the other accepts, and only then can jobs pass. This replaces step 1 and 2 of Flow as the
+  way in. Either side can end it: no new jobs, the jobs under way finish (row B1038)
+- **The split can change on each job**. The invite sets the usual one (default). The 100% limit stays as it is
+- **The service fee is split like the rest**
+- **Sent right from New job**, to several at once, and the first yes wins: `2027-01-02-0945-new-job-and-who-goes`
+
 Asked by Edan on 2026-12-26 ("Let's do that on the pilot"), answering: a business gets the job, does it or sends one of its
 techs, and both see the same balance. Status: **approved by Edan on 2026-12-26**: "first option, but we need to
 see that it most can be 100%". So the tech's percent counts on the whole job after parts, and the shares can never pass 100% (see The 100% limit). The numbers and rules marked "default" are Claude's.

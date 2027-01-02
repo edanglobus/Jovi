@@ -1,52 +1,12 @@
-// Web FormSides (design/v4/servlex-look/2-web-uses-its-width.webp): a form and what helps to fill it, side by side
-// in a centered Drawer. With no `side` it is the form alone.
+// Parts of a form in a centered Drawer (design/v4/servlex-look/2-web-uses-its-width.webp): how wide it is, what
+// to know about what was picked, and the title over what stands beside the form.
 import type { ReactNode } from "react";
-import { cn } from "./cn";
 
-export function FormSides({ children, side }: { children: ReactNode; side?: ReactNode }) {
-  if (!side) return <div className="w-[480px] max-w-full max-[600px]:w-full">{children}</div>;
+/** A form in a centered Drawer: as wide as it needs, or as its half when the Drawer has a `side`. */
+export function FormColumn({ children, isBeside }: { children: ReactNode; isBeside: boolean }) {
   return (
-    <div className="flex items-start gap-7">
-      <div className="w-[400px] shrink-0">{children}</div>
-      {/* Beside a long form the day stays in view. */}
-      <div className="sticky top-0 min-w-0">{side}</div>
-    </div>
-  );
-}
-
-const TONES = {
-  plain: "text-text-secondary",
-  warning: "text-status-warning",
-  free: "text-step-done-text",
-};
-
-/** Plain white room for what was picked, on the form's gray. */
-export function FormCard({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-sheet bg-bg-surface px-4 font-sans *:border-0 *:border-solid *:border-border-default *:not-first:border-t">
+    <div className={isBeside ? undefined : "w-[480px] max-w-full max-[600px]:w-full"}>
       {children}
-    </div>
-  );
-}
-
-/** One thing that was picked, and the way to pick another. */
-export function FormCardRow({
-  title,
-  line,
-  action,
-}: {
-  title: string;
-  line?: string | undefined;
-  /** `TextLink`. */
-  action: ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <div className="min-w-0 wrap-anywhere">
-        <p className="m-0 text-label text-text-primary">{title}</p>{" "}
-        {line ? <p className="m-0 text-body-small text-text-secondary">{line}</p> : null}
-      </div>
-      {action}
     </div>
   );
 }
@@ -63,26 +23,26 @@ export function FormWarning({ children, action }: { children: ReactNode; action?
   );
 }
 
-/** Over what stands beside the form: "Who goes? Today", and what to press or what the pick does. */
+/** Over what stands beside the form: "Who goes? Today", and a warning about the pick. */
 export function FormSideTitle({
   title,
   aside,
-  line,
-  tone,
+  warning,
 }: {
   title: string;
   aside?: string | undefined;
-  line: string;
-  tone: "plain" | "warning" | "free";
+  warning?: string | undefined;
 }) {
   return (
-    <div className="mb-2 font-sans">
-      <h3 className="m-0 text-label text-text-primary">
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 font-sans">
+      <h3 className="m-0 text-title text-text-primary">
         {title}{" "}
-        {aside ? <span className="ms-2 font-[400] text-text-secondary">{aside}</span> : null}
+        {aside ? (
+          <span className="ms-2 text-body-small font-[400] text-text-secondary">{aside}</span>
+        ) : null}
       </h3>
-      <p role="status" className={cn("m-0 text-body-small", TONES[tone])}>
-        {line}
+      <p role="status" className="m-0 text-body-small text-status-warning">
+        {warning}
       </p>
     </div>
   );

@@ -28,6 +28,7 @@ import { personName, type TextKey, t } from "../../i18n";
 import { jobRowRoute, type Me, seesAll } from "../job-routes";
 import {
   callLabel,
+  callTechLabel,
   commas,
   dayText,
   jobTitle,
@@ -212,6 +213,7 @@ export function jobsAsk(
 }
 
 export type RowSwipe = { id: string; label: string; icon: "phone" | "users" } & (
+  | { url: string }
   | { callCustomerOf: string }
   | { route: NonNullable<ReturnType<typeof changeTechRoute>> }
 );
@@ -266,6 +268,8 @@ interface View {
   businessId: string;
   businesses: BusinessActions;
   me: Me;
+  /** Nobody else can go (B1017): a job is theirs to take, with no word of a tech. */
+  worksAlone?: boolean;
 }
 
 const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
@@ -274,7 +278,7 @@ const statusText = (status: JobStatus) => t(`status.${statusWord(status)}`);
 function needsYouLine(
   job: JobsTableRow,
   { today, timeZone }: JobsTablePage,
-  { now, me }: View,
+  { now, me, worksAlone }: View,
 ): Pick<JobRow, "line" | "tone"> | null {
   const { needsYou, start } = job;
   const isMine = job.techId !== null && job.techId === me?.userId;
@@ -282,7 +286,7 @@ function needsYouLine(
   if (needsYou === "no_tech") {
     const day = job.day === today ? null : dayText(start, timeZone);
     const when = commas([day, timeText(start, timeZone)]);
-    return { line: noTechLine(when), tone: "warning" };
+    return { line: worksAlone ? when : noTechLine(when), tone: "warning" };
   }
   if (needsYou === "not_closed") {
     const day = dayText(start, timeZone);
@@ -353,10 +357,11 @@ function jobPayButton(job: JobListItem, title: string, view: View): RowButton | 
 function reasonButton(job: JobsTableRow, title: string, view: View): RowButton | null {
   if (job.needsYou === "no_tech") {
     const route = whoTakesItRoute(job, view.businessId, view.businesses);
-    const label = t("whoTakesIt.assign");
-    return (
-      route && { kind: "assign", label, name: t("whoTakesIt.assignJob", { job: title }), route }
-    );
+    if (!route) return null;
+    const { worksAlone } = view;
+    const label = t(worksAlone ? "day.take" : "whoTakesIt.assign");
+    const name = worksAlone ? commas([label, title]) : t("whoTakesIt.assignJob", { job: title });
+    return { kind: "assign", label, name, route };
   }
   if ((job.needsYou !== "late" && job.needsYou !== "not_closed") || !job.techPhone) return null;
   return {
@@ -380,21 +385,23 @@ const paidText = ({ status, amountCents, taxCents }: JobListItem) =>
 const opensOf = (job: JobListItem, { businessId, businesses, me }: View) =>
   jobRowRoute(job, actionsIn(businesses, businessId), businessId, me);
 
-/** Call the customer, and change who goes while the job is open. */
-function swipeOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
-  const canCall = job.customerName !== null && job.status !== "canceled" && !job.imported;
-  const change = changeTechRoute(job, businessId, businesses);
+/** Its tech while they have the open job (B996), else the customer: the other number is on the job's page. */
+function callOf(job: JobsTableRow, { businessId, businesses }: View): RowSwipe[] {
+  const { id, customerName, techPhone } = job;
+  if (techPhone) {
+    return [{ id: "tech", label: callTechLabel(job), icon: "phone", url: callUrl(techPhone) }];
+  }
+  const canCall = customerName !== null && job.status !== "canceled" && !job.imported;
+  return canCall && actionsIn(businesses, businessId).includes("customer.view")
+    ? [{ id: "customer", label: callLabel(customerName), icon: "phone", callCustomerOf: id }]
+    : [];
+}
+
+/** A call, and change who goes while the job is open. */
+function swipeOf(job: JobsTableRow, view: View): RowSwipe[] {
+  const change = changeTechRoute(job, view.businessId, view.businesses);
   return [
-    ...(canCall && actionsIn(businesses, businessId).includes("customer.view")
-      ? [
-          {
-            id: "customer",
-            label: callLabel(job.customerName),
-            icon: "phone" as const,
-            callCustomerOf: job.id,
-          },
-        ]
-      : []),
+    ...callOf(job, view),
     ...(change
       ? [{ id: "change", label: t("day.changeTech"), icon: "users" as const, route: change }]
       : []),

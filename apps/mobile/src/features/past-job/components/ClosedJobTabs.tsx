@@ -1,8 +1,9 @@
 // A closed job in the new look (B902): the page of the open job, with what is left to do on it. ../screens/PastJobScreen
 // reads it; the two looks stand side by side until B920.
-import type { JobDetail } from "@jovi/shared";
-import { FactRows, FormNote, GroupCard, HistoryLine, StepLine } from "@jovi/ui";
+import type { ClosedJobMoney, JobDetail } from "@jovi/shared";
+import { FactRows, FormNote, GroupCard, HistoryLine, StepLine, space } from "@jovi/ui";
 import { type ReactElement, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useSignedIn } from "../../auth";
 import { InvoiceCard } from "../../invoices";
@@ -15,6 +16,7 @@ import {
   useContactTiles,
   type Zone,
 } from "../../job-page";
+import { canSetSource, SourceChoices, sourceFact, useJobSource } from "../../job-source";
 import type { PaidNote } from "../../not-paid";
 import { ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
@@ -53,6 +55,8 @@ export function ClosedJobTabs(props: Props) {
   const [tab, setTab] = useState<JobTab>("job");
   const { phone, address } = job.customer ?? {};
   const contact = useContactTiles({ phone, address });
+  // Mark paid is the next step, so it is on every tab. Fixing the amount is rare: it stands with the money.
+  const button = action && (action.isMain || tab === "money") ? action : null;
   return (
     <JobFrame
       parent={{ label: t("tabs.jobs"), href: "/jobs" }}
@@ -65,7 +69,7 @@ export function ClosedJobTabs(props: Props) {
       ]}
       hasLinkFailed={contact.hasFailed}
       tabs={{ open: tab, onOpen: setTab }}
-      footer={action ? <ActionButton action={action} /> : undefined}
+      footer={button ? <ActionButton action={button} /> : undefined}
     >
       <SaidNote note={props.note} />
       <Content {...props} tab={tab} zone={closedZone(job, timeZone)} />
@@ -88,7 +92,10 @@ function Content({ tab, zone, ...props }: Props & { tab: JobTab; zone: Zone }) {
 }
 
 function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone: Zone }) {
-  const me = useSignedIn()?.userId ?? null;
+  const signedIn = useSignedIn();
+  const me = signedIn?.userId ?? null;
+  const canSource = canSetSource(signedIn?.businesses[businessId] ?? []);
+  const source = useJobSource(businessId, job.id, job.leadSource);
   const { phone, address } = job.customer ?? {};
   // A done job's details are not sent to anyone any more: its rows copy one by one.
   const contact = useContactFacts({ phone, address, all: null });
@@ -99,7 +106,14 @@ function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone:
       <QuestionCard businessId={businessId} jobId={job.id} />
       {line ? <StepLine {...line} /> : null}
       <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
-      <FactRows rows={[...closedFacts(job, zone, me), ...contact.rows]} />
+      <FactRows
+        rows={[
+          ...closedFacts(canSource ? { ...job, leadSource: null } : job, zone, me),
+          ...contact.rows,
+          ...(canSource ? [sourceFact(source)] : []),
+        ]}
+      />
+      {canSource ? <SourceChoices source={source} /> : null}
     </>
   );
 }
@@ -112,14 +126,18 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
     <>
       {card.kind === "money" ? (
         <>
-          <FactRows
-            rows={card.rows.map((row, at) => ({
-              // Two parts rows read the same when the tech and the business share a name.
-              key: `${at} ${row.label}`,
-              ...row,
-              isTotal: at === card.rows.length - 1,
-            }))}
-          />
+          {card.lined ? (
+            <LinedMoney lined={card.lined} />
+          ) : (
+            <FactRows
+              rows={card.rows.map((row, at) => ({
+                // Two parts rows read the same when the tech and the business share a name.
+                key: `${at} ${row.label}`,
+                ...row,
+                isTotal: at === card.rows.length - 1,
+              }))}
+            />
+          )}
           {card.told ? <GroupCard note={card.told} /> : null}
         </>
       ) : (
@@ -130,6 +148,18 @@ function MoneyContent({ businessId, job, timeZone, money }: Props) {
     </>
   );
 }
+
+/** What the customer paid as the receipt says it, then what only the business sees (B1010). */
+const LinedMoney = ({ lined: { paid, split, note } }: { lined: ClosedJobMoney }) => (
+  <>
+    <FactRows rows={paid} />
+    <View style={styles.split}>
+      <GroupCard title={t("jobPage.split.title")} />
+      <FactRows rows={split} />
+      {note ? <FormNote>{note}</FormNote> : null}
+    </View>
+  </>
+);
 
 function PartsContent({ job, money, photo, hasNoPhoto }: Props) {
   const parts = money.data ? partsRows(money.data) : [];
@@ -163,3 +193,5 @@ function MoneyNote({ money: { card, retry } }: Pick<Props, "money">) {
     />
   );
 }
+
+const styles = StyleSheet.create({ split: { gap: space.sm } });

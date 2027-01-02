@@ -6,6 +6,7 @@ import {
   addPart,
   backLink,
   CLOSER,
+  COST,
   closeAnswers,
   closeButton,
   field,
@@ -345,13 +346,57 @@ describe("parts", () => {
 
     for (const [name, price] of tries) {
       await fill("Part name", name);
-      await fill("Price for one", price);
+      await fill(COST, price);
       await press(inPanel("Add to this job"));
     }
     await wait(400);
 
     expect(panel()).not.toMatch(/\d parts? ·/);
     expect(lastPreview()?.parts ?? []).toEqual([]);
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1011)
+describe("a service fee and a part's price for the customer", () => {
+  it("Given both are typed, then the customer's lines show, the split asks with all of it, and the cost is in none of the lines", async () => {
+    await openForm();
+    await fill("Price", "135");
+    await fill("Service fee (optional)", "49");
+    await pick("Card");
+    await openParts();
+    await press(inPanel("Add a part"));
+    await fill("Part name", "Deadbolt");
+    await fill(COST, "40");
+    await fill("Omar pays for one", "75");
+    const seen = panel();
+    await press(inPanel("Add to this job"));
+    await wait(400);
+
+    expect(seen).toContain("Omar sees only the $75.");
+    expect(lastPreview()).toMatchObject({
+      amountCents: 25900,
+      parts: [{ name: "Deadbolt", costCents: 4000, customerCents: 7500 }],
+    });
+    expect(panel()).toMatch(/Service fee\s*\$49\.00\s*Deadbolt\s*\$75\.00/);
+    expect(panel()).toContain("The customer never sees this.");
+    await press(closeButton());
+    expect(sentTo("closeJob")[0]?.input.body).toMatchObject({
+      amountCents: 25900,
+      serviceFeeCents: 4900,
+    });
+  });
+
+  it("Given a customer's price that is no price, then the part is not added and it says why", async () => {
+    await openForm();
+    await openParts();
+    await press(inPanel("Add a part"));
+    await fill("Part name", "Deadbolt");
+    await fill(COST, "40");
+    await fill("Omar pays for one", "0");
+    await press(inPanel("Add to this job"));
+
+    expect(panel()).toContain("Type a price like 75.00, or leave it empty");
+    expect(inPanel("Add to this job")).toBeDefined();
   });
 });
 
@@ -363,8 +408,10 @@ describe("a part typed but not added", () => {
     await press(inPanel("Add a part"));
     await press(inPanel("Add to this job"));
     await fill("Part name", "Deadbolt");
-    await fill("Price for one", "12");
+    await fill(COST, "12");
     const typed = panel();
+    // What one cost, and what the customer pays for it, are two fields (B1007, B1011).
+    expect(typed).toContain("Omar never sees the cost.");
 
     await press(closeButton());
     const said = { text: panel(), sent: sentTo("closeJob").length };

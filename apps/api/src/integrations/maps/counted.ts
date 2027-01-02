@@ -56,7 +56,7 @@ export function createCountedMaps({
 }: {
   maps: MapsProvider;
   uses: SearchUses;
-  /** The business's time zone, which says the country to look in (B884); null when not known. */
+  /** The business's time zone, which says the country to prefer (B1005); null when not known. */
   timeZoneOf: (by: SearchBy) => Promise<string | null>;
   logger: Pick<Logger, "warn" | "error">;
 }): CountedMaps {
@@ -94,7 +94,7 @@ export function createCountedMaps({
     }
   }
 
-  /** An unread zone looks in the US: addresses still come for most, and the next search asks again. */
+  /** An unread zone prefers the US; both countries are searched all the same. */
   const countriesFor = async (by: SearchBy) =>
     countriesOf(
       await timeZoneOf(by).catch((error: unknown) => {

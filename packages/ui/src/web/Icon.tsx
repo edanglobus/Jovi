@@ -1,6 +1,7 @@
 // The web door's Icon: Lucide behind the shared name map. Each icon comes from its own file, so
 // only mapped icons ship (names.test.ts builds this file and counts them).
 import type { LucideIcon } from "lucide-react";
+import ArrowLeftRight from "lucide-react/icons/arrow-left-right";
 import ArrowUpRight from "lucide-react/icons/arrow-up-right";
 import Bell from "lucide-react/icons/bell";
 import Bookmark from "lucide-react/icons/bookmark";
@@ -16,6 +17,7 @@ import Clock from "lucide-react/icons/clock";
 import Copy from "lucide-react/icons/copy";
 import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
+import EllipsisVertical from "lucide-react/icons/ellipsis-vertical";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import Link from "lucide-react/icons/link";
@@ -28,8 +30,10 @@ import MessageCircle from "lucide-react/icons/message-circle";
 import MessageSquare from "lucide-react/icons/message-square";
 import Minus from "lucide-react/icons/minus";
 import Navigation from "lucide-react/icons/navigation";
+import Pencil from "lucide-react/icons/pencil";
 import Phone from "lucide-react/icons/phone";
 import Plus from "lucide-react/icons/plus";
+import Receipt from "lucide-react/icons/receipt-text";
 import Search from "lucide-react/icons/search";
 import Settings from "lucide-react/icons/settings";
 import SlidersHorizontal from "lucide-react/icons/sliders-horizontal";
@@ -55,6 +59,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   users: Users,
   user: User,
   wallet: Wallet,
+  receipt: Receipt,
   chart: ChartColumn,
   settings: Settings,
   "chevron-back": ChevronLeft,
@@ -75,6 +80,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   bookmark: Bookmark,
   undo: Undo2,
   more: Ellipsis,
+  "more-vertical": EllipsisVertical,
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,
@@ -88,6 +94,8 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   link: Link,
   clock: Clock,
   copy: Copy,
+  pencil: Pencil,
+  swap: ArrowLeftRight,
 };
 
 /** Decorative: the button or text next to it carries the meaning. Takes the text color. */

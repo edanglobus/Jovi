@@ -118,7 +118,7 @@ describe("the job beside the list", () => {
     expect(document.activeElement).toBe(openButton(rowOf("Linda Park")));
   });
 
-  it("Given a job, then the head shows the status, number, customer, job type, time, length and tech; an urgent job has its mark", async () => {
+  it("Given a job, then the head shows the status, number, customer, job type, time and tech; an urgent job has its mark", async () => {
     const plain = await openJob(linda());
     const head = panelText();
     const heading = title();
@@ -130,11 +130,11 @@ describe("the job beside the list", () => {
       numberOf(plain),
       "Smart lock install",
       "Today, 1:30 PM",
-      "about 1 h",
       "Carlos Mendez",
     ]) {
       expect(head).toContain(part);
     }
+    expect(head).not.toContain("about");
     expect(head).not.toContain("Urgent");
     expect(panelText()).toContain("Urgent");
   });
@@ -184,7 +184,7 @@ describe("the job beside the list", () => {
     expect(none).toEqual([]);
   });
 
-  it('Given the details, then address, phone, "Found you on", the custom fields in the API\'s order, notes and "Open {name}" show, and an empty field hides its label', async () => {
+  it('Given the details, then address, phone, "Came from", the custom fields in the API\'s order, notes and "Open {name}" show, and an empty field hides its label', async () => {
     const row = kevin();
     const customer = {
       id: "0193b6a0-7c00-7000-8000-0000000000c1",
@@ -213,7 +213,7 @@ describe("the job beside the list", () => {
       "88 Elm St, Austin, TX 78702",
       "Phone",
       "512-870-2291",
-      "Found you on",
+      "Came from",
       "Google",
       "Description",
       "Lost the only key.",
@@ -223,7 +223,7 @@ describe("the job beside the list", () => {
     expect(full.replace(/ /g, "")).toMatch(/CarmakeToyota.*Caryear2008.*AllkeyslostYes/);
     expect(opens).toBe(`/customers?customer=${customer.id}`);
     expect(empty).toContain("Address");
-    for (const label of ["Found you on", "Description", "Car make"])
+    for (const label of ["Came from", "Description", "Car make"])
       expect(empty).not.toContain(label);
   });
 

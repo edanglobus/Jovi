@@ -8,6 +8,7 @@ import type {
   Cents,
   CloseResult,
   Customer,
+  CustomerLines,
   CustomFields,
   Estimate,
   EstimateDecision,
@@ -191,6 +192,14 @@ export interface NextTimeNoteRepo {
   remove(userId: string, businessId: string, noteId: string): Promise<boolean>;
 }
 
+export interface JobSourceRepo {
+  /** False: no such job, or not the caller's (B1050). Null clears it. */
+  set(
+    userId: string,
+    job: { businessId: string; jobId: string; leadSource: LeadSource | null },
+  ): Promise<boolean>;
+}
+
 export type ThanksRefusal = "not_found" | "not_thankable" | "already_thanked";
 
 /** "Nice work" (B867). The owner's side of one job comes with `JobDetailRepo`. */
@@ -235,6 +244,8 @@ export interface SavedJobMoney {
   businessName: string;
   techShareCents: number;
   businessShareCents: number;
+  customerLines: CustomerLines | null;
+  parts: PartLine[];
   partsByTechCents: number;
   partsByBusinessCents: number;
   /** B319: when the receipt email went out (ISO UTC); null when none was sent. */
@@ -276,7 +287,10 @@ export interface DayMoney {
 
 /** The board as saved. `leftToday` is null without both balance actions. */
 export interface BoardRead extends Omit<Board, "totals"> {
-  totals: Omit<Board["totals"], "leftCents">;
+  totals: Omit<
+    Board["totals"],
+    "leftCents" | "leftWithTaxCents" | "paidCents" | "paidBeforeTaxCents"
+  >;
   leftToday: DayMoney | null;
   /** False without job.close: which jobs are paid is not known then. */
   seesPaid: boolean;
@@ -324,6 +338,8 @@ export interface CloseView extends SplitView {
 export interface CloseMoney {
   amountCents: Cents;
   parts: PartLine[];
+  /** Set by a close only: Mark paid keeps the close's (B1008). */
+  serviceFeeCents?: number | null;
   paymentMethod: PaymentMethod;
   paidTo: MoneyParty;
   techPercent: number;
@@ -340,6 +356,7 @@ export interface NotPaidClose {
   /** Null: no price yet. */
   amountCents: Cents | null;
   parts: PartLine[];
+  serviceFeeCents: number | null;
   taxBasisPoints: number | null;
   techPercent: number;
   techSharesTax: boolean;

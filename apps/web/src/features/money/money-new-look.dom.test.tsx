@@ -16,7 +16,7 @@ const MIKE = "0193b6a0-7c00-7000-8000-0000000000a2";
 const CARLOS = "0193b6a0-7c00-7000-8000-0000000000a3";
 const SARA = "0193b6a0-7c00-7000-8000-0000000000a4";
 
-type Ask = { query?: Record<string, unknown> };
+type Ask = { query?: Record<string, unknown>; body?: Record<string, unknown> };
 const api = vi.hoisted(() => ({
   asked: [] as string[],
   answers: {} as Record<string, (query: Record<string, unknown>) => unknown>,
@@ -28,7 +28,12 @@ vi.mock("../../api", () => ({
   getApi: () => ({
     call: async (route: { id: string }, input: Ask) => {
       api.asked.push(route.id);
-      return api.answers[route.id]?.(input.query ?? {}) ?? { ok: false, error: { code: "gone" } };
+      return (
+        api.answers[route.id]?.(input.query ?? input.body ?? {}) ?? {
+          ok: false,
+          error: { code: "gone" },
+        }
+      );
     },
   }),
 }));
@@ -223,6 +228,82 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("an owner who works alone (B1018, picture 66)", () => {
+  const ME = "0193b6a0-7c00-7000-8000-0000000000a9";
+  const paidJob = {
+    id: "0193b6a0-7c00-7000-8000-0000000003c1",
+    customerName: "Alice Wong",
+    jobType: { name: "Rekey", icon: "key" },
+    closedAt: "2026-12-15T16:00:00.000Z",
+    amountCents: 24000,
+    taxCents: 0,
+    paymentMethod: "card",
+    unpaidInvoice: null,
+  };
+  const alone = (balances: unknown[] = []) => {
+    api.answers.getCalendar = () =>
+      ok({ timeZone: "America/Chicago", techs: [{ id: ME, name: "Sam" }] });
+    api.answers.listBalances = () => ok({ balances });
+    api.answers.searchJobsTable = ({ doneFrom }) =>
+      ok({ totals: { paidCents: doneFrom === "2026-12-15T06:00:00.000Z" ? 24000 : 98050 } });
+    api.answers.searchJobs = () => ok({ items: [paidJob], nextCursor: null });
+  };
+
+  it("Given nobody to settle with, then Money is what customers paid and owe, with no settle-ups", async () => {
+    alone([balance(MIKE, "Mike", 0, 0)]);
+    await open();
+
+    expect(tab("Now")).toBeDefined();
+    expect(shown()).toContain("What customers paid you and still owe.");
+    expect(shown()).toContain("Customers owe you $540.00");
+    expect(shown()).toContain("2 jobs, the oldest from 19 days ago.");
+    expect(bar()).toEqual(["paid today $240", "customers owe $540", "this month $980.50"]);
+    expect(lines("Paid lately").map(lineWords)).toEqual([
+      ["Alice Wong", "Rekey, card, today", "$240.00"],
+    ]);
+    expect(heading("Past settle-ups")).toBeUndefined();
+    expect(shown()).not.toMatch(/settle/i);
+  });
+
+  it("Given a tech who left with open money, then Money is as for a team", async () => {
+    alone([WEEK[1]]);
+    await open();
+
+    expect(tab("Settle up")).toBeDefined();
+    expect(shown()).toContain("Your techs owe you $180.00");
+    expect(api.asked).not.toContain("searchJobs");
+  });
+
+  it("Given the reads fail, then it never says that everyone has paid or that nothing was, and Try again reads what was paid", async () => {
+    alone();
+    const paid = () => ok({ items: [paidJob], nextCursor: null });
+    api.answers.getJobsToSettle = () => undefined;
+    api.answers.searchJobs = () => undefined;
+    await open();
+
+    expect(shown()).toContain("What customers paid and owe");
+    expect(shown()).not.toMatch(/Everyone has paid|shows here/);
+    expect(shown()).toContain("Couldn't load who paid");
+
+    api.answers.searchJobs = paid;
+    await press(button("Try again"));
+    expect(lines("Paid lately")).toHaveLength(1);
+  });
+
+  it("Given nothing was paid, then the page is empty only once what customers owe is read too", async () => {
+    alone();
+    api.answers.searchJobs = () => ok({ items: [], nextCursor: null });
+    api.answers.getJobsToSettle = () => undefined;
+    await open();
+    expect(shown()).not.toContain("What customers pay shows here");
+
+    api.answers.getJobsToSettle = () => ok({ ...toSettle, groups: [] });
+    await act(() => client.invalidateQueries());
+    await settle();
+    expect(shown()).toContain("What customers pay shows here");
+  });
 });
 
 describe("Money in the new look", () => {

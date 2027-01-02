@@ -13,8 +13,10 @@ import {
   type OwnerInsights,
 } from "../contract/analytics";
 import { firstNameOf } from "../first-name";
+import { hourSpan, hourText } from "../format/clock";
 import { dateTimeFormat } from "../format/kept-formats";
 import type { TextParams } from "../i18n/translator";
+import type { OtherAmount } from "../other-amount";
 import { lastDayOf, monthWord, runningChart } from "./running-chart";
 import type { InsightTextKey } from "./texts";
 
@@ -63,7 +65,6 @@ const START_HOURS = Array.from(
   { length: DAY_HOURS / BUSY_BLOCK_HOURS },
   (_, block) => (DAY_START + block * BUSY_BLOCK_HOURS) % DAY_HOURS,
 );
-const NOON = 12;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A weekday names one day only within the last six. */
@@ -139,27 +140,47 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
   }
 
   /** "About $11,755 by December 31, with the 11 jobs already booked", and the jobs left out. */
-  function expectedLine({ expected, month }: OwnerInsights) {
+  function expectedLine({ expected, month }: OwnerInsights, cents = expected?.keptCents ?? 0) {
     if (!expected) return null;
-    const { keptCents, jobsAdded, jobsWithoutPrice } = expected;
+    const { jobsAdded, jobsWithoutPrice } = expected;
     const day = dayName(month, lastDayOf(month), "long");
     const lines = [
       ...(jobsAdded > 0
-        ? [t("insights.expected", { amount: money(keptCents), day, count: jobsAdded })]
+        ? [t("insights.expected", { amount: money(cents), day, count: jobsAdded })]
         : []),
       ...(jobsWithoutPrice > 0 ? [t("insights.notCounted", { count: jobsWithoutPrice })] : []),
     ];
     return lines.length > 0 ? lines.join(". ") : null;
   }
 
+  const keptLine = (insights: OwnerInsights, expectedCents?: number) =>
+    [unknownLine(insights.keptUnknownJobs), expectedLine(insights, expectedCents)]
+      .filter((one) => one !== null)
+      .join(" ") || null;
+
+  /** A press on the kept money shows it with the tax (B1004). None: no tax, one tech, or it is not known. */
+  function keptWithTax(insights: OwnerInsights): { other?: OtherAmount } {
+    const { numbers, keptWithTaxCents: withTax, keptUnknownJobs } = insights;
+    const isSame = withTax == null || withTax === numbers.keptCents;
+    if (isSame || keptText(numbers.keptCents, keptUnknownJobs) === t("insights.notKnown"))
+      return {};
+    return {
+      other: {
+        label: t("insights.withTax", { topic: keptTopic(insights) }),
+        value: money(withTax),
+        see: t("insights.seeWithTax"),
+        back: t("insights.seeWithoutTax"),
+        line: keptLine(insights, insights.expectedWithTaxCents ?? undefined),
+      },
+    };
+  }
+
   /** The first card: the money kept, what it should be by the month's end, and its line by day. */
   const keptCard = (insights: OwnerInsights) => ({
     topic: keptTopic(insights),
     title: keptText(insights.numbers.keptCents, insights.keptUnknownJobs),
-    line:
-      [unknownLine(insights.keptUnknownJobs), expectedLine(insights)]
-        .filter((one) => one !== null)
-        .join(" ") || null,
+    ...keptWithTax(insights),
+    line: keptLine(insights),
     chart: runningChart({
       month: insights.month,
       monthBefore: insights.before?.month ?? null,
@@ -361,14 +382,8 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
     };
   }
 
-  const clock = (hour: number) => hour % NOON || NOON;
-  const half = (hour: number) => t(hour % DAY_HOURS >= NOON ? "insights.pm" : "insights.am");
-  const hourName = (hour: number) => t("insights.hour", { hour: clock(hour), half: half(hour) });
   /** "4 to 8 PM", or "8 PM to 12 AM" when the half of the day changes. */
-  const hoursName = (from: number, to: number) =>
-    half(from) === half(to)
-      ? t("insights.hours", { from: clock(from), to: clock(to), half: half(to) })
-      : t("insights.hoursAcross", { from: hourName(from), to: hourName(to) });
+  const hoursName = (from: number, to: number) => t("insights.hours", hourSpan(from, to));
 
   /** When customers need you: Monday to Sunday, each day by two hours. */
   function busyCard({ busyHours: { title, blocks } }: OwnerInsights) {
@@ -383,7 +398,7 @@ export function ownerInsightWords(tools: OwnerInsightTools) {
             })
           : nothingToName(title),
       ),
-      hours: START_HOURS.map(hourName),
+      hours: START_HOURS.map(hourText),
       days: WEEK.map((weekday) => ({
         label: t(`insights.dayShort.${weekday}`),
         cells: START_HOURS.map((startHour) => {

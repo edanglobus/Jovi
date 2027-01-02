@@ -77,6 +77,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   The read itself takes every held copy of what was refused (B743, `orRefuseHeld` in `features/shell`), so a list left before its
   refusal lands goes too. Month detail's numbers have their own key, `historyMonth`; every reader of `historyMonths` uses the same wrapper
 
+## Opening (B1030, `features/opening`)
+
+- `OpeningPage` (Bax) stays over the tabs until Today calls `useDayIsReady(true)`, 3 s at most. A new Today page must call it
+- The day shows from `opening-copy.ts` (secure store, same day, same person) before any answer. A read of Today that should be there
+  at once goes in `KEPT` with its schema. Own jobs and their customers never: they come from `my-schedule`'s saved reads (B433)
+- The session starts from what the phone holds (`heldSession`), maybe with an old token. `api` sends nothing without a token that works
+
 ## Today (B352, `features/today`)
 
 - Jobs in the new look (B948): `search/jobs-look.ts` says a row and a group's color, `jobs-tab.ts` the words and buttons of both looks. The
@@ -144,12 +151,16 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - The background fills the four tabs (`usePageBackground`), never a page under a tab. `MascotStreet` and `Scene` in `features/brand` draw it. Cards are
   `bg.card`; words with no card use `useWordsBack` of `@jovi/ui`. The mascot stands on Today only: a new card there that shows him must
   count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- The clock (B1040) is kept beside them. Word a time with `formatTime`, `hourText` or `hourSpan` of `@jovi/shared`, never with your own "AM",
+  and when it is drawn: a word made as the file loads keeps the old clock. A phone picker takes `iosClock()` or `androidClock()` (`features/picker-field`)
 - To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
   query's answer, the shared `Refused`; every key starts with `CUSTOMERS_KEY`. The list asks `order: "last_job"` on every page (B580)
+- Filters (B1002, new look only): the rules and words are `customer-filters.ts` of `@jovi/shared`, the same as the web. `CustomerFilterSheet`
+  is one sheet whose content changes (an iPhone can't open a second one over it). A mix is kept in one business, so who sees several keeps none
 - The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
   reads several zones, each once; never one `useBusinessTimeZone` per row
 - `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is

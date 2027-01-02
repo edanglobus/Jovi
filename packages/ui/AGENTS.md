@@ -48,6 +48,10 @@ layout only, no `className` (`src/native-props.ts`).
 `isLast`, `children` (one row): a row of a card as its own item of a `FlatList`, with no gap between them. Use it for a list of pages.
 
 `DisclosureRow` (B328, both doors): `question`, `answer`; a `GroupCard` row that opens its answer under it.
+`PlainInput` (B1001): the one `TextInput` all fields are made of. Text size without a line height, in `style` and in `className`.
+`FormScroll` (B1001): `children`, `footer?` (the button, with its own color), `bottomInset`, `scrollRef?`. Every page with a form
+scrolls in it (`SheetPage`, `FormPage` and the app's `EditPage` do); no `KeyboardAvoidingView` around what scrolls.
+The line of a field being typed in is always thin: 1 px of `border-border-focus`, never `border-2` or `border-border-brand`. On the web it is the class `typing-box` (a box) or `typing-row` (a row of a card) in `src/web/styles.css`.
 `Input` with `multiline` is 96 high and starts at the top (the web has `Textarea`: `label`, `hint?`, `error?`).
 
 Form pages (B450, `design/v4/login/phone-*.png`):
@@ -92,7 +96,8 @@ A form (B379, `phone-new-job.png`): `ChoiceChips` `label`, `choices`, `picked`, 
 
 `FilterChips` (B505, `phone-jobs.png`): `label`, `chips` `{id, label, on}[]`, `onPress(id)`. One row that scrolls sideways,
 to narrow a list; `ChoiceChips` is a form field. It goes 16 past its place on both sides, so chips run off the page's edge:
-its parent needs 16 of side padding and must not clip.
+its parent needs 16 of side padding and must not clip. A chip with `removeLabel` has an x and takes a pick off (B1002). `RangeFields` (B1002): `label`, `words`
+`{from, to, any}`, `from`, `to`, `inputMode`, `error?`, `onChange`, `onDone`: two boxes for the ends of a range. `ListRow` `isSet` makes `value` blue.
 
 A page about one thing (B378, `phone-tech-job.png`):
 
@@ -291,7 +296,7 @@ string, `packages/ui` never calls `t()`.
 
 | Name            | Props                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?}[]`, `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`                                                                                            |
+| `DataTable`     | `label`, `columns` `{id, header, cell(row), align?, width?, minWidth?, besideNeeds?, sort?}[]` (`sort` `{by: down \| up \| null, onSort}` makes the head a button, B1002), `rowId`, `rows` or `groups` (below), `selection?` `{selectAllLabel, rowLabel, selected?, onSelectedChange?}`, `totals?`, `rowOpen?`, `rowAction?`, `card?`, `header?`, `empty?`, `outline?`, `emptyPicture?`          |
 | `DataTableText` | `top`, `bottom?`, `tone?` error \| warning (colors the last line), `muted?` (grays `top`): the two-line cell                                                                                                                                                                                                                                                                                     |
 | `Dialog`        | `title`, `description?`, `icon?`, `iconTone?` neutral \| danger, `role?` dialog \| alertdialog, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `returnTo?`, `children`, `footer?`                                                                                                                                                                                                         |
 | `Drawer`        | `title`, `eyebrow?`, `back?` `{label, onBack, disabled?, here?}` (`here`: a trail, "Peter Lang / Job #1005"), `facts?`, `links?`, `closeLabel`, `modal?` true, `subject?`, `startAt?`, `returnTo?`, `main?`, `actions?` `{label, onSelect, destructive?, disabled?}`, `moreLabel?`, `footer?`, `open?`, `defaultOpen?`, `onOpenChange?`, `trigger?`, `children`, `footerNote?` (before `footer`) |

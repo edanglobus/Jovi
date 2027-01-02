@@ -70,6 +70,7 @@ vi.mock("../brand", async () => ({
 vi.mock("../board", async () => ({
   ...(await vi.importActual<object>("../board/day-look")),
   ...(await vi.importActual<object>("../board/components/DayBoard")),
+  ...(await vi.importActual<object>("../board/components/QuietCard")),
   ...(await vi.importActual<object>("../board/components/DayHead")),
   boardBusinesses: () => read.boards.map(({ businessId }) => businessId),
   useBoards: () => read.boards,
@@ -91,7 +92,7 @@ vi.mock("../notifications", () => ({
 }));
 vi.mock("../my-schedule", () => ({
   hasScheduleRow: (businesses: object) => Object.keys(businesses).length > 0,
-  MyScheduleRow: () => null,
+  MyScheduleRow: () => "My schedule",
 }));
 vi.mock("../me", () => ({ useMyName: () => "Noa Levi" }));
 vi.mock("../search", async () => vi.importActual<object>("../search/components/FindButton"));
@@ -106,7 +107,7 @@ vi.mock("../tech-job", () => ({
   OffersToTake: () => "Can you take this?",
   OfferToast: () => null,
   OutboxBar: () => null,
-  TakingSwitches: () => null,
+  NotTaking: () => null,
   useJobMoves: () => ({ move: read.move, movingId: read.movingId, view: null }),
   useWaitingJobs: () => new Set(),
   useTechDay: () => ({ day: undefined, earlier: undefined, problem: null, refetch: vi.fn() }),
@@ -137,6 +138,13 @@ afterEach(async () => {
   await leave();
   vi.useRealTimers();
 });
+
+const tapTile = async (page: Awaited<ReturnType<typeof open>>, id: string) => {
+  const [tiles] = page.parts("StepTiles");
+  if (!tiles) throw new Error(`no tiles: ${page.text()}`);
+  (tiles.onPress as (id: string) => void)(id);
+  await settle();
+};
 
 describe("the owner's Today in the new look", () => {
   it("Given the look is off, or the person is in no business, then Today is as it was", async () => {
@@ -180,6 +188,14 @@ describe("the owner's Today in the new look", () => {
     );
   });
 
+  // Spec 2027-01-02-1030-built-like-the-pictures (B1041): their own old jobs are in My jobs already.
+  it("Given an owner, then there is no My schedule row; given they also work for another business, then there is", async () => {
+    expect((await open(TodayPage)).words()).not.toContain("My schedule");
+    await leave();
+    seen.businesses = { [A]: OWNER, [B]: TECH };
+    expect((await open(TodayPage)).words()).toContain("My schedule");
+  });
+
   // "Find on the phone" (B934)
   it("Given the search beside the bell is pressed, then Find opens", async () => {
     const page = await open(TodayPage);
@@ -209,19 +225,18 @@ describe("the owner's Today in the new look", () => {
 
   it("Given a tile is pressed, then only its jobs show; pressed again, all of them", async () => {
     const page = await open(TodayPage);
-    const tap = async (id: string) => {
-      const [tiles] = page.parts("StepTiles");
-      if (!tiles) throw new Error(`no tiles: ${page.text()}`);
-      (tiles.onPress as (id: string) => void)(id);
-      await settle();
-    };
+    const tap = (id: string) => tapTile(page, id);
 
     await tap("underWay");
     expect(page.words()).not.toContain("Linda Park");
     await tap("done");
-    expect(page.words()).toContain("No jobs here now.");
+    // The mascot stands in the page now, so the picture behind it never has him too.
+    expect(page.words()).toEqual(expect.arrayContaining(["No jobs done yet", "Bax"]));
+    expect(read.onPage.at(-1)?.hasMascot).toBe(true);
     await tap("done");
     expect(page.words()).toContain("Linda Park");
+    expect(page.words()).not.toContain("Bax");
+    expect(read.onPage.at(-1)?.hasMascot).toBe(false);
   });
 });
 
@@ -236,6 +251,12 @@ describe("no jobs ahead", () => {
       expect.arrayContaining(["New ones can still come in", LINE, "Bax", "Booked"]),
     );
     expect(read.onPage.at(-1)?.hasMascot).toBe(true);
+
+    // A pressed count of 0 says its own words in the same card, so Bax is there once.
+    await tapTile(page, "comingUp");
+    expect(page.words()).toContain("No jobs coming up today");
+    expect(page.words()).not.toContain("New ones can still come in");
+    expect(page.words().filter((word) => word === "Bax")).toHaveLength(1);
   });
 
   it("Given an offer waits for an answer, then he is not there too early", async () => {
@@ -243,6 +264,23 @@ describe("no jobs ahead", () => {
     read.boards = [show({ closed: [done] })];
     read.offers = { ...read.offers, count: 1 };
     expect((await open(TodayPage)).words()).not.toContain("Bax");
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax, then what is left can be turned into the amount with it", async () => {
+    const day = show({});
+    const board = day.board as { totals: object };
+    const totals = { ...board.totals, leftCents: 24_300, leftWithTaxCents: 27_638 };
+    read.boards = [{ ...day, board: { ...board, totals } }];
+
+    const numbers = (await open(TodayPage)).parts("DayNumbers")[0]?.items;
+
+    expect(numbers).toContainEqual(
+      expect.objectContaining({
+        value: "$243",
+        other: expect.objectContaining({ label: "Left, with tax", value: "$276.38" }),
+      }),
+    );
   });
 
   it("Given not one job today (B958), then the blue card, every step and $0 stay, and a small card says when tomorrow starts; only the plus adds a job", async () => {

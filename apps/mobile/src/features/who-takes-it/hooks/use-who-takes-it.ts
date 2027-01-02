@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Alert } from "react-native";
 import { t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { api, useSignedIn } from "../../auth";
 import { assignedToast } from "../assigned-toast";
 import { type WhoRead, whoReadOptions } from "../read";
@@ -33,6 +34,7 @@ export function useWhoTakesIt(
   { isChange = false, isInPage = false }: { isChange?: boolean; isInPage?: boolean } = {},
 ) {
   const signedIn = useSignedIn();
+  const isNewLook = useIsNewLook();
   const canOpen = canOpenWhoTakesIt(businessId, signedIn?.businesses ?? {});
   const client = useQueryClient();
   const reading = whoReadOptions({ call: api.call, businessId, jobId, canOpen });
@@ -86,6 +88,7 @@ export function useWhoTakesIt(
     canOpen,
     isChange,
     isInPage,
+    isNewLook: isNewLook && !isInPage,
   });
   return { view, flow, isReading: read.isFetching, readAgain: () => void read.refetch() };
 }

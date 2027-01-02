@@ -1,7 +1,7 @@
 // Phone Input (design/v4/ux-review/phone-new-job.png): 48 high, radius 12, text 16. A label always
 // names it (hide it, never drop it).
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { type StyleProp, Text, TextInput, View, type ViewStyle } from "react-native";
+import { type StyleProp, Text, type TextInput, View, type ViewStyle } from "react-native";
 import { useNewGroups } from "../group-look";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
@@ -10,6 +10,7 @@ import { useAnnounce } from "../use-announce";
 import { useIsFieldRow } from "./FieldCard";
 import { Icon } from "./Icon";
 import { InputRow } from "./InputRow";
+import { PlainInput } from "./PlainInput";
 
 export type InputProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -53,7 +54,7 @@ const CARD = "border-transparent bg-bg-card";
 
 function lineOf(error: string | undefined, focused: boolean) {
   if (error) return "border-status-danger";
-  return focused ? "border-border-brand" : "border-border-strong";
+  return focused ? "border-border-focus" : "border-border-strong";
 }
 
 type Ground = {
@@ -64,12 +65,12 @@ type Ground = {
   isMain: boolean;
 };
 
-const MAIN = "border-2 border-fg-brand bg-bg-card";
+const MAIN = "border-border-focus bg-bg-card";
 
 /** The least height, and the corners. */
 function useShape(icon: IconName | undefined, isMain: boolean): string {
   if (!useNewGroups()) return "min-h-12 rounded-card";
-  if (isMain) return "min-h-14 rounded-sheet";
+  if (isMain) return "min-h-14 rounded-sheet p-px";
   return icon === "search" ? "min-h-11 rounded-card" : "min-h-12 rounded-card";
 }
 
@@ -159,8 +160,7 @@ function BoxInput({
           </View>
         ) : null}
         {start}
-        {/* Size without line height: iOS draws a one-line field with a line height too low. */}
-        <TextInput
+        <PlainInput
           {...props}
           multiline={multiline}
           aria-label={accessibilityLabel ?? label}

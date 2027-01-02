@@ -251,7 +251,10 @@ describe("a closed job", () => {
   });
 
   it("Given a person who may change the amount, then one button does it; another reads that a closed job can't be edited", async () => {
-    const { page } = await openClosed();
+    const { page, tab } = await openClosed();
+    // It stands with the money only (B1041).
+    expect(page.canPress("Fix the amount")).toBe(false);
+    await tab("money");
     await page.press("Fix the amount");
     expect(seen.router.push).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: "/past-job/fix/[jobId]" }),
@@ -270,6 +273,49 @@ describe("a closed job", () => {
     expect(facts()).toEqual([["Parts, paid by Dani Reyes", "$20"]]);
     await page.press("Press to see it full size");
     expect(page.parts("PhotoFullScreen")).toEqual([expect.objectContaining({ zoom: 1 })]);
+  });
+
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1010)
+  it("Given a service fee and a part with a price, then Money says the customer's lines, then the cost and the shares", async () => {
+    const lined = {
+      ...money,
+      customerLines: {
+        jobCents: 9_600,
+        serviceFeeCents: 4_900,
+        parts: [{ name: "Deadbolt", quantity: 1, customerCents: 7_500 }],
+      },
+      parts: [
+        {
+          name: "Deadbolt",
+          quantity: 1,
+          costCents: 2_000,
+          customerCents: 7_500,
+          paidBy: "tech",
+        },
+      ],
+      partsAboveCostCents: 5_500,
+    };
+    const { page, tab, facts } = await openClosed(
+      {},
+      { getJobMoney: () => good({ money: lined }) },
+    );
+    await tab("money");
+
+    expect(facts().slice(0, 7)).toEqual([
+      ["Lock change", "$96.00"],
+      ["Service fee", "$49.00"],
+      ["Deadbolt", "$75.00"],
+      ["Maria paid, cash", "$220.00"],
+      ["Deadbolt cost, back to Dani", "-$20.00"],
+      ["Dani's share (35%)", "$50.00"],
+      ["Your share (65%)", "$130.00"],
+    ]);
+    expect(page.words()).toEqual(
+      expect.arrayContaining([
+        "How it splits",
+        "Deadbolt sold for $55 more than it cost. That is split too.",
+      ]),
+    );
   });
 
   it("Given no parts and no photo, then the tab says so for each", async () => {
@@ -332,5 +378,51 @@ describe("a closed job", () => {
     });
     expect(facts()).toContainEqual(["Tech", "Removed person"]);
     expect(page.canPress("Call")).toBe(false);
+  });
+
+  // Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050)
+  const OWNER = [...FIX, "job.close"];
+
+  it.each(["done", "canceled"])(
+    "Given a %s job with no source, when the owner adds one, then it is saved and the row says it",
+    async (status) => {
+      seen.businesses = { [A]: OWNER };
+      const { page, api, facts } = await openClosed(
+        { status, leadSource: null },
+        { setJobSource: () => good(undefined) },
+      );
+      expect(facts()).toContainEqual(["Came from", "Not filled in"]);
+      await page.press("Add: Where did they find you?");
+      await page.pick("Referral");
+
+      expect(api.asked("setJobSource")).toEqual([
+        expect.objectContaining({
+          params: { jobId: JOB },
+          body: { businessId: A, leadSource: "referral" },
+        }),
+      ]);
+      expect(facts()).toContainEqual(["Came from", "Referral"]);
+    },
+  );
+
+  it("Given a source, when the picked one is pressed again, then it is cleared; a failed save brings it back", async () => {
+    seen.businesses = { [A]: OWNER };
+    const { page, api, facts } = await openClosed(
+      {},
+      { setJobSource: () => bad("service_unavailable") },
+    );
+    await page.press("Edit: Where did they find you?");
+    const [chips] = page.parts("ChoiceChips") as [{ onPick: (picked: null) => void }];
+    chips.onPick(null);
+    await settle();
+    expect(api.asked("setJobSource")[0]?.body).toMatchObject({ leadSource: null });
+    expect(facts()).toContainEqual(["Came from", "Yelp"]);
+    expect(page.words()).toContain("Not saved. Try again.");
+  });
+
+  it("Given someone who can't close jobs, then the source has no button, and none is no row", async () => {
+    const { page, facts } = await openClosed({ leadSource: null });
+    expect(facts().map(([label]) => label)).not.toContain("Came from");
+    expect(page.canPress("Add: Where did they find you?")).toBe(false);
   });
 });

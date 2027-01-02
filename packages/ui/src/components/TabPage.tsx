@@ -2,6 +2,7 @@
 // under it. On a tab the title moves away with the content, and a small bar takes its place
 // (spec 2026-12-28-1000-full-page-backgrounds). On a page under a tab it stays.
 
+import { lineMark } from "@jovi/shared";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
@@ -212,7 +213,7 @@ function TitleWords({
         {start}
         <View className="min-w-0 shrink">
           <Text role="heading" className="font-sans text-heading-1 text-text-primary">
-            {title}
+            {`${lineMark(title)}${title}`}
           </Text>
           {line}
         </View>
@@ -227,7 +228,7 @@ function TitleWords({
         // Under a tab, with large text the button goes under the title, not into it.
         className={`font-sans ${titleSize(title, start)} text-text-primary ${isUnder ? "shrink grow basis-auto" : "min-w-0 shrink"}`}
       >
-        {title}
+        {`${lineMark(title)}${title}`}
       </Text>
     </>
   );
@@ -261,7 +262,7 @@ function ScrolledBar({
                 maxFontSizeMultiplier={1.4}
                 className="font-sans text-body font-[600] text-text-primary"
               >
-                {title}
+                {`${lineMark(title)}${title}`}
               </Text>
             </View>
             {end}
@@ -307,7 +308,7 @@ function Subtitle({ text, gray, isLate }: { text: string; gray: string; isLate: 
       className={`font-sans text-body ${isLate ? "font-[500]" : gray}`}
       style={isLate ? { color: step.lateText } : undefined}
     >
-      {text}
+      {`${lineMark(text)}${text}`}
     </Text>
   );
 }
