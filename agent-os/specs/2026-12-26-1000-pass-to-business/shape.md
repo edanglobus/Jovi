@@ -2,7 +2,7 @@
 
 ## Changed by Edan on 2027-01-02
 
-These win over the text below. The new screens for them wait for approval, in Figma 617:18; the API parts that exist (B661) stay.
+These win over the text below. Approved screens: `design/v4/servlex-look/pass-to-business`; the rest wait for approval, in Figma 617:18; the API parts that exist (B661) stay.
 
 - **The two businesses connect first**: one invites, the other accepts, and only then can jobs pass. This replaces step 1 and 2 of Flow as the
   way in. Either side can end it: no new jobs, the jobs under way finish (row B1038)

@@ -63,6 +63,7 @@ Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, custo
 `service-fee/` (2027-01-02) has the service fee, a part's two prices and the receipt without "Done by" (B1008 to B1012).
 
 `new-job-and-who-goes/` (2027-01-02) has New job and Who goes, web and phone (B1033 to B1037; built for the team, B1037 is not). It replaces New job in picture 1.
+`pass-to-business/` (2027-01-02) has two businesses connecting, the small split, closing and settling up (B1038, B723 to B727; not built).
 
 `rounds-1-to-9/` (2026-12-30) has the 49 approved before and after pictures, 01 to 55. Each After wins over the older picture of the same screen.
 33 and 44 to 48 were refused and are not here. Figma: [611:18](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=611-18).

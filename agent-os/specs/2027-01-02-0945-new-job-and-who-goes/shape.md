@@ -51,5 +51,5 @@ WhatsApp (B1037, B1038). Until then their buttons, rows and the Outside tab are 
 
 ## Not here
 
-- Connecting two businesses, closing and money of a passed job: `2026-12-26-1000-pass-to-business`, its new pictures wait for approval
+- Connecting two businesses, closing and money of a passed job: `2026-12-26-1000-pass-to-business`, pictures in `design/v4/servlex-look/pass-to-business`
 - The link page and its yes: B849
