@@ -217,9 +217,9 @@ describe("address routes", () => {
     },
   );
 
-  it("Given a caller who made 60 address calls in the last minute, when they call again, then it is 429 rate_limited and the provider is not called", async () => {
+  it("Given a caller who made 120 address calls in the last minute, when they call again, then it is 429 rate_limited and the provider is not called", async () => {
     const { suggest, maps } = setup();
-    for (let i = 0; i < 60; i++) await suggest("412 7th");
+    for (let i = 0; i < 120; i++) await suggest("412 7th");
     const before = maps.calls.length;
 
     const response = await suggest("412 7th");
@@ -232,12 +232,12 @@ describe("address routes", () => {
 
 // B178: spec agent-os/specs/2026-12-15-1948-shared-rate-limits ("Per-route limits move to the shared store").
 describe("address lookup limit on the shared store", () => {
-  it("Given the address lookup limit (60 per user per minute, shared by lookups, job create and job edit), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
+  it("Given the address lookup limit (120 per user per minute, shared by lookups, job create and job edit), when it runs on the shared store, then its route tests pass unchanged (two API instances share one count)", async () => {
     const rateLimits = createMemoryRateLimits({ now: () => Date.now() });
     const first = setup(createFakeMapsProvider(), liveAllows(), { rateLimits });
     const second = setup(createFakeMapsProvider(), liveAllows(), { rateLimits });
-    for (let i = 0; i < 30; i++) expect((await first.suggest("412 7th")).status).toBe(200);
-    for (let i = 0; i < 30; i++) expect((await second.resolve("place-1")).status).not.toBe(429);
+    for (let i = 0; i < 60; i++) expect((await first.suggest("412 7th")).status).toBe(200);
+    for (let i = 0; i < 60; i++) expect((await second.resolve("place-1")).status).not.toBe(429);
     const before = first.maps.calls.length;
 
     const response = await first.suggest("412 7th");
@@ -273,7 +273,7 @@ describe("address search for a tech who adds a job (B435)", () => {
       const ask = () =>
         which === "suggest" ? suggest("412 7th", "tia") : resolve("fake-412-7th-ave", "tia");
 
-      for (let i = 0; i < 60; i++) expect((await ask()).status).toBe(200);
+      for (let i = 0; i < 120; i++) expect((await ask()).status).toBe(200);
       const before = maps.calls.length;
       const over = await ask();
 
@@ -451,10 +451,10 @@ describe("address search asks the check (B678)", () => {
     await resolve("fake-412-7th-ave", "ann");
     await suggest("412 7th", "olive", OTHER_BUSINESS);
     const refused = takes(db).length;
-    for (let i = 0; i < 61; i++) await resolve("fake-412-7th-ave");
+    for (let i = 0; i < 121; i++) await resolve("fake-412-7th-ave");
 
     expect(refused).toBe(0);
-    expect(takes(db)).toHaveLength(60);
+    expect(takes(db)).toHaveLength(120);
     expect(takes(db)[0]).toMatchObject({
       userId: OLIVE,
       params: [BUSINESS, "address_search", TOKEN, 1],

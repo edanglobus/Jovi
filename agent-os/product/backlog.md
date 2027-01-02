@@ -952,3 +952,4 @@ Pictures and rules: `design/v4/servlex-look/sources-tips-places/`.
 | B1030 | Opening the phone app: the opening page stays until Today is there, the last saved day shows at once, no log in page without a connection | UI, F15, Mobile | B541, B94 | done    | agent-os/specs/2027-01-02-0900-opening-the-app |
 | B1031 | Dev's API doesn't sleep: a call to /health every 5 minutes, about $0 a month | Infra | B1030 | done    | Prod: see the row before production |
 | B1032 | Before production: keep one API instance awake (`min_instances = 1`), about $10 a month, so nobody waits 5 s | Infra | B1031 | blocked | Edan decides the cost |
+| B1023 | Addresses come while typing, without a pause, as on Google Maps, web and phone                                                                           | F1, Web, Mobile  | B1005      | done    | agent-os/specs/2027-01-02-0800-addresses-while-typing     |

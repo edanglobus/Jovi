@@ -47,10 +47,11 @@ export function useMySchedule(works = true) {
     schedule.data && earlierRows.data && userId
       ? earlierJobs(schedule.data, earlierRows.data, userId)
       : undefined;
-  // Asked again with no connection: the words stay, or they and the gray rows would take turns.
-  const isStillOffline = useOffline() && read.isPending && read.errorUpdateCount > 0;
+  // Asked again after it failed: the words stay, or they and the gray rows would take turns.
+  const isAskedAgain = read.isPending && read.errorUpdateCount > 0;
+  const isStillOffline = useOffline() && isAskedAgain;
   const state = scheduleState({
-    isPending: read.isPending && !isStillOffline,
+    isPending: read.isPending && !isAskedAgain,
     hasData: schedule.data !== undefined,
     offline: answer?.saved === true || isOffline(read.error) || isStillOffline,
   });

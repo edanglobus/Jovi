@@ -21,7 +21,11 @@ export function Opening({ path, children }: { path: string; children: ReactNode 
   const isSignedIn = useShellScreen() === "tabs";
   const [isGone, setIsGone] = useState(!isSignedIn);
   const [isLate, setIsLate] = useState(false);
-  const isLeaving = isReady || isLate || !isSignedIn || !isOnToday(path);
+  const canLeave = isReady || isLate || !isSignedIn || !isOnToday(path);
+  // Once it starts to fade it never comes back: it would stand there unseen and take the presses.
+  const [hasLeft, setHasLeft] = useState(false);
+  if (canLeave && !hasLeft) setHasLeft(true);
+  const isLeaving = canLeave || hasLeft;
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLate(true), LONGEST_MS);

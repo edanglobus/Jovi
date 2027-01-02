@@ -24,17 +24,17 @@ export function useBoards(businessIds: readonly string[]): BoardRead[] {
   return reads.map(
     ({ data, error, errorUpdateCount, isPending, dataUpdatedAt, refetch }, index) => {
       const board = isRefused(data) ? undefined : data;
-      // Asked again with no connection: the words stay, or they and the gray rows would take turns.
-      const isStillOffline = isOffline && isPending && errorUpdateCount > 0;
+      // Asked again after it failed: the words stay, or they and the gray rows would take turns.
+      const isAskedAgain = isPending && errorUpdateCount > 0;
       return {
         businessId: businessIds[index] ?? "",
         board,
         state: boardState({
-          isPending: isPending && !isStillOffline,
+          isPending: isPending && !isAskedAgain,
           hasData: board !== undefined,
           errorCode: isRefused(data)
             ? data.refused
-            : isStillOffline
+            : isAskedAgain && isOffline
               ? "service_unavailable"
               : codeOf(error),
         }),

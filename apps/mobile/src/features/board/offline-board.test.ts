@@ -27,19 +27,25 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe("A board with no connection", () => {
-  it("Given it is asked again, then it still says that there is no connection", async () => {
-    seen.offline = true;
-    seen.api = () => bad("service_unavailable");
-    const page = await open(() => useBoards([A]).map(({ state }) => state));
-    await vi.advanceTimersByTimeAsync(3_000);
-    await settle();
-    expect(page.words()).toEqual(["offline"]);
+describe("A board that could not be read", () => {
+  it.each([
+    ["no connection", true, () => bad("service_unavailable"), "offline"],
+    ["a server that fails", false, () => bad("internal_error", 500), "failed"],
+  ])(
+    "Given %s, when it is asked again, then its words stay",
+    async (_, isOffline, answer, state) => {
+      seen.offline = isOffline;
+      seen.api = answer;
+      const page = await open(() => useBoards([A]).map(({ state }) => state));
+      await vi.advanceTimersByTimeAsync(3_000);
+      await settle();
+      expect(page.words()).toEqual([state]);
 
-    seen.api = () => held().route();
-    void (seen.client as QueryClient).refetchQueries();
-    await vi.advanceTimersByTimeAsync(0);
-    await settle();
-    expect(page.words()).toEqual(["offline"]);
-  });
+      seen.api = () => held().route();
+      void (seen.client as QueryClient).refetchQueries();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle();
+      expect(page.words()).toEqual([state]);
+    },
+  );
 });

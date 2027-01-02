@@ -48,8 +48,9 @@ export function limiter(
   };
 }
 
-// Each Places call costs budget (ADR 0019). 300 ms typing wait in the app keeps normal use far below.
-const ADDRESS_CALLS_PER_MINUTE = 60;
+// Each Places call costs budget (ADR 0019). The apps ask up to 4 times a second while an address is
+// typed (B1023), so this leaves room for a few long ones in a minute.
+const ADDRESS_CALLS_PER_MINUTE = 120;
 
 /** One per-caller limit for every Places call: address suggest, resolve, the job place lookup
  * (B207) and the business place search (B295). One name, so they share one count. */
