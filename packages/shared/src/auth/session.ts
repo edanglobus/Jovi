@@ -35,8 +35,17 @@ export function createSessionStore(auth: AuthClient) {
      */
     async start() {
       auth.onSessionChange(set);
-      const asked = changes;
+      let asked = changes;
+      const held = (await auth.heldSession?.().catch(() => null)) ?? null;
+      if (held && asked === changes) {
+        set(held);
+        asked = changes;
+      }
       const saved = await auth.getSession();
+      if (asked !== changes) return;
+      // Still held: the refresh found no network. A session that is over is no longer on the device.
+      // Nor is one over because the device could not be read.
+      if (!saved && held && (await auth.heldSession?.().catch(() => held))) return;
       if (asked === changes) set(saved);
     },
     /** Signs out who is signed in now, never someone who comes before the client answers. */

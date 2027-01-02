@@ -15,6 +15,7 @@ import { t } from "../../../i18n";
 import { Banner } from "../../ui";
 import { howOf, partsRow, payAnswers } from "../close";
 import type { CloseJobView } from "../hooks/use-close-job";
+import { SourceRow } from "./SourcePart";
 
 export function CloseQuestion({ close }: { close: CloseJobView }) {
   const { question, draft, changed, failed, sending } = close;
@@ -72,6 +73,9 @@ export function CloseQuestion({ close }: { close: CloseJobView }) {
             </RowButton>
           }
         />
+        {close.sourceJob ? (
+          <SourceRow key={close.sourceJob.id} job={close.sourceJob} disabled={sending} />
+        ) : null}
         <DrawerRow
           title={t("jobs.close.photoOrNote")}
           line={t("jobs.close.optional")}

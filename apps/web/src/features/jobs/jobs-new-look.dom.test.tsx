@@ -35,6 +35,7 @@ import {
   shown,
   tearDown,
   tech,
+  techsAnswer,
   unpaidGrace,
   words,
 } from "../../../test/jobs-page.fake";
@@ -489,6 +490,16 @@ describe("Jobs in the new look: giving a job", () => {
     expect(pills()).not.toContain("Mine");
     await press(named(lineOf("Kevin Brooks"), "Take it Kevin Brooks"));
     expect(sentTo("assignJob").at(-1)?.input.body).toEqual({ businessId: A, techId: CARLOS });
+
+    api.answers.assignJob = () => failed("tech_busy");
+    api.answers.getFreeTechs = techsAnswer(tech(CARLOS, "Carlos Mendez", { overlapMinutes: 30 }));
+    await open(<JobsPage />);
+    await press(named(lineOf("Kevin Brooks"), "Take it Kevin Brooks"));
+    await settle();
+    expect(shown()).toContain("You're busy then");
+    expect(shown()).toContain("Take it anyway");
+    expect(shown()).toContain("Not now");
+    expect(shown()).not.toMatch(/Carlos Mendez is busy|Pick another tech/);
   });
 });
 

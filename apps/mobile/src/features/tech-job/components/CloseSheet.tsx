@@ -14,6 +14,7 @@ import {
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorMessage, t } from "../../../i18n";
+import { SourceRow } from "../../job-source";
 import { askLine, askTitle } from "../close-ask";
 import type { ClosePage } from "../hooks/use-close-page";
 import { payAnswers } from "./PaidPart";
@@ -77,6 +78,9 @@ export function CloseSheet({
               </RowButton>
             }
           />
+          {page.source ? (
+            <SourceRow source={page.source} empty={t("close.optional")} disabled={isBusy} />
+          ) : null}
           <ListRow
             title={t("close.ask.more")}
             line={t("close.optional")}

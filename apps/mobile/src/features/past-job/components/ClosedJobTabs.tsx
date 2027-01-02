@@ -16,6 +16,7 @@ import {
   useContactTiles,
   type Zone,
 } from "../../job-page";
+import { canSetSource, SourceChoices, sourceFact, useJobSource } from "../../job-source";
 import type { PaidNote } from "../../not-paid";
 import { ReadNote } from "../../shell";
 import { ThanksCard } from "../../thanks";
@@ -89,7 +90,10 @@ function Content({ tab, zone, ...props }: Props & { tab: JobTab; zone: Zone }) {
 }
 
 function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone: Zone }) {
-  const me = useSignedIn()?.userId ?? null;
+  const signedIn = useSignedIn();
+  const me = signedIn?.userId ?? null;
+  const canSource = canSetSource(signedIn?.businesses[businessId] ?? []);
+  const source = useJobSource(businessId, job.id, job.leadSource);
   const { phone, address } = job.customer ?? {};
   // A done job's details are not sent to anyone any more: its rows copy one by one.
   const contact = useContactFacts({ phone, address, all: null });
@@ -100,7 +104,14 @@ function JobContent({ businessId, job, timeZone, action, zone }: Props & { zone:
       <QuestionCard businessId={businessId} jobId={job.id} />
       {line ? <StepLine {...line} /> : null}
       <ThanksCard businessId={businessId} job={job} timeZone={timeZone} />
-      <FactRows rows={[...closedFacts(job, zone, me), ...contact.rows]} />
+      <FactRows
+        rows={[
+          ...closedFacts(canSource ? { ...job, leadSource: null } : job, zone, me),
+          ...contact.rows,
+          ...(canSource ? [sourceFact(source)] : []),
+        ]}
+      />
+      {canSource ? <SourceChoices source={source} /> : null}
     </>
   );
 }

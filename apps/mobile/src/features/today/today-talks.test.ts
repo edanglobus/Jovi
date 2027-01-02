@@ -55,6 +55,7 @@ vi.mock("../board", () => ({
 }));
 vi.mock("../do-now", () => ({ DoNowDialog: () => null, nowJob: () => null }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
+vi.mock("../opening", () => ({ useDayIsReady: () => undefined }));
 vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,

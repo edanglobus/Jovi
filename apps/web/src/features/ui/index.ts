@@ -10,6 +10,7 @@ export { AddressField, type AddressPick } from "./AddressField";
 export {
   assignErrorReason,
   type BusyText,
+  busySelfText,
   busyText,
   dayHourLabels,
   dayName,

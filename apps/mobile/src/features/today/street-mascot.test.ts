@@ -42,6 +42,7 @@ vi.mock("../board", () => {
     GetStartedCard: () => null,
   };
 });
+vi.mock("../opening", () => ({ useDayIsReady: () => undefined }));
 vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,

@@ -1,6 +1,6 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { type ComponentType, Suspense } from "react";
-import { useLookOnPage } from "../features/appearance";
+import { useClockChoice, useLookOnPage } from "../features/appearance";
 import { AuthGate, useIsLightPage } from "../features/auth";
 import { useNewLookOnPage } from "../features/new-look";
 import { LoadingState } from "../features/ui";
@@ -12,6 +12,8 @@ const SetUpPage = lazyPage(() => import("./pages/setup"), "SetUpPage") as Compon
 
 function Root() {
   useLookOnPage(useIsLightPage());
+  // Before any page is drawn, so its first times are in the saved clock.
+  useClockChoice();
   useNewLookOnPage();
   return (
     <AuthGate

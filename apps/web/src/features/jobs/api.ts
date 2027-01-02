@@ -15,6 +15,7 @@ import {
   HELD_READ_MS,
   type JobsTablePage,
   type JobsTableSearch,
+  type LeadSource,
   listJobTypes,
   listMembers,
   type MovableStatus,
@@ -28,6 +29,7 @@ import {
   sendOffers,
   sendReceipt,
   setJobPercent,
+  setJobSource,
   takeBackJob,
   valueOrThrow,
 } from "@jovi/shared";
@@ -222,6 +224,13 @@ export const sendTheReceipt = async (
       idempotencyKey,
     }),
   ).receipt;
+
+/** Where the customer came from, in any state of the job (B1050); null clears it. */
+export async function saveSource(businessId: string, jobId: string, leadSource: LeadSource | null) {
+  valueOrThrow(
+    await getApi().call(setJobSource, { params: { jobId }, body: { businessId, leadSource } }),
+  );
+}
 
 /** "Nice work" to the tech of a done job (B867); null: without own words. */
 export async function thankTech(businessId: string, jobId: string, text: string | null) {

@@ -27,6 +27,7 @@ vi.mock("../board", () => ({
   useBoards: () => [],
   useMayShowGetStarted: () => false,
 }));
+vi.mock("../opening", () => ({ useDayIsReady: () => undefined }));
 vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,

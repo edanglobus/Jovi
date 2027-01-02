@@ -459,7 +459,7 @@ export function whoTiles(view: WhoView, isLoading: boolean): WhoTile[] | null {
     choice(
       {
         title: t("newJob.goes.later"),
-        line: t("newJob.goes.none"),
+        line: t(view.techs?.others.length === 0 ? "day.notTakenYet" : "newJob.goes.none"),
         icon: "clock",
         isFree: false,
         picked: none?.picked ?? false,

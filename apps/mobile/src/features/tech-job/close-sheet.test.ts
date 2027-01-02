@@ -327,6 +327,55 @@ describe("Close the job", () => {
     await page.press("Back to Today");
     expect(seen.router.dismissTo).toHaveBeenCalledWith("/today");
   });
+
+  // Spec: agent-os/specs/2027-01-02-1030-source-after-close (B1050)
+  const ASK = "Where did they find you?";
+  const rowLine = (page: Awaited<ReturnType<typeof openClose>>["page"]) =>
+    page.parts("ListRow").find(({ title }) => title === ASK)?.line;
+
+  it("Given the question, when a source is picked, then it is saved at once, the full form has it too, and the close goes without it", async () => {
+    const { page, api } = await openClose({ setJobSource: () => good(undefined) });
+    expect(rowLine(page)).toBe("Optional");
+    await page.press(`Add: ${ASK}`);
+    await page.pick("Google");
+
+    expect(api.asked("setJobSource")).toEqual([
+      expect.objectContaining({
+        params: { jobId: row.id },
+        body: { businessId: A, leadSource: "google" },
+      }),
+    ]);
+    expect(rowLine(page)).toBe("Google");
+    expect(page.parts("ChoiceChips")).toEqual([]);
+    await page.press("The amount was different");
+    expect(rowLine(page)).toBe("Google");
+    await page.press("Cash");
+    await page.press("Close job, $160.00");
+    expect(api.asked("closeJob")[0]?.body).not.toHaveProperty("leadSource");
+  });
+
+  it("Given the source can't be saved, then the row says so with what was there, and the job still closes", async () => {
+    const { page, api } = await openClose(
+      { setJobSource: () => bad("service_unavailable") },
+      { leadSource: "yelp" },
+    );
+    await page.press(`Edit: ${ASK}`);
+    await page.pick("Google");
+    expect(rowLine(page)).toBe("Yelp");
+    expect(page.words()).toContain("Not saved. Try again.");
+
+    await page.press("Cash");
+    expect(api.asked("closeJob")).toHaveLength(1);
+  });
+
+  it("Given a source on its way, then the job can be closed without waiting for it", async () => {
+    const { page, api } = await openClose({ setJobSource: held().route });
+    await page.press(`Add: ${ASK}`);
+    await page.pick("Google");
+    expect(rowLine(page)).toBe("Google");
+    await page.press("Cash");
+    expect(api.asked("closeJob")).toHaveLength(1);
+  });
 });
 
 // The two looks stand side by side until B920 (ADR 0028).

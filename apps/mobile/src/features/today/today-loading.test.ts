@@ -40,6 +40,7 @@ vi.mock("../board", async () => ({
 vi.mock("../board/components/BoardJobActions", () => ({ BoardJobActions: () => null }));
 vi.mock("../do-now", () => ({ DoNowButton: () => null, DoNowDialog: () => null }));
 vi.mock("../set-up", () => ({ StartBusinessCard: () => null }));
+vi.mock("../opening", () => ({ useDayIsReady: () => undefined }));
 vi.mock("../notifications", () => ({
   NotificationsBell: () => null,
   useAskAfterJoining: () => undefined,

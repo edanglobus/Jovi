@@ -606,6 +606,8 @@ export async function shell() {
   const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
+    titleLine: (line: string | undefined, isLoading: boolean) =>
+      line ?? (isLoading ? " " : undefined),
     useBusinessName: () => "Key Pro",
     ...back,
     ...pageBack,
@@ -867,7 +869,9 @@ function page(root: Root) {
     all().filter(
       ({ props, kids }) =>
         typeof props.onPress === "function" &&
-        (props.accessibilityLabel === label || wordsOf(kids).includes(label)),
+        (props.accessibilityLabel === label ||
+          props["aria-label"] === label ||
+          wordsOf(kids).includes(label)),
     );
   const field = (label: string) =>
     all().find((node) => FIELDS.includes(node.type) && node.props.label === label);

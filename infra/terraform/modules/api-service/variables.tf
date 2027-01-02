@@ -30,9 +30,15 @@ variable "initial_image" {
 }
 
 variable "min_instances" {
-  description = "0 scales to zero (cheap, ~1-2 s cold start). 1 keeps one warm (~$10/mo)."
+  description = "0 scales to zero (cheap; the first answer after a sleep took 4.9 s on dev, 2027-01-02). 1 keeps one warm (~$10/mo)."
   type        = number
   default     = 0
+}
+
+variable "wake_up_schedule" {
+  description = "Cron for a call to /health that keeps an instance from sleeping (B1031). Empty: no calls. Google usually keeps an idle one about 15 minutes but promises nothing: where nobody may wait, use min_instances = 1."
+  type        = string
+  default     = ""
 }
 
 variable "max_instances" {

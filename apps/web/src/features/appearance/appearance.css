@@ -153,3 +153,24 @@
   block-size: 7px;
   inline-size: 66%;
 }
+
+/* The Clock choices (B1040): one time, large, on the page's own color. */
+.clock-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 132 / 100;
+  background: var(--color-bg-page);
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--color-text-tertiary);
+}
+
+.clock-picture b {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}

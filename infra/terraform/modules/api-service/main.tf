@@ -95,8 +95,10 @@ resource "google_cloud_run_v2_service" "api" {
         http_get {
           path = "/health"
         }
-        period_seconds    = 2
-        failure_threshold = 15
+        # The first check is at once and fails. Each second until the next one is a second a person waits
+        # when the service slept.
+        period_seconds    = 1
+        failure_threshold = 30
       }
 
       liveness_probe {
@@ -120,6 +122,24 @@ resource "google_cloud_run_v2_service" "api" {
   }
 
   depends_on = [google_secret_manager_secret_iam_member.runtime]
+}
+
+# Opening the app after a quiet hour waited 5 s for the service to wake up (B1031). Only /health, which reads no
+# data and asks for no login. 8,640 short calls a month stay inside Cloud Run's free amounts.
+resource "google_cloud_scheduler_job" "wake_up" {
+  count = var.wake_up_schedule == "" ? 0 : 1
+
+  project          = var.project_id
+  region           = var.region
+  name             = "api-wake-up"
+  schedule         = var.wake_up_schedule
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "30s"
+
+  http_target {
+    http_method = "GET"
+    uri         = "${google_cloud_run_v2_service.api.uri}/health"
+  }
 }
 
 # The API is public; every route checks the Supabase JWT itself.
