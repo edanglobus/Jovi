@@ -55,6 +55,10 @@ type BeforeProps = { icon: IconName | undefined; start: string | undefined };
 const roomBefore = (icon: IconName | undefined, start: string | undefined) =>
   icon ? "ps-10" : start && "ps-5 max-[600px]:ps-5.5";
 
+/** A card's row starts at its edge, so the code stands closer to the number. */
+const roomOfCode = (isRow: boolean) =>
+  isRow ? { field: "ps-16", code: "w-14" } : { field: "ps-20", code: "w-18" };
+
 /** The icon or the sign inside the field; the label says what the field is. */
 function Before({ icon, start }: BeforeProps) {
   if (!icon && !start) return null;
@@ -118,12 +122,14 @@ export function Input({
             align === "end" && "text-end tabular-nums",
             roomBefore(icon, start),
             end && "pe-18",
-            before && "ps-20",
+            before && roomOfCode(isRow).field,
           )}
           {...props}
         />
         {before !== undefined ? (
-          <span className="absolute inset-y-0 start-0 flex w-18">{before}</span>
+          <span className={cn("absolute inset-y-0 start-0 flex", roomOfCode(isRow).code)}>
+            {before}
+          </span>
         ) : null}
         {end !== undefined ? (
           <span className="absolute inset-y-0 end-3 flex items-center">{end}</span>
