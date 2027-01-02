@@ -16,6 +16,9 @@
 - [x] Given a screen reader or a keyboard, when Other time is open, then the day, hour and minutes can be read and changed
 - [x] Given a customer with past jobs, when they are picked, then the source is "Came back"; given the owner picked a source, then it stays
 - [x] Given note, urgent, apartment or gate, email, tax or length is filled in, when the page shows, then the row Note and more says it
+- [x] Given the car or the source is empty, when its name or any place in its row is pressed, then it opens, not only from Add
+- [x] Given a note in Note and more, then its first line stands beside its name
+- [x] Given a past job of a whole amount, when the customer is known, then the web says "$220" as the phone does, with no cents
 - [x] Given anything typed, when Cancel is pressed, then the phone asks, and Save for later keeps every field; the web closes and Undo brings every field back
 - [x] Given a phone 360 wide, when the parts are filled in, then nothing goes out at the side (a long address ends at its row's edge)
 - [ ] Given large text on a real iPhone, when every part is filled in, then nothing is cut
@@ -30,6 +33,8 @@
 - [x] Given a wrong value in Note and more, when Choose who goes is pressed, then New job stays and the row says so
 - [x] Given Decide later or "I'll take it" fails, then the ones picked before are still picked
 - [x] Given this release, when Who goes shows, then there is no WhatsApp and no Outside
+- [x] Given one more person is asked, then their row says "Asked" at once
+- [x] Given a long customer name, when Ask more people is open, then the way back is one line that ends with three dots
 - [x] Given Take is pressed, when it is saved, then the owner has the job and nobody else was asked
 - [x] Given Decide later, when it is pressed, then the job is saved with nobody on it
 - [x] Given a caller without `job.assign`, when they open New job, then there is no Who goes

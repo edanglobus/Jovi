@@ -16,8 +16,8 @@ export interface AskedState {
 }
 
 /** `job` is null until it is read: it was sent just now, so it waits. */
-export function askedState(job: Read): AskedState {
-  if (!job || job.status === "offered") {
+export function askedState(job: Read, isOld: boolean): AskedState {
+  if (!job || job.status === "offered" || (isOld && waitsForTech(job.status))) {
     return { line: t("newJob.asked.waiting"), isWaiting: true };
   }
   if (waitsForTech(job.status)) return { line: t("newJob.asked.nobody"), isWaiting: true };
@@ -32,15 +32,16 @@ export function askedState(job: Read): AskedState {
   };
 }
 
-/** "Asked", "Said no", "Said yes", "No answer". */
+/** "Asked", "Said no", "Said yes", "No answer". `isOld`: read before the last ask, so no offer there says nothing. */
 export function askedWord(
   techId: string,
   job: Read,
+  isOld: boolean,
 ): { word: string; tone: "good" | "warning" | "neutral" } {
   if (job?.techId === techId) return { word: t("newJob.asked.yes"), tone: "good" };
   if (job?.declinedTechIds.includes(techId)) {
     return { word: t("newJob.asked.no"), tone: "warning" };
   }
-  const isOpen = !job || job.openOffers.some((offer) => offer.techId === techId);
+  const isOpen = !job || isOld || job.openOffers.some((offer) => offer.techId === techId);
   return { word: t(isOpen ? "newJob.asked.asked" : "newJob.asked.late"), tone: "neutral" };
 }

@@ -982,6 +982,36 @@ describe("the page that waits", () => {
     expect(people(screen)).toHaveLength(3);
   });
 
+  it("Given one more person is asked, then they say Asked at once, before the next regular read", async () => {
+    const screen = await ask();
+    await screen.press("Ask more people");
+    await screen.press("Chris");
+    waiting = { ...waiting, openOffers: [mike, dana, chris].map(({ id }) => ({ techId: id })) };
+
+    await pressButton(screen);
+
+    expect(people(screen).map(([name, word]) => [name, word])).toEqual([
+      ["Mike", "Asked"],
+      ["Dana", "Asked"],
+      ["Chris", "Asked"],
+    ]);
+  });
+
+  it("Given one said no, when one more is asked and the next read fails, then the no still shows", async () => {
+    waiting = { ...waiting, openOffers: [{ techId: mike.id }], declinedTechIds: [dana.id] };
+    const screen = await ask();
+    await screen.press("Ask more people");
+    await screen.press("Chris");
+    fake.queue("getJobDetail", {
+      ok: false,
+      error: { code: "service_unavailable", message: "No connection" },
+    });
+
+    await pressButton(screen);
+
+    expect(people(screen).map(([, word]) => word)).toEqual(["Asked", "Said no", "Asked"]);
+  });
+
   it("Given Ask more people is open, when Android's back is pressed, then it is the page that waits again", async () => {
     const screen = await ask();
     await screen.press("Ask more people");

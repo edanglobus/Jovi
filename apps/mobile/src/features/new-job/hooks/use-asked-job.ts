@@ -3,11 +3,12 @@ import { getJobDetail } from "@jovi/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api, valueOrThrow } from "../../auth";
 import { useAppActive } from "../../shell";
+import type { AskedJob } from "./use-asked";
 
 /** A yes is on the page in moments; the push comes too. */
 const AGAIN_MS = 5000;
 
-export function useAskedJob(businessId: string, jobId: string) {
+export function useAskedJob(businessId: string, { jobId, techIds }: AskedJob) {
   const isActive = useAppActive();
   const { data } = useQuery({
     queryKey: ["newJob", "asked", businessId, jobId],
@@ -16,8 +17,10 @@ export function useAskedJob(businessId: string, jobId: string) {
     refetchInterval: isActive ? AGAIN_MS : false,
     queryFn: async () => {
       const input = { params: { jobId }, query: { businessId } };
-      return valueOrThrow(await api.call(getJobDetail, input)).job;
+      const { job } = valueOrThrow(await api.call(getJobDetail, input));
+      return { job, askedCount: techIds.length };
     },
   });
-  return data ?? null;
+  // Read before the last ask: who was asked since is not in it yet.
+  return { job: data?.job ?? null, isOld: data !== undefined && data.askedCount < techIds.length };
 }

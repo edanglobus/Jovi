@@ -86,7 +86,7 @@ describe("the page that waits for the first yes", () => {
         { ...job, status: "accepted" as const, techId: MIKE },
         { ...job, status: "canceled" as const },
       ].map((one) => {
-        const { line, isWaiting } = askedState(one);
+        const { line, isWaiting } = askedState(one, false);
         return [line, isWaiting];
       }),
     ).toEqual([
@@ -103,7 +103,7 @@ describe("the page that waits for the first yes", () => {
     const open = { ...job, openOffers: [{ techId: MIKE, techName: null, sentAt }] };
     expect(
       [null, open, { ...job, declinedTechIds: [MIKE] }, { ...job, techId: MIKE }, job].map(
-        (one) => askedWord(MIKE, one).word,
+        (one) => askedWord(MIKE, one, false).word,
       ),
     ).toEqual(["Asked", "Asked", "Said no", "Said yes", "No answer"]);
   });

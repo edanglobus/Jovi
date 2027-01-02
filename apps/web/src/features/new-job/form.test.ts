@@ -99,8 +99,9 @@ describe("New job form (F1)", () => {
     expect(isLastAddress(fromEmpty, maria)).toBe(true);
     expect(typed).toMatchObject({ customerName: "Mary", address: "1 Main St" });
     expect(isLastAddress(typed, maria)).toBe(false);
-    expect(foundLine(maria)).toBe("3 past jobs, last $180.00");
-    expect(foundLine({ ...maria, pastJobCount: 1 })).toBe("1 past job, last $180.00");
+    expect(foundLine(maria)).toBe("3 past jobs, last $180");
+    expect(foundLine({ ...maria, pastJobCount: 1 })).toBe("1 past job, last $180");
+    expect(foundLine({ ...maria, lastJobAmountCents: 18050 })).toBe("3 past jobs, last $180.50");
   });
 
   it("Given 718-555-0142 or 7185550142, when it is looked up or sent, then both go as +17185550142", () => {

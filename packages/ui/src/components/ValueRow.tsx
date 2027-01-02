@@ -41,12 +41,13 @@ export function ValueRow({ icon, label, value, add, error, onPress }: ValueRowPr
   const row = "min-h-12 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-1.5";
   if (!value) {
     return (
-      <View className={row}>
+      // The whole row opens it, filled in or not; a screen reader has the one button.
+      <DimmingPressable accessible={false} onPress={onPress} className={row}>
         {start}
         <RowButton icon="plus" aria-label={`${add}: ${label}`} onPress={onPress}>
           {add}
         </RowButton>
-      </View>
+      </DimmingPressable>
     );
   }
   return (

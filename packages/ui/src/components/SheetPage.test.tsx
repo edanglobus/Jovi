@@ -3,7 +3,7 @@
 // visual/phone-sheet.spec.ts.
 import { describe, expect, it, vi } from "vitest";
 import { mount, press, readAloud } from "../../testing/phone";
-import { Badge, SheetPage } from "../index";
+import { Badge, NewGroups, SheetPage } from "../index";
 
 vi.mock("../haptic", () => ({ haptic: vi.fn() }));
 vi.mock("react-native", async (load) =>
@@ -32,6 +32,25 @@ describe("@jovi/ui SheetPage", () => {
 
     expect(readAloud(heading)).toBe("Who should take it?");
     expect(lines(view.host)).toEqual(["Who should take it?", "Car key", "Rows", "Assign or offer"]);
+    view.done();
+  });
+
+  it("Given a long name as the way back, then it stays on one line", () => {
+    const view = mount(
+      <NewGroups>
+        <SheetPage
+          title="Ask more people"
+          action={{ label: "Maximiliana Featherstonehaugh-Cholmondeley", onPress: () => undefined }}
+          bottomInset={0}
+        >
+          <Badge>{ROWS}</Badge>
+        </SheetPage>
+      </NewGroups>,
+    );
+
+    const back = view.one("button").querySelector('[dir="auto"]');
+
+    expect(back?.getAttribute("data-lines")).toBe("1");
     view.done();
   });
 
