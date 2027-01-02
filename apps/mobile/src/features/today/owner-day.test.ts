@@ -258,6 +258,23 @@ describe("no jobs ahead", () => {
     expect((await open(TodayPage)).words()).not.toContain("Bax");
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax, then what is left can be turned into the amount with it", async () => {
+    const day = show({});
+    const board = day.board as { totals: object };
+    const totals = { ...board.totals, leftCents: 24_300, leftWithTaxCents: 27_638 };
+    read.boards = [{ ...day, board: { ...board, totals } }];
+
+    const numbers = (await open(TodayPage)).parts("DayNumbers")[0]?.items;
+
+    expect(numbers).toContainEqual(
+      expect.objectContaining({
+        value: "$243",
+        other: expect.objectContaining({ label: "Left, with tax", value: "$276.38" }),
+      }),
+    );
+  });
+
   it("Given not one job today (B958), then the blue card, every step and $0 stay, and a small card says when tomorrow starts; only the plus adds a job", async () => {
     const tomorrow = job("t1", { status: "accepted", scheduledAt: "2026-12-23T14:30:00.000Z" });
     read.boards = [show({ comingUp: { jobs: [tomorrow], count: 1 } })];

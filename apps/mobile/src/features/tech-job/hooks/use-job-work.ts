@@ -1,6 +1,7 @@
 // The tech's own active job and its one next step (F3). The API keeps the legal order. With no
 // network the move is saved and sent later, and the job shows from its saved copy (F15, B94).
 import {
+  doublePress,
   isRefused,
   type JobStatus,
   type MovableStatus,
@@ -41,6 +42,7 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
   /** Where the API put the job last, for a page with its own read of it. */
   const [movedTo, setMovedTo] = useState<JobStatus | null>(null);
   const [reading, setReading] = useState(false);
+  const [presses] = useState(doublePress);
   const queryKey = workKeyFor(userId, businessId, jobId);
   const read = useQuery({
     queryKey,
@@ -71,6 +73,10 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     jobId,
     body: moveBody(businessId, to, userId ?? null, location),
   });
+  const answered = (outcome: MoveOrSave) => {
+    setMoved(outcome);
+    if (outcome.kind === "moved" || outcome.kind === "saved") presses.stepDone(jobId);
+  };
   const move = useMutation({
     // The point is read before the move and kept nowhere else (F3, 8.6).
     mutationFn: async ({ to, location }: { to: MovableStatus; location?: StatusPoint }) => {
@@ -79,13 +85,13 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
       if (queue && pendingMove(queue.items, jobId)) {
         // Not saved (locked keychain): the screen says offline, as with no network.
         const saved = await trySave(queue.outbox, { ...entry, kind: "move" });
-        setMoved({ kind: saved ? "saved" : "offline" });
+        answered({ kind: saved ? "saved" : "offline" });
         if (saved) sendRound(queue.outbox, queryClient);
         return;
       }
       const result = await api.call(moveJobStatus, { params: { jobId }, body: entry.body });
       const step = afterMove(result);
-      setMoved(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
+      answered(queue ? await moveOrSave(result, entry, queue.outbox) : step.outcome);
       const { job } = step;
       if (job) {
         setMovedTo(job.status);
@@ -140,7 +146,11 @@ export function useJobWork(businessId: string, jobId: string, reads = true) {
     /** The Job status Offline card while a move of this job waits; its status sets the next step. */
     pending,
     errorCode,
-    moveTo: (to: MovableStatus) => void withReading(to, () => planMove(to, phoneLocation)),
+    moveTo: (to: MovableStatus) => {
+      if (!presses.isSecond(jobId)) void withReading(to, () => planMove(to, phoneLocation));
+    },
+    /** True right after a step: for Close the job, which takes the place of I'm here. */
+    isSecondPress: () => presses.isSecond(jobId),
     moving: reading || move.isPending,
     moved,
     movedTo,

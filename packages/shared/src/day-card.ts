@@ -70,6 +70,10 @@ export const dayTexts = {
   "day.money.booked": "Booked",
   "day.money.paid": "Paid so far",
   "day.money.left": "Left for you",
+  /** Short: it takes the place of "Left for you" in a third of a phone's width. */
+  "day.money.leftWithTax": "Left, with tax",
+  "day.money.seeWithTax": "See it with tax",
+  "day.money.seeWithoutTax": "See it without tax",
   "day.notTakenYet": "Not taken yet",
   "day.take": "Take it",
   "day.you": "You",
@@ -107,6 +111,7 @@ export const dayTexts = {
   "day.tech.off": "Not taking jobs",
   "day.tech.offThrough": "Off through {day}",
   "day.tech.lateTo": "{time} late to {name}",
+  "day.tech.late": "Late to {name}",
 } satisfies Record<string, TextEntry>;
 
 export type DayTextKey = keyof typeof dayTexts;

@@ -3,7 +3,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cn } from "./cn";
-import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
+import { ROW_INPUT, useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 import { FLOAT_SHADOW } from "./layer";
@@ -107,8 +107,8 @@ export function DatePicker({
   error,
   errorPath,
 }: DatePickerProps) {
-  const isRow = useIsRow();
-  const look = fieldLook(isRow);
+  const look = useFieldLook();
+  const { isRow } = look;
   const id = useId();
   const [open, setOpen] = useState(false);
   const popup = useRef<HTMLDivElement>(null);

@@ -4,13 +4,19 @@ import { t } from "../../../i18n";
 import { customerTitle } from "../customer-search";
 import type { NewJobForm } from "../hooks/use-new-job";
 
-export function LatestCustomers({ form }: { form: NewJobForm }) {
+export function LatestCustomers({
+  form,
+  label = t("newJob.latest"),
+}: {
+  form: NewJobForm;
+  label?: string;
+}) {
   const { latest, customer } = form;
   if (latest.length === 0) return null;
   return (
     <div data-field="latest">
       <ChoiceChips
-        label={t("newJob.latest")}
+        label={label}
         choices={latest.map((one) => ({ value: one.id, label: customerTitle(one) }))}
         picked={latest.find(({ phone }) => phone === customer?.phone)?.id ?? null}
         onPick={(id) => {

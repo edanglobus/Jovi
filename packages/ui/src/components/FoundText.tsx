@@ -1,12 +1,12 @@
-import { directionMark, foundPart } from "@jovi/shared";
+import { foundPart, lineMark } from "@jovi/shared";
 import { Text } from "react-native";
 
 /** Words with the typed part in blue; `typed` undefined: plain words. */
 export function FoundText({ text, typed }: { text: string; typed: string | undefined }) {
   const part = typed ? foundPart(text, typed) : null;
   // One text, not two, when there is nothing to add.
-  if (!part) return `${directionMark(text)}${text}`;
-  const start = `${directionMark(text)}${text.slice(0, part.start)}`;
+  if (!part) return `${lineMark(text)}${text}`;
+  const start = `${lineMark(text)}${text.slice(0, part.start)}`;
   return (
     <>
       {start}

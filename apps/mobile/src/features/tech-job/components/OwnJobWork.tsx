@@ -28,7 +28,7 @@ export function OwnJobWork({
   const { id: jobId, businessId, customer } = job;
   const router = useRouter();
   const client = useQueryClient();
-  const { pending, moved, movedTo, moving, moveTo, location } = useJobWork(
+  const { pending, moved, movedTo, moving, moveTo, isSecondPress, location } = useJobWork(
     businessId,
     jobId,
     false,
@@ -80,7 +80,10 @@ export function OwnJobWork({
           notes={notes}
           step={step}
           moving={moving}
-          onStep={(to) => (to === "close" ? close("done")() : moveTo(to))}
+          onStep={(to) => {
+            if (to !== "close") moveTo(to);
+            else if (!isSecondPress()) close("done")();
+          }}
         />
       ) : undefined,
   });

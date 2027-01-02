@@ -152,6 +152,24 @@ describe("insights: the month", () => {
     );
   });
 
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
+  it("Given tax, when the kept money is pressed, then it is shown with the tax and says so; a second press goes back", async () => {
+    answer({ keptWithTaxCents: 1_190_200, expectedWithTaxCents: 1_335_000 });
+    await open();
+    const money = () => keptCard()?.querySelector("button");
+    const before = money()?.getAttribute("aria-label");
+
+    await press(money());
+    const withTax = texts(keptCard()).slice(0, 2);
+    const expected = read(keptCard());
+    await press(money());
+
+    expect(before).toBe("You kept this month, $10,474. See it with tax");
+    expect(withTax).toEqual(["You kept this month, with tax", "$11,902"]);
+    expect(expected).toContain("About $13,350 by December 31");
+    expect(money()?.getAttribute("aria-label")).toBe(before);
+  });
+
   it("Given 2 booked jobs with no price, then the card also says they are not counted; given a finished month, then there is no expected line and no booked line in the chart", async () => {
     await open();
     const priced = read(keptCard());

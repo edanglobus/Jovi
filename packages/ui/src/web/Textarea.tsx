@@ -1,7 +1,7 @@
 // Web Textarea (design v0-release web-estimate, "Note to customer"): the Input's look, more lines.
 import { type TextareaHTMLAttributes, useId } from "react";
 import { cn } from "./cn";
-import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
+import { ROW_INPUT, useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -27,8 +27,8 @@ export function Textarea({
   className,
   ...props
 }: TextareaProps) {
-  const isRow = useIsRow();
-  const look = fieldLook(isRow);
+  const look = useFieldLook();
+  const { isRow } = look;
   const ownId = useId();
   const fieldId = id ?? ownId;
   const lineId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;

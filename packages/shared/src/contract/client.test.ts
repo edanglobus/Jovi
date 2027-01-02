@@ -31,7 +31,7 @@ const payThing = defineRoute({
   summary: "Test route",
   access: "signed_in",
   idempotent: true,
-  body: z.object({ amountCents: z.int().min(0) }),
+  body: z.object({ amountCents: z.int().min(0).max(10_000_000) }),
   response: { status: 201, schema: z.object({ id: z.string() }) },
 });
 
@@ -128,6 +128,14 @@ describe("createApiClient", () => {
       expect(result.error.code).toBe("validation_failed");
       expect(result.error.details?.[0]?.path).toBe("amountCents");
     }
+  });
+
+  it("Given an amount over the limit, then the field's words are simple ones", async () => {
+    const { client } = setup();
+    const result = await client.call(payThing, { body: { amountCents: 10_000_001 } });
+    expect(result.ok ? null : result.error.details).toEqual([
+      { path: "amountCents", message: "Use up to $100,000." },
+    ]);
   });
 
   it("Given the API answers with the error body, when the client reads it, then it returns that code and message as a value, not a throw", async () => {
