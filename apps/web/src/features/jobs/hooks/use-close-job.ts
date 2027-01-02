@@ -187,6 +187,9 @@ const namesOf = (tech: FormTech | null, business: { name: string } | undefined) 
 const customerNameOf = (detail: JobDetailView) =>
   detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
 
+/** Null: not read, or not theirs to see. */
+const sourceJobOf = (detail: JobDetailView) => (detail.state === "ready" ? detail.job : null);
+
 const jobNameOf = (job: JobListItem | null) => job?.jobType.name ?? null;
 
 /** An owner on their own job is the business, which keeps it all (B641). */
@@ -439,6 +442,8 @@ export function useCloseJob(
     asksWhoPaid: !isOwn,
     ...namesOf(techToName(detail, formTech), business),
     customerName: customerNameOf(detail),
+    /** Its source is saved by itself, not with the close (B1050). */
+    sourceJob: sourceJobOf(detail),
     /** What the receipt calls the job. */
     jobName: jobNameOf(job),
     preview,

@@ -1009,6 +1009,7 @@ select is(
         'jobs.search_jobs(uuid,text,text[],uuid[],uuid[],uuid,text[],integer,integer,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer,text[],integer[],integer[],timestamp with time zone,timestamp with time zone,text[],timestamp with time zone,timestamp with time zone,boolean)',
         'jobs.send_estimate(uuid,uuid,timestamp with time zone)',
         'jobs.set_job_percent(uuid,uuid,smallint)', 'jobs.set_job_type_percent(uuid,uuid,smallint)',
+        'jobs.set_lead_source(uuid,uuid,text)', -- B1050
         'jobs.thanks_seen(uuid)', 'jobs.undo_import(uuid,uuid)', 'jobs.undo_own_job(uuid,uuid)',
         'jobs.usual_area(uuid)',
         'jobs.work_view(uuid,uuid)',

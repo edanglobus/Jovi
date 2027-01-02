@@ -30,6 +30,7 @@ import {
   mountJobPercentPreviewRoutes,
 } from "./job-percent-preview.routes";
 import { type JobSearchRouteDeps, mountJobSearchRoutes } from "./job-search.routes";
+import { type JobSourceRouteDeps, mountJobSourceRoutes } from "./job-source.routes";
 import { type JobStatusRouteDeps, mountJobStatusRoutes } from "./job-status.routes";
 import { type JobTypesRouteDeps, mountJobTypesRoutes } from "./job-types.routes";
 import { type JobWorkRouteDeps, mountJobWorkRoutes } from "./job-work.routes";
@@ -53,6 +54,7 @@ export interface JobRouteDeps
     JobNowRouteDeps,
     JobPercentRouteDeps,
     JobPercentPreviewRouteDeps,
+    JobSourceRouteDeps,
     JobTypesRouteDeps,
     JobWorkRouteDeps,
     NextTimeNoteRouteDeps,
@@ -91,6 +93,7 @@ export function mountJobRoutes(app: Hono<AppEnv>, deps: JobRouteDeps) {
   mountJobNowRoutes(app, deps);
   mountJobPercentRoutes(app, deps);
   mountJobPercentPreviewRoutes(app, deps);
+  mountJobSourceRoutes(app, deps);
   mountJobWorkRoutes(app, deps);
   mountNextTimeNoteRoutes(app, deps);
   mountThanksRoutes(app, deps);
