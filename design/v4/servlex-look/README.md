@@ -62,6 +62,17 @@ Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, custo
 `customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B1002).
 `service-fee/` (2027-01-02) has the service fee, a part's two prices and the receipt without "Done by" (B1008 to B1012).
 
+`rounds-1-to-9/` (2026-12-30) has the 49 approved before and after pictures, 01 to 55. Each After wins over the older picture of the same screen.
+33 and 44 to 48 were refused and are not here. Figma: [611:18](https://www.figma.com/design/Zn91RbDfi7swH1Nbhb93Hk/Jovi?node-id=611-18).
+
+`iphone-test/` (2027-01-02) has what Edan approved after the first iPhone test. Where they differ from an older picture, these win:
+
+- 57 swiping calls the tech. 58 a live green dot on jobs under way, for the owner. 59 and 69 New job with a box for each field, on one page
+- 73 a press on "Left for you" or "You kept" shows it with the tax. 74 backgrounds in two groups, Regular and Special
+- 75 the button beside a row: **choice B**, a thin line with a pencil and the word (B1025). A and C were not picked
+- In words, with no picture here: the phone's bar is Today, Jobs, Calendar, More and the round New job. More opens a short list with Money first.
+  My schedule is not on Today. A job's length is said only when somebody set one (B1024)
+
 `round-10/` (2027-01-02) has the before and after pictures 60 to 68 of the built app, web and phone (B1013 to B1020).
 
 ## Rules
