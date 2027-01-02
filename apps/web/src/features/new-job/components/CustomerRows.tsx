@@ -67,7 +67,33 @@ export function PhoneAndName({ form }: { form: NewJobForm }) {
   );
 }
 
-export function Address({ form, placeholder }: { form: NewJobForm; placeholder?: string }) {
+/** Who the business knows at the typed address, for the address's own list. */
+function peopleThere({ matches, pickCustomer }: NewJobForm) {
+  if (matches.by !== "address") return {};
+  return {
+    people: matches.shown.map((one) => ({
+      id: one.id,
+      title: customerTitle(one),
+      line: matchLine(one),
+    })),
+    peopleNote: matches.more > 0 ? t("newJob.match.more", { count: matches.more }) : undefined,
+    onPerson: (id: string) => {
+      const found = matches.shown.find((one) => one.id === id);
+      if (found) pickCustomer(found);
+    },
+  };
+}
+
+export function Address({
+  form,
+  placeholder,
+  withPeople = false,
+}: {
+  form: NewJobForm;
+  placeholder?: string;
+  /** Who lives there is in the same list (B1000). Without it, `Matches` stands under the field. */
+  withPeople?: boolean;
+}) {
   const { businessId, draft, errors, customer } = form;
   const [isLeft, setLeft] = useState(true);
   const isTown = (isLeft || draft.picked !== null) && lacksStreetNumber(draft.address);
@@ -85,6 +111,7 @@ export function Address({ form, placeholder }: { form: NewJobForm; placeholder?:
         }
         placeholder={placeholder}
         {...(form.addresses.length > 1 && { placeholder: t("newJob.address.which") })}
+        {...(withPeople && peopleThere(form))}
         onType={form.setAddress}
         onPick={form.pick}
         onFocus={() => setLeft(false)}

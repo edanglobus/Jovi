@@ -6,7 +6,7 @@ import {
   pickedAddress,
   withUnit,
 } from "@jovi/shared";
-import { cn, FLOAT_SHADOW, Input, type InputProps } from "@jovi/ui/web";
+import { cn, FLOAT_SHADOW, Icon, Input, type InputProps } from "@jovi/ui/web";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -21,6 +21,22 @@ import { useSuggestions } from "./address-suggest";
 import { text } from "./styles";
 
 export type AddressPick = { text: string; placeId: string };
+
+/** Somebody the business knows at the typed address. */
+export type AddressPerson = { id: string; title: string; line: string };
+
+/** One row of the list: who lives there comes before the addresses. */
+type Row = { id: string; main: string; rest: string; place?: AddressSuggestion };
+
+const rowsOf = (people: readonly AddressPerson[], places: readonly AddressSuggestion[]): Row[] => [
+  ...people.map(({ id, title, line }) => ({ id, main: title, rest: line })),
+  ...places.map((place) => ({
+    id: place.placeId,
+    main: place.mainText,
+    rest: place.secondaryText ?? "",
+    place,
+  })),
+];
 
 const listStyle: CSSProperties = {
   listStyle: "none",
@@ -71,15 +87,15 @@ function Properties({
   );
 }
 
-/** One suggestion: the street in strong text, then the rest of the address. */
+/** One row: the street or the name in strong text, then the rest. A person has an icon. */
 function Suggestion({
   id,
-  place,
+  row: { main, rest, place },
   isActive,
   onPick,
 }: {
   id: string;
-  place: AddressSuggestion;
+  row: Row;
   isActive: boolean;
   onPick: () => void;
 }) {
@@ -91,7 +107,7 @@ function Suggestion({
       aria-selected={isActive}
       // The arrows reach it from the field.
       tabIndex={-1}
-      data-place={place.placeId}
+      data-place={place?.placeId}
       onMouseDown={keepField}
       onClick={onPick}
       className={cn(
@@ -100,35 +116,35 @@ function Suggestion({
       )}
     >
       <span className="min-w-0 font-[500] text-text-primary wrap-anywhere">
-        {place.mainText}
-        {place.secondaryText ? "," : null}
+        {place ? null : (
+          <span aria-hidden="true" className="me-2 inline-flex align-text-bottom text-fg-icon">
+            <Icon name="user" size={16} />
+          </span>
+        )}
+        {main}
+        {rest ? "," : null}
       </span>
-      {place.secondaryText ? (
-        <span className="text-text-tertiary">{` ${place.secondaryText}`}</span>
-      ) : null}
+      {rest ? <span className="text-text-tertiary">{` ${rest}`}</span> : null}
     </button>
   );
 }
 
 /** Which row the arrows are on, and if the list is open. */
-function useListKeys(
-  places: readonly AddressSuggestion[],
-  onChoose: (p: AddressSuggestion) => void,
-) {
+function useListKeys(rows: readonly Row[], onChoose: (row: Row) => void) {
   const [isOpen, setOpen] = useState(true);
   // By its id: the rows may change under it while the next answer comes.
   const [activeId, setActiveId] = useState<string | null>(null);
-  const isShown = isOpen && places.length > 0;
-  const at = places.findIndex(({ placeId }) => placeId === activeId);
+  const isShown = isOpen && rows.length > 0;
+  const at = rows.findIndex(({ id }) => id === activeId);
   const show = (open: boolean) => {
     setOpen(open);
     setActiveId(null);
   };
   const moveTo = (next: number) => {
     setOpen(true);
-    setActiveId(places.at(next % places.length)?.placeId ?? null);
+    setActiveId(rows.at(next % rows.length)?.id ?? null);
   };
-  const active = places[at];
+  const active = rows[at];
   const keys: Record<string, (() => void) | undefined> = {
     ArrowDown: () => moveTo(at + 1),
     ArrowUp: () => moveTo(at <= 0 ? -1 : at - 1),
@@ -139,7 +155,7 @@ function useListKeys(
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // While letters are put together (Hebrew marks, Asian scripts) the keys are the keyboard's own.
-    const act = places.length > 0 && !event.nativeEvent.isComposing ? keys[event.key] : undefined;
+    const act = rows.length > 0 && !event.nativeEvent.isComposing ? keys[event.key] : undefined;
     if (!act) return;
     event.preventDefault();
     // Escape closes the list, not the panel around it.
@@ -156,6 +172,9 @@ export function AddressField({
   isKnown,
   isDraft = false,
   properties = [],
+  people = [],
+  peopleNote,
+  onPerson,
   onType,
   onPick,
   onFocus,
@@ -169,6 +188,11 @@ export function AddressField({
   /** It can open with an address typed by hand, which is searched when the field is pressed. */
   isDraft?: boolean;
   properties?: readonly CustomerProperty[];
+  /** Who the business knows there, first in the same list. */
+  people?: readonly AddressPerson[];
+  /** Under the rows: there are more people. */
+  peopleNote?: string | undefined;
+  onPerson?: (id: string) => void;
   onType: (address: string) => void;
   /** Called again with the full address once it is read, unless the text was changed since. */
   onPick: (pick: AddressPick) => void;
@@ -210,7 +234,12 @@ export function AddressField({
       now.current.onPick({ text: withUnit(full, unit), placeId });
     }
   }
-  const list = useListKeys(suggestions, (place) => void pick(place));
+  const choose = ({ id, place }: Row) => {
+    if (place) void pick(place);
+    else onPerson?.(id);
+  };
+  const rows = rowsOf(people, suggestions);
+  const list = useListKeys(rows, choose);
 
   return (
     <div>
@@ -250,15 +279,18 @@ export function AddressField({
               FLOAT_SHADOW,
             )}
           >
-            {suggestions.map((place, at) => (
+            {rows.map((row, at) => (
               <Suggestion
-                key={place.placeId}
+                key={row.id}
                 id={idOf(at)}
-                place={place}
+                row={row}
                 isActive={at === list.active}
-                onPick={() => void pick(place)}
+                onPick={() => choose(row)}
               />
             ))}
+            {peopleNote ? (
+              <p className="m-0 px-3.5 py-2 text-body-small text-text-tertiary">{peopleNote}</p>
+            ) : null}
           </div>
         ) : null}
       </div>

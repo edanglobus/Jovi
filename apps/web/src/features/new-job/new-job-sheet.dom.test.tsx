@@ -236,7 +236,7 @@ describe("New job in the new look: who it is for", () => {
     expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe("718-555");
   });
 
-  it("Given a street is typed first, then who lives there shows under it; a press picks them", async () => {
+  it("Given a street is typed first, then who lives there is first in its list, over the page; a press picks them", async () => {
     api.answers.searchCustomers = ({ body }) =>
       ok({
         items: body?.q
@@ -249,8 +249,10 @@ describe("New job in the new look: who it is for", () => {
     await open();
     await type("address", "412 7th");
     await settle(300);
-    await press(field("matches")?.querySelector("button") ?? null);
+    const inPage = field("matches");
+    await press(option("Maria Lopez") ?? null);
 
+    expect(inPage).toBeNull();
     expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
   });
 
