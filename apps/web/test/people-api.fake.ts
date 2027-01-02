@@ -334,14 +334,20 @@ const cardOf = (one: Person) =>
     },
   });
 
+/** Null: nothing; 0: a job with no price yet. */
+function owedBy(jobs: readonly FakeJob[]): number | null {
+  const owed = jobs.filter((job) => job.status === "done" && job.paymentMethod === null);
+  return owed.length > 0 ? owed.reduce((sum, job) => sum + (job.amountCents ?? 0), 0) : null;
+}
+
 /** Only what the tests pick. */
 const fitsFilters = (
-  one: { pastJobCount: number; owesCents: number; lastAddress: string | null },
+  one: { pastJobCount: number; owesCents: number | null; lastAddress: string | null },
   { jobCount, standing, cities }: CustomerFilters = {},
 ) =>
   one.pastJobCount >= (jobCount?.from ?? 0) &&
   one.pastJobCount <= (jobCount?.to ?? Number.POSITIVE_INFINITY) &&
-  (!standing?.includes("not_paid") || one.owesCents > 0) &&
+  (!standing?.includes("not_paid") || one.owesCents !== null) &&
   (!cities || cities.some((city) => one.lastAddress?.includes(city)));
 
 function searchCustomers({ body = {} }: Input) {
@@ -355,9 +361,7 @@ function searchCustomers({ body = {} }: Input) {
         pastJobCount: jobs.length,
         spentCents: paid(jobs),
         lastJob: last ? { start: last.start, jobType: last.jobType.name } : null,
-        owesCents: jobs
-          .filter((job) => job.status === "done" && job.paymentMethod === null)
-          .reduce((sum, job) => sum + (job.amountCents ?? 0), 0),
+        owesCents: owedBy(jobs),
       };
     })
     .filter((one) => fitsFilters(one, body.filters as CustomerFilters | undefined))

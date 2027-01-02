@@ -105,7 +105,7 @@ describe("words", () => {
 
     expect(chips.map(({ label }) => label)).toEqual([
       "Last month",
-      "Jobs: 2 or more",
+      "2 or more jobs",
       "Rekey",
       "Safe opening",
       "2 cities",

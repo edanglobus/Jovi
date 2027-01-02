@@ -150,6 +150,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 
 - `customers-read.ts` asks and joins pages, `customers.ts` words, `customer-edit.ts` says what Save sends. A refused read is the
   query's answer, the shared `Refused`; every key starts with `CUSTOMERS_KEY`. The list asks `order: "last_job"` on every page (B580)
+- Filters (B996, new look only): the rules and words are `customer-filters.ts` of `@jovi/shared`, the same as the web. `CustomerFilterSheet`
+  is one sheet whose content changes (an iPhone can't open a second one over it). A mix is kept in one business, so who sees several keeps none
 - The list sends no `businessId`: a row's day, New job and Edit follow the row's own business. `useBusinessTimeZones` in the shell
   reads several zones, each once; never one `useBusinessTimeZone` per row
 - `apps/mobile/test/screen.fake.ts` runs the real routes, screens and hooks in vitest on a small stand-in for React and the native parts; a page is

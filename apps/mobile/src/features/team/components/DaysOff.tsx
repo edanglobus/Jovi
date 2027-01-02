@@ -4,7 +4,7 @@ import { offDayText } from "@jovi/shared";
 import { Button, Card, FormNote, GroupCard, ListRow, space } from "@jovi/ui";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
-import { pickerDate } from "../../job-time";
+import { dayOfPick, pickerDate } from "../../job-time";
 import { PickerField } from "../../picker-field";
 import { ReadNote } from "../../shell";
 import { daysOffText } from "../../time-off";
@@ -90,11 +90,6 @@ function Listed({ days, edit, today, name }: ListedProps) {
 }
 
 const dateOf = (day: string) => pickerDate({ day, minute: 0 });
-/** The picker's Date carries the day in the phone's own zone. */
-const dayOf = (date: Date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, "0"))
-    .join("-");
 
 type FieldsProps = { form: NonNullable<DaysOffForm["form"]>; edit: DaysOffForm; today: string };
 
@@ -107,7 +102,7 @@ function Fields({ form, edit, today }: FieldsProps) {
       value={dateOf(day)}
       minimum={dateOf(first)}
       error={null}
-      onPick={(date) => onPick(dayOf(date))}
+      onPick={(date) => onPick(dayOfPick(date))}
     />
   );
   return (

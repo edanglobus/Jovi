@@ -1672,3 +1672,6 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-01 [mobile] (B993) `Image` with `require()` keeps the file's own size and ignores `aspectRatio` -> give a picture its width and height
 - 2027-01-01 [db] (B993) what a notice is about can't be read later: the job moves on and its old tech may not see it -> save it with the notice, in the change's own transaction
 - 2027-01-01 [test] (B993) a part that loads in its own file made tests fail on a slow machine -> wait for it: `vi.dynamicImportSettled()` after the page shows, or its loader in `beforeAll`
+- 2027-01-02 [mobile] (B996) Storybook dev fails on `TurboModuleRegistry` (react-native-svg with Uniwind) -> to look at a phone screen, `storybook build` the throwaway config of B352's learning and open the static files
+- 2027-01-02 [web] (B996) the built page got 400 on every new route because `apps/api/dist` was old -> `pnpm --filter @jovi/api build` before `scripts/e2e/local-stack.mjs`
+- 2027-01-02 [db] (B996) a limit shared by two contract files made an import cycle ("before initialization") -> give a shared constant its own small file

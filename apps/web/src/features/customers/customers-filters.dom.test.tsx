@@ -85,6 +85,13 @@ describe("the pills", () => {
     expect(names()).toHaveLength(1);
     expect(names()[0]).toContain("$180");
   });
+
+  it("Given a job closed with no price, then what they owe says so", async () => {
+    world.jobs = [sarahJob({ paymentMethod: null, amountCents: null })];
+    await openPage("/customers");
+    await press(pill("Not paid"));
+    expect(names()[0]).toContain("No price yet");
+  });
 });
 
 describe("Filters", () => {
@@ -120,11 +127,11 @@ describe("Filters", () => {
     await type("Paid you, From", "300");
     await type("Paid you, To", "$3,000");
     expect(asked().filters).toEqual({ paidCents: { from: 30_000, to: 300_000 } });
-    expect(button("Remove Paid you: $300 to $3,000")).toBeDefined();
+    expect(button("Remove $300 to $3,000 paid")).toBeDefined();
     await type("Paid you, To", "20");
     expect(words(body())).toContain("From is more than To");
     expect(asked().filters).toEqual({ paidCents: { from: 30_000, to: 300_000 } });
-    await press(button("Remove Paid you: $300 to $3,000"));
+    await press(button("Remove $300 to $3,000 paid"));
     await press(button("Filters"));
     expect(body().querySelector<HTMLInputElement>('[aria-label="Paid you, From"]')?.value).toBe("");
   });

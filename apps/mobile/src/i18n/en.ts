@@ -1,6 +1,7 @@
 import type { TextEntry } from "@jovi/shared";
 import {
   closeWordTexts,
+  customerFilterTexts,
   dayTexts,
   insightTexts,
   jobPageTexts,
@@ -35,6 +36,7 @@ export const en = {
   // A job's status word, the same in both apps (B481).
   ...stepTexts,
   ...closeWordTexts,
+  ...customerFilterTexts,
   ...dayTexts,
   ...jobPageTexts,
 

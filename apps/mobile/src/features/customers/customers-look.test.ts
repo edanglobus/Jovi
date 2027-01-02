@@ -29,6 +29,14 @@ describe("the list", () => {
     expect(customerLook(item({ spentCents: 0 }), ZONE, NOW).end).toBeUndefined();
   });
 
+  it.each([
+    [18_000, { top: "$180", topColor: "late" }],
+    [0, { top: "No price yet", topColor: "late" }],
+    [null, undefined],
+  ])("Given who owes is asked and they owe %s, then the end says %o (B996)", (owesCents, end) => {
+    expect(customerLook(item({ owesCents }), ZONE, NOW, true).end).toEqual(end);
+  });
+
   it("Given the time zone is not read yet, then the line has no day, never a wrong one", () => {
     expect(customerLook(item(), undefined, NOW).line).toBe("Lockout");
   });

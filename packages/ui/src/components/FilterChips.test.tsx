@@ -36,4 +36,18 @@ describe("@jovi/ui FilterChips", () => {
     expect(onPress.mock.calls).toEqual([["needs_you"]]);
     view.done();
   });
+
+  it("Given a picked chip, then it is read as what a press does, and a press gives its id (B996)", () => {
+    const onPress = vi.fn();
+    const picked = [{ id: "rekey", label: "Rekey", on: true, removeLabel: "Remove Rekey" }];
+    const view = mount(<FilterChips label="Picked" chips={picked} onPress={onPress} />);
+
+    const chip = view.all("button")[0] as HTMLElement;
+    press(chip);
+
+    expect(chip.getAttribute("aria-label")).toBe("Remove Rekey");
+    expect(chip.textContent).toBe("Rekey");
+    expect(onPress.mock.calls).toEqual([["rekey"]]);
+    view.done();
+  });
 });

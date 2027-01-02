@@ -39,10 +39,10 @@ export const lastJobWords = ({ lastJob }: CustomerListItem, timeZone: string, no
 export const paidYouText = (cents: number): string =>
   cents === 0 ? dayMoneyText(0) : moneyText(cents);
 
-/** What they owe: nothing in gray, and a job closed with no price is still not paid. */
+/** What they owe. Null: nothing. 0: a job closed with no price yet, still not paid. */
 export const owesYouCell = (cents: number | null | undefined) => ({
-  top: cents === null ? t("customers.look.noPrice") : paidYouText(cents ?? 0),
-  isOwed: cents !== 0 && cents !== undefined,
+  top: cents === 0 ? t("customers.look.noPrice") : paidYouText(cents ?? 0),
+  isOwed: cents !== null && cents !== undefined,
 });
 
 type Head = "customer" | "lastJob" | "jobs" | "paid" | "owes";

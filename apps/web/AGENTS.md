@@ -306,6 +306,8 @@ React + Vite single page app for owners (ADR 0016). Techs use the phone app. Nev
   the URL); leaving it reads `["customers"]` again. Two panels take each other's place, so focus on closing
   goes back through `useReturnFocus` (`features/ui`). Logic in `customers.ts`;
   `CustomersPanel` is the page without hooks
+  Filters (B996, new look only): rules and words in `customer-filters.ts` of `@jovi/shared`, the state in `use-customer-filters.ts`. A press on a head
+  sorts; cards have no heads, so the sort is in Filters there. Pills, search and Filters stand in `ListTools` (`features/ui`), as on Jobs
   A job's notes stand under its line as the API sends them (B650, they can hold a gate code): a refused jobs read drops every
   page, a refused `getCustomer` hides the notes until it answers again (`withoutNotes`)
   Nobody yet (B560): heads, `FirstCustomer` and outline rows, no search box; no match keeps both and adds Clear search.

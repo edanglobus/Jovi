@@ -54,8 +54,10 @@ export const customerFilterTexts = {
   "customers.filter.orMore": "{from} or more",
   "customers.filter.upTo": "Up to {to}",
   "customers.filter.nothingPaid": "Nothing yet",
-  "customers.filter.chip.jobCount": "Jobs: {range}",
-  "customers.filter.chip.paidCents": "Paid you: {range}",
+  "customers.filter.anyAmount": "Any amount",
+  "customers.filter.chip.jobCount": { one: "{range} job", other: "{range} jobs" },
+  "customers.filter.chip.paidCents": "{range} paid",
+  "customers.filter.chip.nothingPaid": "Nothing paid yet",
   "customers.filter.chip.owesCents": "Owes you: {range}",
   "customers.filter.more": "{first}, {count} more",
   "customers.filter.cityCount": { one: "1 city", other: "{count} cities" },
@@ -72,6 +74,9 @@ export const customerFilterTexts = {
   "customers.filter.keep": "Keep these filters",
   "customers.filter.keepName": "Name",
   "customers.filter.keepHint": "Like Good customers",
+  "customers.filter.nothingToPick": "Nothing to pick yet. It comes with your jobs.",
+  "customers.filter.backToAll": "Back to filters",
+  "customers.filter.clearOne": "Clear",
   "customers.filter.keepSave": "Keep",
   "customers.filter.kept": "Kept as {name}",
   "customers.filter.keepFull": "You keep 20 filters already. Use one of their names to change it.",
@@ -189,6 +194,7 @@ export function rangeText(
   t: CustomerFilterT,
 ): string {
   const word = (value: number) => numberWord(part, value);
+  if (to === undefined && from === 1 && part !== "jobCount") return t("customers.filter.anyAmount");
   if (to === undefined) return t("customers.filter.orMore", { from: word(from ?? 0) });
   if (to === 0 && part === "paidCents") return t("customers.filter.nothingPaid");
   if (!from) return t("customers.filter.upTo", { to: word(to) });
@@ -198,7 +204,7 @@ export function rangeText(
 
 /** Ready ranges of the phone, before the two fields. */
 export const READY_RANGES: Record<CustomerNumberPart, readonly NumberRange[]> = {
-  jobCount: [{ to: 1 }, { from: 2 }, { from: 5 }],
+  jobCount: [{ from: 1, to: 1 }, { from: 2 }, { from: 5 }],
   paidCents: [{ from: 50_000 }, { from: 100_000 }, { to: 0 }],
   owesCents: [{ from: 1 }, { from: 50_000 }],
 };
@@ -327,7 +333,14 @@ export function customerChips(filters: CustomerFilters, words: FilterWords): Cus
   for (const part of NUMBER_PARTS) {
     const range = filters[part];
     if (!range) continue;
-    const label = t(`customers.filter.chip.${part}`, { range: rangeText(part, range, t) });
+    const label =
+      part === "paidCents" && range.to === 0
+        ? t("customers.filter.chip.nothingPaid")
+        : t(`customers.filter.chip.${part}`, {
+            range: rangeText(part, range, t),
+            // "1 or more jobs".
+            count: range.to ?? 2,
+          });
     chips.push({ id: part, label, without: without(part) });
   }
   const eachOf = (part: CustomerPickPart) =>

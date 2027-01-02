@@ -22,3 +22,18 @@ export const Row: StoryObj = {
     </View>
   ),
 };
+
+const picked = ["Since May 1", "2 or more jobs", "$300 to $3,000 paid"].map((label) => ({
+  id: label,
+  label,
+  on: true,
+  removeLabel: `Remove ${label}`,
+}));
+
+export const Picked: StoryObj = {
+  render: () => (
+    <View style={{ paddingHorizontal: space.lg }}>
+      <FilterChips label="Picked" chips={picked} onPress={() => undefined} />
+    </View>
+  ),
+};
