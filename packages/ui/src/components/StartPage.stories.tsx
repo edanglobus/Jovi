@@ -12,6 +12,7 @@ const meta: Meta = {
 export default meta;
 
 export const Default: StoryObj = {
+  tags: ["still"],
   render: () => (
     <View style={{ height: 780 }}>
       <StartPage name="Servlex" line="Your day, sorted" />

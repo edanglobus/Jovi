@@ -440,7 +440,7 @@ Text props only, as the composites. The app can't style with classes (`styles.cs
   its Figma node, and its Figma picture is in `design/components/`
 - `pnpm storybook` to look at it; `pnpm build-storybook && pnpm test:visual` screenshots every
   story and compares it to `visual/__screenshots__` (CI job `visual`). Change a baseline only for
-  an intended visual change: `pnpm test:visual --update-snapshots=all -g "<story id>"` (without `=all` a change under
+  an intended visual change (a story that never stops moving has the tag `still`): `pnpm test:visual --update-snapshots=all -g "<story id>"` (without `=all` a change under
   the 1% limit keeps the old picture), look at the new picture, and say so in the PR. A new
   baseline made locally can fail CI on text anti-aliasing (run it with the Chromium of this Playwright version:
   `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw pnpm exec playwright install chromium-headless-shell`), else take `*-actual.png` from the failed
