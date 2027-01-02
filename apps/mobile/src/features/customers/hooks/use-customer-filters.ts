@@ -1,4 +1,4 @@
-// The filters and the sort of Customers, what there is to pick from, and the mixes the person keeps (B996).
+// The filters and the sort of Customers, what there is to pick from, and the mixes the person keeps (B1002).
 // Spec: agent-os/specs/2027-01-02-0010-customer-filters
 import {
   businessClock,

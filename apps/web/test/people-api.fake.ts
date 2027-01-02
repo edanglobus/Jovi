@@ -72,7 +72,7 @@ export const world = {
   balances: {} as Record<string, ListedBalance[]>,
   /** Every business's days off (B624); the tests keep them in business A. */
   timeOff: [] as TimeOff[],
-  /** The mixes of filters the person keeps on Customers (B996). */
+  /** The mixes of filters the person keeps on Customers (B1002). */
   kept: [] as SavedCustomerFilter[],
   /** Routes that fail now, with their code. */
   fails: {} as Record<string, string>,

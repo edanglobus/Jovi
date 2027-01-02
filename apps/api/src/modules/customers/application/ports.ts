@@ -68,7 +68,7 @@ export type SaveFiltersAnswer =
   | { outcome: "ok"; savedFilter: SavedCustomerFilter }
   | { outcome: "not_found" | "too_many" };
 
-/** What the Filters of the list offer, and the mixes a person keeps (B996). All run as the caller. */
+/** What the Filters of the list offer, and the mixes a person keeps (B1002). All run as the caller. */
 export interface CustomerFiltersRepo {
   /** customers.filter_choices; null: every business where the caller sees customers. */
   choices(userId: string, businessId: string | null): Promise<CustomerFilterChoices>;

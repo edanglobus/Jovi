@@ -33,7 +33,7 @@ describe("the list", () => {
     [18_000, { top: "$180", topColor: "late" }],
     [0, { top: "No price yet", topColor: "late" }],
     [null, undefined],
-  ])("Given who owes is asked and they owe %s, then the end says %o (B996)", (owesCents, end) => {
+  ])("Given who owes is asked and they owe %s, then the end says %o (B1002)", (owesCents, end) => {
     expect(customerLook(item({ owesCents }), ZONE, NOW, true).end).toEqual(end);
   });
 

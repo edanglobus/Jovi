@@ -1,4 +1,4 @@
-// What narrows and orders the customers list, and the mixes a person keeps (B996).
+// What narrows and orders the customers list, and the mixes a person keeps (B1002).
 // Spec: agent-os/specs/2027-01-02-0010-customer-filters
 import { z } from "zod";
 import { defineRoute } from "./route";

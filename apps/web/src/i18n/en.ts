@@ -359,7 +359,7 @@ export const en = {
 
   // The owner's day in the new look, the same in both apps (B904).
   ...closeWordTexts,
-  // The filters of Customers, the same in both apps (B996).
+  // The filters of Customers, the same in both apps (B1002).
   ...customerFilterTexts,
   ...dayTexts,
   ...jobPageTexts,

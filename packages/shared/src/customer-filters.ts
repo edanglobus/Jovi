@@ -1,4 +1,4 @@
-// The filters of the customers list, as both apps hold and say them (B996). The API finds and counts.
+// The filters of the customers list, as both apps hold and say them (B1002). The API finds and counts.
 // Spec: agent-os/specs/2027-01-02-0010-customer-filters
 import { DEFAULT_LOCALE } from "./constants/locales";
 import {

@@ -1,4 +1,4 @@
-# Filters on Customers (B996)
+# Filters on Customers (B1002)
 
 Edan, 2027-01-01: "can you add also filter inside the customer page?", then "Do the filter more flexible". He approved
 the After pictures on 2027-01-02: `design/v4/servlex-look/customer-filters/`.

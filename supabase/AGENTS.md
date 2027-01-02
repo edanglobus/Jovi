@@ -258,7 +258,7 @@
   `tests/business_isolation.sql`
 - Its quote and notes (B580): `quoted_price_cents` of an open job needs `job.view_all` in its business; `notes`
   also needs `customer.view`, and comes only when one `customer` is asked (it can hold a gate code). A tech gets neither
-- The customers list (B996): `customers.list` finds, sorts and pages, and `customers.filtered_ids` applies the filters. `customers.search` only
+- The customers list (B1002): `customers.list` finds, sorts and pages, and `customers.filtered_ids` applies the filters. `customers.search` only
   calls it for an API of the release before: drop it in a later migration. Kept mixes of Jobs and Customers share
   `jobs.saved_filters`, apart by `page`
 - The customers list by last job (B580): `customers.list` reads the door

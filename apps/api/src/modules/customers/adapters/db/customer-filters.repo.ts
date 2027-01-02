@@ -1,4 +1,4 @@
-// Postgres side of CustomerFiltersRepo (B996, migration 20270106000000): customers.filter_choices,
+// Postgres side of CustomerFiltersRepo (B1002, migration 20270106000000): customers.filter_choices,
 // customers.list_saved_filters and customers.save_filters.
 import { customerFiltersSchema, customerOrders, type SavedCustomerFilter } from "@jovi/shared";
 import { z } from "zod";

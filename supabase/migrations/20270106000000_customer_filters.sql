@@ -1,4 +1,4 @@
--- B996: filters, orders and kept mixes on the Customers list. Spec: agent-os/specs/2027-01-02-0010-customer-filters
+-- B1002: filters, orders and kept mixes on the Customers list. Spec: agent-os/specs/2027-01-02-0010-customer-filters
 
 -- What jobs say of customers, asked by the customers module. Granted to no one. ------------------
 

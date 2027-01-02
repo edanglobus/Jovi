@@ -1,4 +1,4 @@
-// Filters of Customers (B996, design/v4/servlex-look/customer-filters): each line says what is picked and opens its own
+// Filters of Customers (B1002, design/v4/servlex-look/customer-filters): each line says what is picked and opens its own
 // choices in the same sheet. The list behind changes at every press; the button says how many fit.
 import {
   type CustomerFilterPart,

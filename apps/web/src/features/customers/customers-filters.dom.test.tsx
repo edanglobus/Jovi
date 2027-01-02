@@ -1,4 +1,4 @@
-// Filters of Customers in the new look (B996): the whole page in the shell; the API is a fake
+// Filters of Customers in the new look (B1002): the whole page in the shell; the API is a fake
 // (test/people-api.fake.ts). 2:10 PM on Tuesday 2026-12-22 in Chicago.
 // Spec: agent-os/specs/2027-01-02-0010-customer-filters
 import { act } from "react";

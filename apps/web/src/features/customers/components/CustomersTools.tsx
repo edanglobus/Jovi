@@ -1,4 +1,4 @@
-// The top of Customers in the new look (B996): the pills, the search and Filters, as on Jobs, and a chip for
+// The top of Customers in the new look (B1002): the pills, the search and Filters, as on Jobs, and a chip for
 // each pick the pills don't say.
 import {
   type CustomerSearchPage,

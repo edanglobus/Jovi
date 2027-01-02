@@ -59,7 +59,7 @@ Where a screen is in two sections, the later one in this list wins:
 | `37-account-and-details-web.webp`       | Getting in on the web, first day, loading, no connection                            |
 
 Approved later: `sources-tips-places/` (2027-01-01) has job sources, tips, customer places and codes, with its own rules.
-`customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B996).
+`customer-filters/` (2027-01-02) has the filters and the sort of Customers, web and phone (B1002).
 
 ## Rules
 

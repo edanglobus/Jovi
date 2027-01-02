@@ -1,11 +1,11 @@
--- B996 acceptance: filters, orders, choices and kept mixes of the Customers list.
+-- B1002 acceptance: filters, orders, choices and kept mixes of the Customers list.
 -- Spec: agent-os/specs/2027-01-02-0010-customer-filters
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(31);
 
 create function pg_temp.id(name text) returns uuid language sql immutable as
-  $$ select md5('b996 ' || name)::uuid $$;
+  $$ select md5('b1002 ' || name)::uuid $$;
 
 -- Key Pro: Olive owns it, Dana and Mike are techs, Sam sees customers only, Tia nothing. Bob owns Bob Locks.
 insert into auth.users (id, phone, phone_confirmed_at)

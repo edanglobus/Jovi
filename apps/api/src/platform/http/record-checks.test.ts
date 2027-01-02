@@ -175,7 +175,7 @@ describe("the routes of the API", () => {
       "listAdminChanges",
       "listAdminFeatures",
       "listAdminPlans",
-      // What the Customers filters offer (B996): every business where the caller sees customers, as the list.
+      // What the Customers filters offer (B1002): every business where the caller sees customers, as the list.
       "listCustomerFilterChoices",
       // The caller's own businesses for the New job picker (B80): live memberships only.
       "listMyBusinesses",

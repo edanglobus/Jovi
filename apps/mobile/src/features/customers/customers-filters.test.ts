@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996): the pills, the sheet of filters and the chips.
+// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B1002): the pills, the sheet of filters and the chips.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leave, open, type Page, seen, settle, start } from "../../../test/screen.fake";
 import ListRoute from "../../app/customers/index";

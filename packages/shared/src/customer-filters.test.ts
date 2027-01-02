@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996): what both apps hold and say.
+// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B1002): what both apps hold and say.
 import { describe, expect, it } from "vitest";
 import type { CustomerFilters } from "./contract/customer-filters";
 import {

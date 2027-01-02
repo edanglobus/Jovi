@@ -1,4 +1,4 @@
-// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996): input, rights and answers of the routes. Who fits
+// Spec: agent-os/specs/2027-01-02-0010-customer-filters (B1002): input, rights and answers of the routes. Who fits
 // which filter is the database's (supabase/tests/customer_filters.sql).
 import type { ApiError, CustomerSearchPage } from "@jovi/shared";
 import { describe, expect, it } from "vitest";

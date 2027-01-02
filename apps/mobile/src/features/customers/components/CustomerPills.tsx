@@ -1,4 +1,4 @@
-// Under the search of Customers (B996): All, Coming up, Not paid and Filters, then a chip for each other pick.
+// Under the search of Customers (B1002): All, Coming up, Not paid and Filters, then a chip for each other pick.
 import {
   type CustomerPill,
   customerChips,

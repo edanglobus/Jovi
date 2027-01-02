@@ -159,7 +159,7 @@ export const customerListItemSchema = z.object({
     .int()
     .min(0)
     .describe("What the customer paid for done jobs in this business, tax too"),
-  // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996). Optional: an older API leaves it out.
+  // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B1002). Optional: an older API leaves it out.
   owesCents: z
     .int()
     .min(0)
@@ -203,7 +203,7 @@ export const searchCustomers = defineRoute({
       .describe(
         "last_job: by the start of lastJob, latest first; a customer without one stands at when they were saved. jobs, paid and owes: the most first. Left out: the last saved first. Keep order and filters the same for every page of a list",
       ),
-    // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B996)
+    // Spec: agent-os/specs/2027-01-02-0010-customer-filters (B1002)
     filters: customerFiltersSchema.optional(),
   }),
   response: {

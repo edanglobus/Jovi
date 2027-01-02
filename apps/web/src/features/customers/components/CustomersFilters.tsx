@@ -1,4 +1,4 @@
-// Filters of Customers in the new look (B996, design/v4/servlex-look/customer-filters): everything can be mixed, and
+// Filters of Customers in the new look (B1002, design/v4/servlex-look/customer-filters): everything can be mixed, and
 // every press changes the list behind; the button says how many customers fit.
 import {
   type CustomerFilters,

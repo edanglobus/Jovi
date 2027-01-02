@@ -37,7 +37,7 @@ describe("@jovi/ui FilterChips", () => {
     view.done();
   });
 
-  it("Given a picked chip, then it is read as what a press does, and a press gives its id (B996)", () => {
+  it("Given a picked chip, then it is read as what a press does, and a press gives its id (B1002)", () => {
     const onPress = vi.fn();
     const picked = [{ id: "rekey", label: "Rekey", on: true, removeLabel: "Remove Rekey" }];
     const view = mount(<FilterChips label="Picked" chips={picked} onPress={onPress} />);

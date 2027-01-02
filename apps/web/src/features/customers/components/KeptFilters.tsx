@@ -1,4 +1,4 @@
-// The mixes a person keeps (B996): one press brings one back, and a name keeps what is picked now.
+// The mixes a person keeps (B1002): one press brings one back, and a name keeps what is picked now.
 import { type CustomerMix, isSameMix, type SavedCustomerFilter } from "@jovi/shared";
 import { Button, FilterPills, Input } from "@jovi/ui/web";
 import { useState } from "react";
