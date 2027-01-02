@@ -308,25 +308,25 @@ const PRIVATE = /Grace|Kim|Cedar|Dallas|Gate code|fieldword|185/;
 const YOURS = "It's yours, Rosa";
 
 describe("open", () => {
-  it("Given a live link, when it opens, then it shows job type, area, time, length and share, and no customer, address, notes or price", async () => {
+  it("Given a live link, when it opens, then it shows job type, area, time and share, and no length nobody set, customer, address, notes or price", async () => {
     const { typeName, link } = await offered();
 
     const { status, html, shown } = await browser().open(link);
 
     expect(status).toBe(200);
-    for (const words of [
-      "Lone Star Locks",
-      "Hi Rosa,",
-      typeName,
-      "Austin, 78702",
-      "Now",
-      "about ",
-      "45%",
-    ]) {
+    for (const words of ["Lone Star Locks", "Hi Rosa,", typeName, "Austin, 78702", "Now", "45%"]) {
       expect(shown).toContain(words);
     }
+    expect(shown).not.toContain("about ");
     // The secret token is random and can hold a short number.
     expect(html.replaceAll(link.token, "")).not.toMatch(PRIVATE);
+  });
+
+  it("Given a length somebody set, when the link opens, then it says it (B1024)", async () => {
+    const { jobId, link } = await offered();
+    await db.admin`update jobs.jobs set duration_minutes = 200 where id = ${jobId}`;
+
+    expect((await browser().open(link)).shown).toContain("about 3 hr 20 min");
   });
 
   it("Given an address typed by hand, when the link opens, then no area shows, only that the address comes after Accept", async () => {
