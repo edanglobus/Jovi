@@ -1015,6 +1015,7 @@ describe("Jobs in the new look: the other states", () => {
     expect(document.querySelector(".jobs-days")).toBeNull();
     expect(document.querySelector("table")).not.toBeNull();
     expect(shown()).toContain("What needs you first, then day by day.");
+    expect(document.querySelector('[aria-label^="What to do with"]')).toBeNull();
   });
 });
 
@@ -1033,6 +1034,7 @@ describe("Jobs in a phone's window", () => {
 
     expect(words(lineOf("Kevin Brooks"))).toMatch(/^Kevin Brooks.*M.*Assign/);
     expect(words(lineOf("Omar Haddad"))).toMatch(/^Omar Haddad.*Dani.*5:15 PM/);
+    expect(document.querySelector('[aria-label^="What to do with"]')).toBeNull();
   });
 
   it("Given Assign or the row is pressed, then who can go opens, or the job", async () => {

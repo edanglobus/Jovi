@@ -1689,3 +1689,4 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-02 [web] (B1018) `vite build` failed though the types and tests passed: words of `en.ts` used only by `@jovi/shared` are unused to the build -> a shared file that names words goes in the list of `apps/web/scripts/words-where-used.ts`; build the web once before the PR
 - 2027-01-02 [ui] (B1013) "I'll take it" was last in the test and second in the app: the test's data had it last by luck -> a test of an order gives the rows in another order
 - 2027-01-02 [ui] (B1023) a wait for a typing pause shows nothing to who types fast, and throws late answers away -> for a list while typing: ask at once, then at a pace, and show older rows until newer ones come
+- 2027-01-02 [web] (B1027) The Jobs list beside an open job is only about 415 px wide in a 1200 px window, so a part shown from `@min-[480px]` is gone there -> look at a list in 1200, 1280 and 1440 with a job open, and on a tablet

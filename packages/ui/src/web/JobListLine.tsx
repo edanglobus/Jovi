@@ -116,7 +116,12 @@ export function JobListLine({
       <span className="order-1 min-w-0 @min-[480px]:col-start-4 @min-[840px]:order-none @min-[840px]:col-start-auto">
         {step}
       </span>
-      <span className="order-3 text-end @min-[480px]:order-4 @min-[480px]:col-start-4 @min-[840px]:col-start-auto whitespace-nowrap @min-[840px]:pe-2 tabular-nums @min-[840px]:order-none">
+      <span
+        className={cn(
+          "order-3 col-start-3 row-start-2 text-end whitespace-nowrap tabular-nums @min-[480px]:order-4 @min-[480px]:col-start-4 @min-[480px]:row-start-auto @min-[480px]:pe-0 @min-[840px]:order-none @min-[840px]:col-start-auto @min-[840px]:pe-2",
+          menu && "pe-9",
+        )}
+      >
         {price}
       </span>
       <span
@@ -129,7 +134,8 @@ export function JobListLine({
       </span>
       <span
         data-more=""
-        className="hidden @min-[480px]:col-start-5 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[480px]:flex @min-[840px]:col-start-auto @min-[840px]:row-auto"
+        // A narrow list has no room for one more column: there the dots stand after the price.
+        className="col-start-3 row-start-2 -my-1.5 flex justify-self-end @min-[480px]:col-start-5 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[480px]:my-0 @min-[840px]:col-start-auto @min-[840px]:row-auto"
       >
         {menu}
       </span>
