@@ -1217,7 +1217,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "jobs.panel.customer": "Customer",
   "jobs.panel.openCustomer": "Open {name}",
   "jobs.panel.openNoName": "Open customer",
-  "jobs.panel.foundYouOn": "Found you on",
+  "jobs.panel.foundYouOn": "Came from",
   "jobs.panel.notes": "Description",
   "jobs.panel.history": "History",
   // The customer got no message that somebody is on the way (B686).
