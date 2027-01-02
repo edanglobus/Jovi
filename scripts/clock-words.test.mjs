@@ -1,7 +1,7 @@
 // An app that words a time itself keeps AM/PM after a person picked 24-hour (B1040): five places did.
 // Spec: agent-os/specs/2027-01-02-1000-clock-choice
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -21,4 +21,14 @@ test("Given the code of the web and the phone, then no file words a clock itself
 
   assert.ok(files.length > 500);
   assert.deepEqual(own, []);
+});
+
+test("Given the API, then it never picks a clock: one person's choice would change every customer's email", () => {
+  const found = spawnSync("git", ["grep", "-l", "createClockStore", "--", "apps/api"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+
+  // 1: git grep found nothing.
+  assert.equal(found.status, 1, found.stdout);
 });
