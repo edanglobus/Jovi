@@ -915,8 +915,8 @@ Edan, 2027-01-02: in the next release, the fee is split like the rest. Pictures 
 | B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | done   | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
 | B1012 | The receipt page doesn't say who did the job                                                                     | F6              | B1007 | done   | Edan, Jan 2                                                |
 | B1022 | Backgrounds in Appearance in two groups, Regular and Special, the same on phone and web                          | UI, Web, Mobile | B780  | done   | agent-os/specs/2027-01-02-0745-background-groups           |
-| B1024 | A job's length is said only when somebody set one: phone, web and the page of an outside tech                    | F3, Web, Mobile | B143  | done    | agent-os/specs/2027-01-02-0805-length-only-when-set        |
-| B1025 | One nicer button, a thin line with a pencil and the word, for Change, Edit and Add beside a row, phone and web   | UI, Web, Mobile | B780  | done    | agent-os/specs/2027-01-02-0810-row-button                  |
+| B1024 | A job's length is said only when somebody set one: phone, web and the page of an outside tech                    | F3, Web, Mobile | B143  | done   | agent-os/specs/2027-01-02-0805-length-only-when-set        |
+| B1025 | One nicer button, a thin line with a pencil and the word, for Change, Edit and Add beside a row, phone and web   | UI, Web, Mobile | B780  | done   | agent-os/specs/2027-01-02-0810-row-button                  |
 
 ## Job sources, tips, customer places and codes (B981 to B990)
 
