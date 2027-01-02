@@ -46,7 +46,6 @@ const text = {
   paid: (method: PaymentMethod, at: string) => `${text.method[method]}, ${at}`,
   tax: (rate: string) => `Tax ${rate}`,
   total: "Total paid",
-  doneBy: "Done by",
   address: "Address",
   notRight: "Something not right?",
   callUs: "Call us, we'll fix it",
@@ -113,7 +112,6 @@ function rowsHtml(facts: Found) {
     row(escapeHtml(facts.title), formatMoney(amountCents)),
     // Without tax the total would say the number above once more.
     ...(taxCents === 0 ? [] : taxed),
-    factRow(text.doneBy, shortName(facts.techName)),
     factRow(text.address, facts.address),
   ].join("");
 }
