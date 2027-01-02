@@ -9,6 +9,7 @@ import {
   formatTime,
   freeToOffer,
   isFreeTech,
+  saidLength,
   soonestFirst,
   waitsForTech,
   whenFree,
@@ -128,11 +129,12 @@ function subtitleOf(data: WhoRead, now: Date): string {
   const words = {
     job: job.jobType.name,
     when: whenText(data, now),
-    length: shortLength(free.minutes),
   };
-  return customer
+  const line = customer
     ? t("whoTakesIt.subtitleNamed", { ...words, customer })
     : t("whoTakesIt.subtitle", words);
+  const said = saidLength(job.durationMinutes, job.jobType.durationMinutes);
+  return said === null ? line : t("whoTakesIt.subtitleLength", { line, length: shortLength(said) });
 }
 
 function timeWords(tech: FreeTech, { free, job }: WhoRead, now: Date): string {
@@ -345,13 +347,14 @@ function giveWords(data: WhoRead, offer: ListView["offer"], now: Date) {
   const street = job.customer?.address.split(",")[0];
   const only = offer?.techIds.length === 1 ? offer.techIds[0] : undefined;
   const asked = free.techs.find(({ id }) => id === only)?.name;
+  const said = saidLength(job.durationMinutes, job.jobType.durationMinutes);
   return {
     title: name ? t("whoTakesIt.who", { name }) : t("whoTakesIt.whoJob"),
     subtitle: [
       job.jobType.name,
       street,
       whenText(data, now),
-      t("whoTakesIt.about", { length: shortLength(free.minutes) }),
+      said === null ? null : t("whoTakesIt.about", { length: shortLength(said) }),
     ]
       .filter(Boolean)
       .join(", "),
@@ -388,8 +391,6 @@ function listView(data: WhoRead, input: ViewInput): ListView {
           techName: send.overlap.name,
           busyJobIds: [],
           calendar: undefined,
-          scheduledAt: data.free.start,
-          durationMinutes: data.free.minutes,
         })
       : null,
   };

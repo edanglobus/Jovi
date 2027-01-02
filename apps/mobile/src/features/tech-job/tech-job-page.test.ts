@@ -176,7 +176,7 @@ describe("the tech's page", () => {
       ["Job", "Lockout"],
       ["Price told", "$160"],
       ["Customer", "Lucy Hale"],
-      ["Time", "Today, 5:15 PM, about 1 hour"],
+      ["Time", "Today, 5:15 PM"],
       ["Address", "14 Park Row, Springfield, NJ 07081"],
       ["Phone", expect.any(String)],
     ]);

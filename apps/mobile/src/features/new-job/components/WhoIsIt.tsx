@@ -1,7 +1,7 @@
 // Who the job is for in the new look: phone, name and address as fields of their own, in any order (B998), with the
 // customers who fit under them, then a card with what the business knows of the one who is picked.
 import { isTooShortToAsk } from "@jovi/shared";
-import { ChoiceChips, FormNote, GroupCard, ListRow, space, TextLink } from "@jovi/ui";
+import { ChoiceChips, FormNote, GroupCard, ListRow, RowButton, space } from "@jovi/ui";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -201,12 +201,12 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
           line={[draft.phone, isField ? "" : draft.street, past].filter(Boolean).join("\n")}
           end={
             // First the address, as the customer is mostly the right one; then somebody else.
-            <TextLink
+            <RowButton
               {...(!isField && { "aria-label": t("newJob.find.changeAddress") })}
               onPress={isField ? onChange : () => setChanging(true)}
             >
               {t(isField ? "newJob.find.someoneElse" : "newJob.change")}
-            </TextLink>
+            </RowButton>
           }
         />
       </GroupCard>

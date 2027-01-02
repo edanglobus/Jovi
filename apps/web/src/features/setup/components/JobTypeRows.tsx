@@ -1,6 +1,6 @@
 // The ticked list of setup step 3 (B322, design v4/onboarding/web-setup-3-jobs-and-prices).
 import type { JobTypeLineCode } from "@jovi/shared";
-import { Checkbox, Input, TextLink } from "@jovi/ui/web";
+import { Checkbox, Input, RowButton, TextLink } from "@jovi/ui/web";
 import { useEffect, useId, useState } from "react";
 import { type TextKey, t } from "../../../i18n";
 import { useIsNewLook } from "../../new-look";
@@ -57,14 +57,15 @@ function PriceCell(props: { row: JobTypeRow; state: Rows; name: string }) {
   if (hasPrice && !isOpen) setOpen(true);
   if (!isNewLook || isOpen || state.lines[row.key]?.price) return <Prices {...props} />;
   return (
-    <TextLink
+    <RowButton
+      icon="plus"
       className="setup-add-price"
       aria-label={t("setUpJobTypes.addPriceOf", { name })}
       disabled={state.busy}
       onClick={() => setOpen(true)}
     >
       {t("setUpJobTypes.addPrice")}
-    </TextLink>
+    </RowButton>
   );
 }
 

@@ -191,7 +191,7 @@ async function pressNotice() {
 /** The title of the open job's panel; null when none is open. */
 const title = () => (dialog() ? words(dialog()?.querySelector("h2")) : null);
 /** The line under the panel's title. */
-const facts = () => lines(dialog()).find((line) => line.includes("about 1 hr")) ?? "";
+const facts = () => lines(dialog()).find((line) => line.includes("Today, 3:15 PM, ")) ?? "";
 /** Where the panel's links into the app go. */
 const panelLinks = (start: string) =>
   [...(dialog()?.querySelectorAll("a") ?? [])]

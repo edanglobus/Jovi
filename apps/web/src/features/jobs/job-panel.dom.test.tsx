@@ -118,7 +118,7 @@ describe("the job beside the list", () => {
     expect(document.activeElement).toBe(openButton(rowOf("Linda Park")));
   });
 
-  it("Given a job, then the head shows the status, number, customer, job type, time, length and tech; an urgent job has its mark", async () => {
+  it("Given a job, then the head shows the status, number, customer, job type, time and tech; an urgent job has its mark", async () => {
     const plain = await openJob(linda());
     const head = panelText();
     const heading = title();
@@ -130,11 +130,11 @@ describe("the job beside the list", () => {
       numberOf(plain),
       "Smart lock install",
       "Today, 1:30 PM",
-      "about 1 h",
       "Carlos Mendez",
     ]) {
       expect(head).toContain(part);
     }
+    expect(head).not.toContain("about");
     expect(head).not.toContain("Urgent");
     expect(panelText()).toContain("Urgent");
   });

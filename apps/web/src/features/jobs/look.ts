@@ -86,11 +86,12 @@ export function leadFacts(
   const start = jobWhenText(job.scheduledAt ?? job.createdAt, { timeZone, now }, t);
   const asked = job.status === "offered" ? offeredNames(job.openOffers) : null;
   const tax = taxFact(job);
+  const about = isJobOpen(job.status) ? aboutLength(job) : null;
   return [
     { label: t("jobPage.job"), value: jobTitle(job) },
     {
       label: t("jobPage.time"),
-      value: isJobOpen(job.status) ? `${start}, ${aboutLength(job.durationMinutes)}` : start,
+      value: about === null ? start : `${start}, ${about}`,
     },
     ...(techId === null
       ? []

@@ -145,7 +145,6 @@ export const en = {
   "receipt.customer": "Kim R., 12 Oak Street",
   "receipt.total": "Total paid",
   "receipt.method": "Paid by card",
-  "receipt.tech": "Done by Dana",
 
   // Business setup step 4 (B472): techs or alone, and the tech share. The share's own words are
   // Settings' (settings.share.*).
@@ -597,11 +596,10 @@ export const en = {
   "calendar.assign.customer": "Customer",
   "calendar.assign.quoted": "{price} quoted",
   "calendar.assign.offeredTo": "offered to {count}",
-  "calendar.assign.whenLine": "{day}, {range}, about {length}",
+  "calendar.assign.whenLine": "{day}, {range}",
   "calendar.assign.today": "Today",
   "calendar.assign.tomorrow": "Tomorrow",
   "calendar.assign.range": "{from}–{to}",
-  "calendar.assign.hours": { one: "{count} hour", other: "{count} hours" },
   "calendar.assign.minutes": "{minutes} min",
   "calendar.assign.hoursMinutes": "{hours} hr {minutes} min",
   "calendar.assign.assignTitle": "Assign to",
@@ -631,10 +629,8 @@ export const en = {
   "calendar.assign.preview": "{name}, {time}, preview",
   "calendar.assign.overlapsPreview": "{name}, {time}, overlaps",
   "calendar.assign.busyTitle": "{name} is busy then",
-  "calendar.assign.busyBody":
-    "{name} has {job} {range}. This job is {jobRange}, so they overlap by {minutes} min.",
-  "calendar.assign.busyBodyTime":
-    "{name} has a job {range}. This job is {jobRange}, so they overlap by {minutes} min.",
+  "calendar.assign.busyBody": "{name} has {job} {range}.",
+  "calendar.assign.busyBodyTime": "{name} has a job {range}.",
   "calendar.assign.busyShort": "{name} has another job then.",
   "calendar.assign.freeAt": "Free at {time}",
   "calendar.assign.pickAnother": "Pick another tech",
@@ -2626,6 +2622,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "newJob.techShare": "Tech share {percent}% (business default)",
   // Length (B272), same words as the phone's chips (apps/mobile newJob.length.*).
   "newJob.length.title": "Length",
+  "newJob.length.hint": "For the calendar. The job says it only when you change it.",
   "newJob.length.chipHours": "{hours} h",
   "newJob.length.chipHoursMinutes": "{hours} h {minutes} min",
   "newJob.length.chipMinutes": "{minutes} min",

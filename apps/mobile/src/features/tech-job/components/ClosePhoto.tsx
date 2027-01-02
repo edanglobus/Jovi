@@ -1,6 +1,6 @@
 // Close the job, the photo row (B67, B353): Add, or what is added with Change; a press on the row then
 // shows it. The words come from ../close-photo.ts.
-import { ListRow, TextLink } from "@jovi/ui";
+import { ListRow, RowButton } from "@jovi/ui";
 import { useState } from "react";
 import { errorMessage, t } from "../../../i18n";
 import { type ClosePhotoState, photoLine, sheetRows, showOfflineNote } from "../close-photo";
@@ -26,13 +26,14 @@ export function PhotoRow({ page }: { page: ClosePage }) {
         // A close took it into the action list: it can no longer change.
         {...(!photo.listed && {
           end: (
-            <TextLink
+            <RowButton
+              icon={isAdded ? "pencil" : "plus"}
               aria-label={`${word}: ${t("close.photo.title")}`}
               disabled={sending || state.kind === "working"}
               onPress={() => setSheetOpen(true)}
             >
               {word}
-            </TextLink>
+            </RowButton>
           ),
         })}
       />

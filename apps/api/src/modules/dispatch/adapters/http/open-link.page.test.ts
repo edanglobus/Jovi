@@ -148,7 +148,7 @@ describe("open link page: the form", () => {
       "512-555-0100",
       "Open job, who can take it?",
       "Car key",
-      "Today, 3:00 PM · about 1 hr",
+      "Today, 3:00 PM",
       "Austin, 78702",
       "Full address if you get the job",
       "You keep 50%",

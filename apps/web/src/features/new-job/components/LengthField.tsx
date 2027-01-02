@@ -28,6 +28,7 @@ export function LengthField({
       <Select
         name="length"
         label={label}
+        hint={t("newJob.length.hint")}
         options={[
           // While Other is open its own minutes are in the box, not in the list.
           ...lengthOptions(isOther ? 0 : minutes).map((one) => ({

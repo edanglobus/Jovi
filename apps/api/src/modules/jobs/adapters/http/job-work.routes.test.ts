@@ -64,6 +64,7 @@ function setup(email: string | null = null) {
               customer: { name: "Carla", phone: "+15551112222", email },
             }
           : { outcome: "not_found" },
+      usual: 30,
     },
   ]);
   const app = createApp({
@@ -94,7 +95,7 @@ describe("GET /v1/jobs/{jobId}/work", () => {
       job: expect.objectContaining({ id: JOB, status: "on_the_way", address: "1 Main St" }),
       nextTimeNote: null,
       stepTimes: [],
-      jobType: { name: "Car lockout", icon: "car" },
+      jobType: { name: "Car lockout", icon: "car", durationMinutes: 30 },
       customFieldList,
       isOwnNote: true,
       customerNotTold: true,
