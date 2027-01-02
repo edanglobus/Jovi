@@ -626,6 +626,7 @@ export const en = {
   "newJob.overlap.self.title": "You're busy then",
   "newJob.overlap.self.short": "You have another job then.",
   "newJob.overlap.self.anyway": "Take it anyway",
+  "newJob.overlap.self.notNow": "Not now",
   "newJob.offers.noTechs": "The job was created, but no tech is available to take it now.",
   "newJob.offers.offline":
     "The job was created, but we can't tell if the offers went out: no connection.",

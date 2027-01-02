@@ -35,7 +35,7 @@ month, the range of a job type, the Invoice page with no invoice and the height 
 - [x] Given a job nobody has, then its button says "Take it" and no "no tech yet" shows
 - [x] Given Calendar, then it says "Not taken" in place of "No tech", web and phone
 - [x] Given a team, then nothing changes
-- [x] Given the person takes a job while they have another, then it says "You're busy then" and "Take it anyway", never their own name; who works alone gets "Not now" in place of "Pick another tech" on the web
+- [x] Given the person takes a job while they have another, then it says "You're busy then" and "Take it anyway", never their own name; who works alone gets "Not now" in place of "Pick another tech"
 - [x] Given who works alone, then the sheet has no words about offers and techs, and a free day says "You have no jobs."
 
 ## B1018 An owner who works alone: Money, web and phone (65, 66)

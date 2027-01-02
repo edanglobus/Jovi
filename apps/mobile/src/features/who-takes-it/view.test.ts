@@ -467,7 +467,11 @@ describe("the sheet in the new look", () => {
     const view = give(free(me), { send: { ...idle, overlap } });
 
     expect(view).toMatchObject({ note: "", noOffer: null, offer: null });
-    expect(view.overlap).toMatchObject({ title: "You're busy then", anyway: "Take it anyway" });
+    expect(view.overlap).toMatchObject({
+      title: "You're busy then",
+      pickAnother: "Not now",
+      anyway: "Take it anyway",
+    });
     expect(give(free(daniBusy)).noOffer).not.toBeNull();
   });
 

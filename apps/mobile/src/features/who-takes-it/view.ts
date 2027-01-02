@@ -364,14 +364,16 @@ function giveWords(data: WhoRead, offer: ListView["offer"], now: Date) {
   };
 }
 
-const overlapOf = ({ overlap }: SendState, selfId: string | null) =>
-  overlap &&
-  overlapDialog({
+function overlapOf({ overlap }: SendState, selfId: string | null, isAlone: boolean) {
+  if (!overlap) return null;
+  const words = overlapDialog({
     techName: overlap.name,
     self: overlap.id === selfId,
     busyJobIds: [],
     calendar: undefined,
   });
+  return isAlone ? { ...words, pickAnother: t("newJob.overlap.self.notNow") } : words;
+}
 
 function listView(data: WhoRead, input: ViewInput): ListView {
   const { send, selfId, now, isInPage, isNewLook } = input;
@@ -379,7 +381,7 @@ function listView(data: WhoRead, input: ViewInput): ListView {
   const offer = move ? null : offerOf(data, send, selfId);
   const rows = rowsOf(data, send, now, selfId);
   const isGive = isNewLook && !move;
-  const isAlone = isGive && data.free.techs.every(({ id }) => id === selfId);
+  const isAlone = isGive === true && data.free.techs.every(({ id }) => id === selfId);
   return {
     kind: "list",
     title: t(move ? "whoTakesIt.changeTitle" : "whoTakesIt.title"),
@@ -398,7 +400,7 @@ function listView(data: WhoRead, input: ViewInput): ListView {
           action: send.failed === NO_ANSWER ? t("whoTakesIt.tryAgain") : null,
         }
       : null,
-    overlap: overlapOf(send, selfId),
+    overlap: overlapOf(send, selfId, isAlone),
   };
 }
 
