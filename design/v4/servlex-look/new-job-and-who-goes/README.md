@@ -13,5 +13,4 @@ Approved by Edan on a page to tap, 2027-01-02 09:43 UTC. They add to the look in
 | `3-phone-several-and-safe.webp`       | Several asked at once, waiting, a missing digit, Cancel. From the same page to tap |
 | `4-web.webp`                          | The same on the web, with the calendar of the team beside it                       |
 
-The other screens of passing a job (connecting two businesses, the split, closing, money) are in the same Figma section and wait
-for approval. Don't build from them yet.
+Connecting two businesses, the split, closing and settling up are in `../pass-to-business`.

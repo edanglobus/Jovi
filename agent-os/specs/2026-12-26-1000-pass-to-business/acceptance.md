@@ -5,10 +5,9 @@
 - [ ] Given two businesses that are not connected, when one sends the other a job, then 404 and nothing tells that the other exists
 - [ ] Given an invite, when the other side accepts it, then both see each other as connected, with the usual split
 - [ ] Given an invite that was declined, ended or used, when it is accepted, then it is refused
-- [ ] Given a caller without `team.manage`, when they invite, accept or end, then 403
+- [ ] Given a caller without `business.manage`, when they invite, accept or end, then 403
 - [ ] Given either side ends it, when a job is sent, then it is refused, and open jobs and the balance stay
 - [ ] Given a split changed for one job, when the next job is sent, then it has the usual split
-- [ ] Given a service fee on a passed job, when it is closed, then it is split like the rest
 
 ## The first time (before 2027-01-02; the way in is now Connecting first)
 
@@ -53,6 +52,7 @@
 
 ## Money
 
+- [ ] Given a service fee (B1008) on a passed job, when it is closed, then it is split like the rest (B723)
 - [ ] Given $200.00 cash with the tech, $20.00 of the tech's parts, share 50% and tech 35%, when it is closed, then the receiver owes $90.00, the tech owes $117.00 and the receiver keeps $27.00
 - [ ] Given the same with the money at the receiver, when it is closed, then it owes the sender $90.00 and the tech $83.00
 - [ ] Given the same with the money at the sender, when it is closed, then the sender owes the receiver $110.00 and the receiver owes the tech $83.00
