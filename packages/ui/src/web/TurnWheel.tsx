@@ -18,7 +18,8 @@ export type WheelColumn = {
 const ROW = 32;
 /** The list stands still: what is in the middle is picked. */
 const REST = 120;
-const KEYS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 3, PageUp: -3 };
+/** As in every number field: up is more. */
+const KEYS: Record<string, number> = { ArrowDown: -1, ArrowUp: 1, PageDown: -3, PageUp: 3 };
 
 export function TurnWheel({ columns }: { columns: readonly WheelColumn[] }) {
   return (

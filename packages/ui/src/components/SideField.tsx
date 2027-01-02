@@ -1,11 +1,12 @@
 // Phone SideField (design/v4/servlex-look/new-job-and-who-goes, 2): a row of a sheet's GroupCard, its name at the
 // start and what is typed at the end.
 import { type ComponentProps, type ComponentRef, useRef } from "react";
-import { Pressable, Text, type TextInput, View } from "react-native";
+import { Text, type TextInput, View } from "react-native";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
 import { PlainInput } from "./PlainInput";
+import { DimmingPressable } from "./PressArea";
 
 export type SideFieldProps = Omit<
   NativeProps<ComponentProps<typeof TextInput>>,
@@ -22,7 +23,7 @@ export function SideField({ label, error, placeholder, ...props }: SideFieldProp
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   useAnnounce(error);
   return (
-    <Pressable
+    <DimmingPressable
       accessible={false}
       onPress={() => field.current?.focus()}
       className="min-h-12 justify-center px-4 py-1.5"
@@ -51,6 +52,6 @@ export function SideField({ label, error, placeholder, ...props }: SideFieldProp
           {error}
         </Text>
       ) : null}
-    </Pressable>
+    </DimmingPressable>
   );
 }

@@ -2539,7 +2539,7 @@ When you're done, tell me: how many jobs my file has, how many rows you wrote, t
   "newJob.first.questions": "Next: about the job",
   "newJob.first.time": "Next: a later time",
   "newJob.first.who": "Next: who goes?",
-  "newJob.beforeYouGoIn": "Before you go in",
+  "jobs.edit.beforeYouGoIn": "Before you go in",
   "time.today": "Today",
   "time.pickDay": "Pick a day",
   "time.pickTime": "Pick a time",

@@ -104,12 +104,12 @@ describe("The wheel", () => {
         wheel?.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
       });
     const said = () => wheel?.getAttribute("aria-valuetext");
-    key("ArrowUp");
-    expect(said()).toBe("10");
     key("ArrowDown");
+    expect(said()).toBe("10");
+    key("ArrowUp");
     expect(said()).toBe("11");
     await press(host.querySelector('[data-value="12"]'));
-    key("ArrowDown");
+    key("ArrowUp");
     expect(said()).toBe("12");
   });
 });

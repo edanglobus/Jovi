@@ -97,6 +97,8 @@ export type OpenRowProps = {
   value: string;
   add: string;
   error?: string | undefined;
+  /** As `data-error`, so the form can go to this row: its fields are not there while it is closed. */
+  errorPath?: string;
   /** What it opens has a title. */
   title?: string | undefined;
   /** Gets the way to close it, for a pick that ends it. */
@@ -104,12 +106,25 @@ export type OpenRowProps = {
 };
 
 /** A row that opens a small sheet over the form. */
-export function OpenRow({ icon, label, value, add, error, title, children }: OpenRowProps) {
+export function OpenRow({
+  icon,
+  label,
+  value,
+  add,
+  error,
+  errorPath,
+  title,
+  children,
+}: OpenRowProps) {
   const row = useRef<HTMLDivElement>(null);
   const [isOpen, setOpen] = useState(false);
   const lineId = useId();
   return (
-    <div ref={row} className={cn(error && "shadow-[inset_0_0_0_1px_var(--color-status-danger)]")}>
+    <div
+      ref={row}
+      data-row=""
+      className={cn(error && "shadow-[inset_0_0_0_1px_var(--color-status-danger)]")}
+    >
       <RowIcon name={icon} />
       <button
         type="button"
@@ -137,7 +152,7 @@ export function OpenRow({ icon, label, value, add, error, title, children }: Ope
         )}
       </button>
       <div className="ps-12 pe-4 pb-2 empty:hidden">
-        <FieldLine id={lineId} hint={undefined} error={error} />
+        <FieldLine id={lineId} hint={undefined} error={error} errorPath={errorPath} />
       </div>
       <FloatPanel
         label={title ?? label}
@@ -181,7 +196,7 @@ export function CountRow({
   const id = useId();
   const count = Number(value) || 0;
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5">
+    <div data-row="" className="flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5">
       <label htmlFor={id} className="min-w-0 flex-1 text-body-small text-text-secondary">
         {label}
       </label>
@@ -243,7 +258,7 @@ export function SwitchRow({
 }: SwitchRowProps) {
   const id = useId();
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5">
+    <div data-row="" className="flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5">
       <label
         htmlFor={id}
         className="min-w-0 flex-1 cursor-pointer text-body-small text-text-secondary"

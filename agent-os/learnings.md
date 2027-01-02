@@ -6,6 +6,12 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 
 ## Log
 
+- 2027-01-02 [web] (B1034) `*:before:start-4` also makes the empty `::before` of the children it was not meant for: a flex row got a
+  gap at its start -> put the same `not-first:` on every class of that pseudo element
+- 2027-01-02 [web] (B1036) focus on a button in a sticky head scrolled the list under it back to the top, by `scroll-padding` ->
+  a negative `scroll-margin` of the same size on the button
+- 2027-01-02 [mobile] (B1035) a page and the page inside it both listened to Android's back, and the outer one answered: a child's
+  effect runs first -> one listener for a screen with steps, `backListeners()` in the screen tests
 - 2027-01-02 [mobile] (B1001) an iPhone field showed its words cut: views are used again, and `UITextField` keeps the letter
   spacing and line height of the field before it when the new one sets none -> only `PlainInput` draws a `TextInput`
 - 2027-01-02 [mobile] (B1001) the clock stayed black in Dark: built for iOS 27, `StatusBar` does nothing while

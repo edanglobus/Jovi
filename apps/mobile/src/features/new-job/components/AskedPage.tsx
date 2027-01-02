@@ -27,7 +27,8 @@ export function AskedPage({
   const job = useAskedJob(form.team.businessId, asked.jobId);
   const { line, isWaiting } = askedState(job);
   const leave = () => form.leaveAsked(isWaiting);
-  useBack(leave);
+  // One listener: two would answer in the wrong order.
+  useBack(isMore ? () => setMore(false) : leave);
   const { draft, sending } = form;
   const title = draft?.customerName.trim() || draft?.phone || t("newJob.title");
   if (isMore) {
@@ -55,6 +56,15 @@ export function AskedPage({
         isWaiting ? (
           <>
             {trouble ? <FormNote tone="error">{trouble.text}</FormNote> : null}
+            {trouble?.canRetry ? (
+              <Button
+                loading={sending}
+                loadingLabel={t("working.sending")}
+                onPress={form.retryAssign}
+              >
+                {t("newJob.assign.retry")}
+              </Button>
+            ) : null}
             <View style={styles.row}>
               {view.can.canAccept ? (
                 <Button

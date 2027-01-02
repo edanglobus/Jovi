@@ -228,6 +228,13 @@ export const ui = (() => {
   };
 })();
 
+const backs: (() => boolean)[] = [];
+/** Android's back: the last one that listens gets it. */
+export const pressBack = () => backs.at(-1)?.();
+export const forgetBacks = () => void backs.splice(0);
+/** How many listen to it. */
+export const backListeners = () => backs.length;
+
 export const reactNative = {
   View: "View",
   Text: "Text",
@@ -242,7 +249,12 @@ export const reactNative = {
     select: (all: { ios?: unknown; default?: unknown }) => all.ios ?? all.default,
   },
   Keyboard: { dismiss: () => undefined },
-  BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
+  BackHandler: {
+    addEventListener: (_event: string, onBack: () => boolean) => {
+      backs.push(onBack);
+      return { remove: () => void backs.splice(backs.indexOf(onBack), 1) };
+    },
+  },
   Linking: { openURL: async () => undefined, openSettings: async () => undefined },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
 };

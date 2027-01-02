@@ -327,12 +327,24 @@ export function useNewJob({
     setOutcome(next);
   };
 
-  async function run(step: () => Promise<SendOutcome>) {
-    if (isSending.current) return;
+  /** The job was not made: who was picked before the press is picked again. Create anyway repeats the press. */
+  const pickAgain = (next: SendOutcome, before: WhoPick) => {
+    if (isGone.current || isMade(next) || next.kind === "sent" || next.kind === "open_job") return;
+    setDraft((current) => {
+      const back = { ...current, ...before };
+      saveDraft(tab(), userId, businessId, back);
+      return back;
+    });
+  };
+
+  async function run(step: () => Promise<SendOutcome>): Promise<SendOutcome | undefined> {
+    if (isSending.current) return undefined;
     isSending.current = true;
     setSending(true);
     try {
-      show(await step());
+      const next = await step();
+      show(next);
+      return next;
     } finally {
       isSending.current = false;
       setSending(false);
@@ -355,14 +367,16 @@ export function useNewJob({
       pick !== undefined,
     );
     if (Object.keys(problems).length > 0 || !jobType || (who.isMissing && !pick)) return;
+    const { who: before, techId, techIds } = draft;
     if (pick) update({ ...draft, ...pick });
     const allowOpenJob = outcome?.kind === "open_job";
-    void run(() =>
+    const sent = run(() =>
       dispatch.send(
         { ...shown, ...(pick ?? who.pick) },
         { jobType, allowOpenJob, savedRate, ...who.sendTo },
       ),
     );
+    if (pick) void sent.then((next) => next && pickAgain(next, { who: before, techId, techIds }));
   }
 
   /** X, Escape, outside and Cancel. */

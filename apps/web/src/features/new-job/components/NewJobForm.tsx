@@ -26,11 +26,12 @@ function useFirstProblem({ refusals, outcome }: Form) {
     if (refusals === 0) return;
     // Who goes stands beside the form, not in it.
     const all = body.current?.closest('[role="dialog"]') ?? body.current;
-    const at = all?.querySelector("[data-error]")?.parentElement;
+    const error = all?.querySelector("[data-error]");
+    const at = error?.closest("[data-row]") ?? error?.parentElement;
     // No problem in a field: nobody is free, and who gets it is still to be said.
     (at ?? all?.querySelector('[data-field="who"]'))
       ?.querySelector<HTMLElement>(
-        'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"]',
+        'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"], [role="switch"], [aria-haspopup="dialog"]',
       )
       ?.focus();
   }, [refusals]);

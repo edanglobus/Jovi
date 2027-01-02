@@ -34,8 +34,8 @@ export type TeamRowProps = {
   /** All a screen reader hears after the name. */
   spoken?: string | undefined;
 } & (
-  | { checked: boolean; onPress: () => void; button?: never }
-  | { checked?: never; onPress?: never; button?: TeamRowButton | undefined }
+  | { checked: boolean; onPress: () => void; disabled?: boolean; button?: never }
+  | { checked?: never; onPress?: never; disabled?: never; button?: TeamRowButton | undefined }
 );
 
 type TeamRowButton = { label: string; spoken: string; onPress: () => void; disabled?: boolean };
@@ -106,6 +106,8 @@ export function TeamRow(props: TeamRowProps) {
         role="checkbox"
         aria-label={`${name}, ${spoken}`}
         aria-checked={isPicked}
+        aria-disabled={props.disabled}
+        disabled={props.disabled}
         onPress={props.onPress}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}

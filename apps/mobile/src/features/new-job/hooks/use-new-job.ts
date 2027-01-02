@@ -147,8 +147,13 @@ export function useNewJob({
       if (old && !known && number !== null && lookupPhone(old.phone) === null) {
         saidBefore.current = { notes: old.notes, customerEmail: old.customerEmail };
       }
+      // Somebody else: a note or an email about the last one must not go with their job.
+      const isOther = known !== null && number !== null && number !== known.phone;
       edit(
-        (current) => withPhone(current, text, { known, randomBytes: getRandomBytes }),
+        (current) => {
+          const next = withPhone(current, text, { known, randomBytes: getRandomBytes });
+          return isOther ? { ...next, ...saidBefore.current } : next;
+        },
         ["phone"],
       );
       if (number !== null && number !== known?.phone) filledFrom.current = null;
@@ -278,7 +283,8 @@ export function useNewJob({
           onCreated();
           return;
         case "offers_sent":
-          if (isNewLook) {
+          // The page that waits reads the job, which asks for the same right as the list.
+          if (isNewLook && canList) {
             const { jobId, techIds, count, name } = outcome;
             setOffers(null);
             addAsked({ jobId, techIds, count, name });
@@ -320,7 +326,7 @@ export function useNewJob({
           return;
       }
     },
-    [busyCalendar, onCreated, refuse, setBanner, businessId, isNewLook, addAsked],
+    [busyCalendar, onCreated, refuse, setBanner, businessId, isNewLook, canList, addAsked],
   );
 
   const isSending = useRef(false);
@@ -363,6 +369,14 @@ export function useNewJob({
   /** Takes what the page filled in by itself. */
   const shownOf = (current: NewJobDraft) =>
     isNewLook ? withShown(current, { jobType, customer }) : current;
+  /** Nothing typed is wrong, so who goes can be asked; else the problems show. */
+  const isReady = (): boolean => {
+    const current = latest.current && shownOf(latest.current);
+    if (!current || !fields.check(current)) return false;
+    fields.setErrors({});
+    setBanner(null);
+    return true;
+  };
   const submit = (allowOpenJob = false) => {
     const current = latest.current && shownOf(latest.current);
     // The ref: a second press can come before React draws the first one.
@@ -412,6 +426,7 @@ export function useNewJob({
     /** The draft with what New job's one page fills in: the type's price, and where they came from. */
     shown: draft && shownOf(draft),
     submitAs,
+    isReady,
     asked,
     askMore,
     takeAsked,

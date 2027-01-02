@@ -4,7 +4,7 @@
 // Spec: agent-os/specs/2027-01-02-0945-new-job-and-who-goes
 import type { MissingPart } from "@jovi/shared";
 import { NewGroups, SheetPage } from "@jovi/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
@@ -24,8 +24,14 @@ import { WhoPage } from "./WhoPage";
 export function NewJobPage({ form, businessRow, onClose }: NewJobFormProps) {
   const [isWho, setWho] = useState(false);
   const { who, asked } = form;
+  const hasProblem = Object.keys(form.errors).length > 0;
+  // The fields are on New job: who goes has nothing to put right.
+  useEffect(() => {
+    if (hasProblem) setWho(false);
+  }, [hasProblem]);
   const toWho = () => {
     Keyboard.dismiss();
+    if (!form.isReady()) return;
     form.edit(atWhoGoes);
     setWho(true);
   };

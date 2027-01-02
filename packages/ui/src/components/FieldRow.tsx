@@ -2,13 +2,14 @@
 // name stands in the empty row, so there is no label over it; a press anywhere on the row starts typing.
 import { directionMark } from "@jovi/shared";
 import { type ComponentProps, type ComponentRef, type RefObject, useRef, useState } from "react";
-import { Pressable, Text, type TextInput, View } from "react-native";
+import { Text, type TextInput, View } from "react-native";
 import type { IconName } from "../icons/names";
 import { useColors } from "../look";
 import type { NativeProps } from "../native-props";
 import { useAnnounce } from "../use-announce";
 import { Icon } from "./Icon";
 import { PlainInput } from "./PlainInput";
+import { DimmingPressable } from "./PressArea";
 import { RowButton } from "./RowButton";
 
 export type FieldRowProps = Omit<
@@ -55,7 +56,11 @@ export function FieldRow({
   const start = () => field.current?.focus();
   return (
     // The field inside is what a screen reader stops at.
-    <Pressable accessible={false} onPress={start} className="min-h-12 justify-center px-4 py-1.5">
+    <DimmingPressable
+      accessible={false}
+      onPress={start}
+      className="min-h-12 justify-center px-4 py-1.5"
+    >
       {focused ? (
         <View
           aria-hidden
@@ -108,6 +113,6 @@ export function FieldRow({
           {hint}
         </Text>
       ) : null}
-    </Pressable>
+    </DimmingPressable>
   );
 }

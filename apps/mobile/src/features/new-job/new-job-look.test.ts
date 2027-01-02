@@ -4,7 +4,7 @@ import type { CustomerListItem, CustomerLookup, JobType, TodayTech } from "@jovi
 import { jsx } from "react/jsx-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Screen } from "../../testing/fake-screen";
-import { mount } from "../../testing/fake-screen";
+import { backListeners, forgetBacks, mount, pressBack } from "../../testing/fake-screen";
 import { A, fake, OWNS, resetPhone } from "./fake-add-job";
 import { lockout, OWNER, sarah } from "./fake-new-job";
 
@@ -227,6 +227,7 @@ beforeEach(() => {
   // 10:00 AM in New York.
   vi.useFakeTimers({ now: new Date("2026-12-24T15:00:00.000Z") });
   resetPhone();
+  forgetBacks();
   fake.signIn(OWNER, { [A]: OWNS });
   fake.answerWith(answers);
   found = CUSTOMERS;
@@ -334,6 +335,25 @@ describe("who is it for", () => {
 
     expect(empty).toEqual([["", "", ""], "Sarah Miller", ""]);
     expect(screen.value("Name")).toBe("Ann Park");
+  });
+
+  it("Given a note and an email about a known customer, when another number is typed over theirs, then neither goes with the new one", async () => {
+    team = [];
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Note", "Gate code 4411");
+    await screen.type("Email", "tom@example.com");
+    await screen.press("Close");
+
+    for (const typed of ["718-555-014", "718-555-01", "718-555-0199"]) {
+      await screen.type("Phone", typed);
+    }
+    await screen.press("7 Pine St");
+    await pressButton(screen);
+
+    const [made] = fake.bodies("createJob");
+    expect(made?.phone ?? made?.customerPhone).toContain("7185550199");
+    expect(JSON.stringify(made)).not.toMatch(/4411|tom@example/);
   });
 
   it("Given a source picked by hand, then a customer who came back doesn't change it; picked off, it stays empty", async () => {
@@ -607,6 +627,24 @@ describe("the rest", () => {
     await call(screen, all(screen, "SwitchRow")[0]?.onValueChange, true);
 
     expect(row(screen, "Note and more")?.value).toBe("Dog in the yard, Urgent, 4B, 2 hours");
+    await screen.type("Email", "tom@example.com");
+    expect(row(screen, "Note and more")?.value).toContain("tom@example.com");
+  });
+
+  it("Given a wrong email behind the row and techs to choose, when Choose who goes is pressed, then the page stays and the row says it", async () => {
+    const screen = await usual();
+    await screen.press("Add: Note and more");
+    await screen.type("Email", "tom@");
+    await screen.press("Close");
+
+    await screen.press("Choose who goes");
+
+    expect(row(screen, "Note and more")?.error).toBe("Check this");
+    await screen.press("Note and more");
+    await screen.type("Email", "tom@example.com");
+    await screen.press("Close");
+    await screen.press("Choose who goes");
+    expect(screen.words()).toContain("Who goes?");
   });
 
   it("Given a wrong email behind the row, when the job is sent, then the row says to check it", async () => {
@@ -771,6 +809,48 @@ describe("who goes", () => {
     expect(fake.bodies("createJob").map(({ allowOpenJob }) => allowOpenJob)).toEqual([false, true]);
   });
 
+  it("Given they have an open job, when techs are asked, then the button says the next press makes it anyway", async () => {
+    const screen = await toWho();
+    fake.queue("createJob", {
+      ok: false,
+      status: 409,
+      error: { code: "open_job_exists", message: "open" },
+    });
+
+    await pressButton(screen);
+
+    expect(button(screen)).toBe("Create anyway");
+  });
+
+  it("Given the server refuses a field, then New job shows again with the field", async () => {
+    const screen = await toWho();
+    fake.queue("createJob", {
+      ok: false,
+      status: 400,
+      error: {
+        code: "validation_failed",
+        message: "no",
+        details: [{ path: "address", message: "Too far" }],
+      } as never,
+    });
+
+    await pressButton(screen);
+
+    expect(pageOf(screen)).toEqual(PAGE);
+  });
+
+  it("Given Android's back, then it goes to New job; nobody else listens, and there is no WhatsApp and no Outside", async () => {
+    const screen = await toWho();
+    const words = screen.words().join();
+    const before = backListeners();
+    pressBack();
+    await screen.settle();
+
+    expect(words).not.toMatch(/WhatsApp|Outside/);
+    expect(before).toBe(1);
+    expect(pageOf(screen)).toEqual(PAGE);
+  });
+
   it("Given back to New job, then all that was typed and picked is still there", async () => {
     const screen = await toWho();
     await screen.press("Dana");
@@ -875,6 +955,43 @@ describe("the page that waits", () => {
     expect(fake.calls("createJob")).toHaveLength(1);
     expect(fake.bodies("sendOffers")[1]).toMatchObject({ techIds: [chris.id] });
     expect(people(screen)).toHaveLength(3);
+  });
+
+  it("Given Ask more people is open, when Android's back is pressed, then it is the page that waits again", async () => {
+    const screen = await ask();
+    await screen.press("Ask more people");
+    const before = backListeners();
+
+    pressBack();
+    await screen.settle();
+
+    expect(before).toBe(1);
+    expect(screen.words()).toContain("Waiting for the first yes");
+    expect(fake.closes).toEqual([]);
+  });
+
+  it("Given asking more fails, then Try again asks the same ones", async () => {
+    const screen = await ask();
+    await screen.press("Ask more people");
+    await screen.press("Chris");
+    fake.queue("sendOffers", {
+      ok: false,
+      error: { code: "service_unavailable", message: "No connection" },
+    });
+    await pressButton(screen);
+
+    await screen.press("Try again");
+
+    expect(fake.bodies("sendOffers").at(-1)).toMatchObject({ techIds: [chris.id] });
+    expect(people(screen)).toHaveLength(3);
+  });
+
+  it("Given no right to see all jobs, then there is no page that waits: New job closes", async () => {
+    fake.signIn(OWNER, { [A]: OWNS.filter((action) => action !== "job.view_all") });
+    await ask();
+
+    expect(fake.closes).toHaveLength(1);
+    expect(fake.calls("getJobDetail")).toEqual([]);
   });
 
   it("Given I'll take it, then the same job is the owner's and New job closes", async () => {

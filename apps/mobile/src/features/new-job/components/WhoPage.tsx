@@ -81,7 +81,7 @@ export function WhoPage({
               disabled={button.disabled}
               onPress={() => form.submit(openJob)}
             >
-              {button.label}
+              {openJob && !button.disabled ? t("newJob.createAnyway") : button.label}
             </Button>
           </>
         )
@@ -106,7 +106,7 @@ export function WhoPage({
   );
 }
 
-/** The same team, for a job that is out already: only more can be asked. */
+/** The same team, for a job that is out already: only more can be asked. Android's back is the page's that waits. */
 export function AskMorePage({
   form,
   view,
@@ -124,7 +124,6 @@ export function AskMorePage({
   const { bottom } = useSafeAreaInsets();
   const [picked, setPicked] = useState<readonly PickedTech[]>([]);
   const button = askMoreButton(view, picked);
-  useBack(onBack);
   return (
     <SheetPage
       title={t("newJob.asked.more")}

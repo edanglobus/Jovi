@@ -3,7 +3,7 @@
 ## New job (B1033 phone, B1034 web)
 
 - [x] Given New job is opened, when nothing is pressed, then Now is picked and the button says "Next: phone"
-- [x] Given a known customer, when they are picked and then a job type, then the button says "Choose who goes"
+- [x] Given a known customer, when they are picked and then a job type, then the phone's button says "Choose who goes"; on the web the team is beside it, so the button says who is asked
 - [x] Given two letters in Name, when a customer fits, then the list floats over the page and no field moves
 - [x] Given Price is being typed, when another row or an empty place is pressed, then the value is saved with no extra press
 - [x] Given a phone with 8 digits, when the next row is pressed, then the digits stay and "2 digits missing" is said, also to a screen reader
@@ -21,10 +21,13 @@
 
 ## Who goes (B1035 phone, B1036 web)
 
-- [x] Given three techs, when the page opens, then each has the line of the day and Free or Busy until, and "I'll take it" is last
+- [x] Given three techs, when the page opens, then each has the line of the day and Free or Busy until, and "I'll take it" is last. On the web the owner's own column, You, is first, with "I'll take it" at the job's time
 - [x] Given nobody is picked, when the button is pressed, then everyone free is asked
 - [x] Given two techs are picked, then the button says "Ask Chris and Dana"; given three, then "Ask all 3"
 - [x] Given two techs are asked, when one says yes, then the job is theirs and the other can't take it
+- [x] Given a known customer with a note or an email typed, when another number is typed over theirs, then neither goes with the new customer's job
+- [x] Given a wrong value in Note and more, when Choose who goes is pressed, then New job stays and the row says so
+- [x] Given Decide later or "I'll take it" fails, then the ones picked before are still picked
 - [x] Given this release, when Who goes shows, then there is no WhatsApp and no Outside
 - [x] Given Take is pressed, when it is saved, then the owner has the job and nobody else was asked
 - [x] Given Decide later, when it is pressed, then the job is saved with nobody on it

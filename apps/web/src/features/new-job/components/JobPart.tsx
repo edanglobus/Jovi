@@ -165,6 +165,7 @@ function CarRow({ form, car }: Props & { car: readonly CarField[] }) {
       value={carWords(car, draft.customFields)}
       add={t("newJob.page.add")}
       error={car.map(({ field }) => errors[pathOf(field)]).find(Boolean)}
+      errorPath="car"
     >
       {() => (
         <SideGroup>

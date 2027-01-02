@@ -54,6 +54,7 @@ export function RestPart({ form }: Props) {
         value={shown.leadSource ? sourceLabel(shown.leadSource) : ""}
         add={add}
         error={errors.leadSource}
+        errorPath="leadSource"
       >
         {(close) => (
           <ChoiceChips
@@ -75,6 +76,7 @@ export function RestPart({ form }: Props) {
         value={moreWords(draft, jobType)}
         add={add}
         error={hasMoreTrouble(errors) ? t("newJob.page.moreCheck") : undefined}
+        errorPath="more"
       >
         {() => <More form={form} />}
       </OpenRow>

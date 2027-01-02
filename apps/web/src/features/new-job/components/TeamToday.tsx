@@ -39,18 +39,24 @@ export function TeamToday({ form }: { form: NewJobForm }) {
     customer: name === "" ? null : name,
     isDraft: form.missing !== null,
   };
-  const isPicked = (id: string) => rows.some((row) => row.picked && row.tech.id === id);
-  const columns = teamColumns(view, {
-    onName: (id) => form.setWho(who.tapped(id)),
-    onTake: form.takeIt,
-    onTime: (id, next) =>
-      form.update({
-        ...draft,
-        ...next,
-        // Several who are asked already keep their place: only the time moves.
-        ...(!isPicked(id) && (id === me?.id ? withWho("me") : withTechs([id]))),
-      }),
-  });
+  const picked = rows.filter((row) => row.picked).map((row) => row.tech.id);
+  // A made job has only its next step left, for the ones it was made for.
+  const columns = teamColumns(
+    view,
+    !form.jobExists && {
+      onName: (id) => form.setWho(who.tapped(id)),
+      onTake: form.takeIt,
+      onTime: (id, next) =>
+        form.update({
+          ...draft,
+          ...next,
+          // Several who are picked stay, wherever the press is: only the time moves.
+          ...(picked.length < 2 &&
+            !picked.includes(id) &&
+            (id === me?.id ? withWho("me") : withTechs([id]))),
+        }),
+    },
+  );
   const { from, timeZone } = day.data;
   const isToday = businessClock(now, timeZone).day === from;
   const band = who.card?.band;

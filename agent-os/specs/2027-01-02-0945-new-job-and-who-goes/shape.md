@@ -39,7 +39,7 @@ WhatsApp (B1037, B1038). Until then their buttons, rows and the Outside tab are 
 - Decide later saves the job with nobody on it
 - After sending: who was asked, I'll take it, Ask more people
 - **Web**: one window. New job is at the left and the team's calendar at the right. A press on an empty hour picks that person and time;
-  with people picked it moves only the time. Under 1,000 px the list of techs stands under the form in place of the calendar
+  with two or more picked they stay and only the time moves. Under 1,000 px the list of techs stands under the form in place of the calendar
 
 ## Defaults (Claude's, may change)
 

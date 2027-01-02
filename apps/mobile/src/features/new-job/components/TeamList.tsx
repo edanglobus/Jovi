@@ -54,20 +54,26 @@ type Props = {
   view: WhoView;
   isPicked: (row: TechRow) => boolean;
   onTap: NewJobForm["tapTech"];
-  /** They have it already: nothing to press. */
-  askedIds?: readonly string[];
+  /** The ones a waiting job is out to, who can't be pressed; then who takes no offers can't be asked too. */
+  askedIds?: readonly string[] | undefined;
   /** "I'll take it", with the person's own day; left out: they can't. */
   take?: { isOff: boolean; onPress: () => void } | undefined;
 };
 
-export function TeamList({ form, view, isPicked, onTap, askedIds = [], take }: Props) {
+export function TeamList({ form, view, isPicked, onTap, askedIds, take }: Props) {
   const [typed, setTyped] = useState("");
   const days = useDays(form, view);
   const rows = techRows(view);
   const wanted = typed.trim().toLowerCase();
   const found = rows.filter(({ tech }) => tech.name.toLowerCase().includes(wanted));
   const people = found.map((row) =>
-    techRow(row, { days, isPicked, onTap, isAsked: askedIds.includes(row.tech.id) }),
+    techRow(row, {
+      days,
+      isPicked,
+      onTap,
+      isAsked: askedIds?.includes(row.tech.id) ?? false,
+      isOfferOnly: askedIds !== undefined,
+    }),
   );
   if (take) people.push(ownRow(form, days, take));
   return (
@@ -103,7 +109,8 @@ function techRow(
     isPicked,
     onTap,
     isAsked,
-  }: Pick<Props, "isPicked" | "onTap"> & { days: Days; isAsked: boolean },
+    isOfferOnly,
+  }: Pick<Props, "isPicked" | "onTap"> & { days: Days; isAsked: boolean; isOfferOnly: boolean },
 ): ReactElement {
   const { tech, short } = row;
   const own = { name: short, avatar: tech.name, day: days.dayOf(tech.id) };
@@ -116,6 +123,7 @@ function techRow(
       {...own}
       {...wordOf(row, days)}
       checked={isPicked(row)}
+      disabled={isOfferOnly && row.state === "off"}
       onPress={() => onTap(tech)}
     />
   );

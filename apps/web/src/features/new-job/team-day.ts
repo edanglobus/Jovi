@@ -151,7 +151,11 @@ type Person = {
   row?: TechRow | undefined;
 };
 
-function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): TeamHoursColumn {
+function columnOf(
+  view: TeamDayView,
+  person: Person,
+  actions: TeamDayActions | false,
+): TeamHoursColumn {
   const { id, name, fullName, isPicked, row } = person;
   const { part } = view;
   const at = minuteOf(view, part);
@@ -166,10 +170,11 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
     fullName,
     isPicked,
     // The caller takes it in their own column.
-    ...(row && { onName: () => actions.onName(id) }),
+    ...(actions && row && { onName: () => actions.onName(id) }),
     line: isOff && row.line ? row.line : at === null ? "" : freeWords(view, id, at),
     jobs: jobsOf(view, id),
-    ...(!isOff && { onTime: (minute: number) => actions.onTime(id, partAt(view, minute)) }),
+    ...(actions &&
+      !isOff && { onTime: (minute: number) => actions.onTime(id, partAt(view, minute)) }),
     ...(box &&
       isPicked && {
         picked: {
@@ -179,12 +184,14 @@ function columnOf(view: TeamDayView, person: Person, actions: TeamDayActions): T
           isDraft: view.isDraft,
         },
       }),
-    ...(box && !row && { take: { ...box, words: t("newJob.page.me"), onPress: actions.onTake } }),
+    ...(actions &&
+      box &&
+      !row && { take: { ...box, words: t("newJob.page.me"), onPress: actions.onTake } }),
   };
 }
 
 /** The caller as "You", then each tech. */
-export function teamColumns(view: TeamDayView, actions: TeamDayActions): TeamHoursColumn[] {
+export function teamColumns(view: TeamDayView, actions: TeamDayActions | false): TeamHoursColumn[] {
   const { others, rows, me } = view;
   const names = shortNames(others.map(({ id, name }) => ({ id, name: personName(name) })));
   const columns = others.map((tech) => {
