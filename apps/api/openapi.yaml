@@ -5404,7 +5404,8 @@ paths:
   /v1/customers/search:
     post:
       operationId: searchCustomers
-      summary: The customers list, newest first or by last job, across your businesses where you see
+      summary:
+        The customers list, filtered and ordered as asked, across your businesses where you see
         customers, or one. Search by part of the name, the company, an address, or 4 or more phone
         digits
       tags:
@@ -5439,11 +5440,121 @@ paths:
                   maxLength: 100
                 order:
                   description:
-                    "By the start of lastJob, latest first; a customer without one stands at when they were
-                    saved. Left out: the last saved first. Keep it the same for every page of a
-                    list"
+                    "last_job: by the start of lastJob, latest first; a customer without one stands at when
+                    they were saved. jobs, paid and owes: the most first. Left out: the last saved
+                    first. Keep order and filters the same for every page of a list"
                   type: string
-                  const: last_job
+                  enum:
+                    - last_job
+                    - last_job_oldest
+                    - name
+                    - jobs
+                    - jobs_fewest
+                    - paid
+                    - paid_least
+                    - owes
+                filters:
+                  type: object
+                  properties:
+                    standing:
+                      description: "coming_up: has an open job. not_paid: has a job closed and not paid"
+                      minItems: 1
+                      maxItems: 2
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - coming_up
+                          - not_paid
+                    lastJob:
+                      description: When lastJob was, by days of the business time zone; a customer without one is out
+                      anyOf:
+                        - type: string
+                          enum:
+                            - this_month
+                            - last_month
+                            - over_6_months
+                            - over_year
+                        - type: object
+                          properties:
+                            from:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            to:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          additionalProperties: false
+                    jobCount:
+                      description: pastJobCount
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000
+                      additionalProperties: false
+                    paidCents:
+                      description: spentCents; to 0 is who paid nothing yet
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                      additionalProperties: false
+                    owesCents:
+                      description: owesCents, null taken as 0
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                      additionalProperties: false
+                    jobTypeIds:
+                      description:
+                        jobTypeIds, cities and techIds ask for one job, not canceled, with one of each. An
+                        edited job type stands for its older versions too
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    cities:
+                      description: As listCustomerFilterChoices says them, any case
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                    techIds:
+                      description: Finds nobody without job.view_all
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  additionalProperties: false
       responses:
         "200":
           description: Done
@@ -5485,6 +5596,15 @@ paths:
                           minimum: 0
                           maximum: 9007199254740991
                           description: What the customer paid for done jobs in this business, tax too
+                        owesCents:
+                          description:
+                            What they still owe for jobs closed and not paid, tax too; 0 when none has a price yet,
+                            null when nothing is owed or the person does not see every job
+                          anyOf:
+                            - type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
                         lastAddress:
                           description: The customer's saved last address
                           type:
@@ -5534,10 +5654,12 @@ paths:
                   - total
                 additionalProperties: false
         "400":
-          description: |-
+          description: >-
             validation_failed: A field is missing or wrong; details names each one
 
-            validation_failed: q is under 2 or over 100 characters, or the cursor is broken
+
+            validation_failed: q is under 2 or over 100 characters, a filter is wrong (from above to
+            too), or the cursor is broken or of another order
           content:
             application/json:
               schema:
@@ -6048,6 +6170,724 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "413":
           description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/customers/filter-choices:
+    get:
+      operationId: listCustomerFilterChoices
+      summary:
+        "What the customers list can be filtered by: the job types, cities and techs of your jobs
+        that are not canceled"
+      tags:
+        - customers
+      security:
+        - bearer: []
+      x-permission: signed_in
+      parameters:
+        - name: businessId
+          in: query
+          required: false
+          schema:
+            description: Leave out for every business you are in (ADR 0010)
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobTypes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                  cities:
+                    type: array
+                    items:
+                      type: string
+                    description: Known only for addresses picked from the suggestions; the 50 with most jobs
+                  techs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                    description: Empty without job.view_all
+                required:
+                  - jobTypes
+                  - cities
+                  - techs
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: "permission_denied: The caller has no customer.view in businessId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or access was turned off after the token
+            was issued"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v1/customers/saved-filters:
+    get:
+      operationId: listSavedCustomerFilters
+      summary: The customer filters you keep in one business, last changed first, unpaged
+      tags:
+        - customers
+      security:
+        - bearer: []
+      x-permission: customer.view
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  savedFilters:
+                    maxItems: 20
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        businessId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        name:
+                          type: string
+                        filters:
+                          type: object
+                          properties:
+                            standing:
+                              description: "coming_up: has an open job. not_paid: has a job closed and not paid"
+                              minItems: 1
+                              maxItems: 2
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - coming_up
+                                  - not_paid
+                            lastJob:
+                              description: When lastJob was, by days of the business time zone; a customer without one is out
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - this_month
+                                    - last_month
+                                    - over_6_months
+                                    - over_year
+                                - type: object
+                                  properties:
+                                    from:
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                    to:
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                  additionalProperties: false
+                            jobCount:
+                              description: pastJobCount
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 100000
+                                to:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 100000
+                              additionalProperties: false
+                            paidCents:
+                              description: spentCents; to 0 is who paid nothing yet
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                                to:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                              additionalProperties: false
+                            owesCents:
+                              description: owesCents, null taken as 0
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                                to:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                              additionalProperties: false
+                            jobTypeIds:
+                              description:
+                                jobTypeIds, cities and techIds ask for one job, not canceled, with one of each. An
+                                edited job type stands for its older versions too
+                              minItems: 1
+                              maxItems: 50
+                              type: array
+                              items:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            cities:
+                              description: As listCustomerFilterChoices says them, any case
+                              minItems: 1
+                              maxItems: 50
+                              type: array
+                              items:
+                                type: string
+                                minLength: 1
+                                maxLength: 100
+                            techIds:
+                              description: Finds nobody without job.view_all
+                              minItems: 1
+                              maxItems: 50
+                              type: array
+                              items:
+                                type: string
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          additionalProperties: false
+                        order:
+                          type: string
+                          enum:
+                            - last_job
+                            - last_job_oldest
+                            - name
+                            - jobs
+                            - jobs_fewest
+                            - paid
+                            - paid_least
+                            - owes
+                          description: The sort kept with it
+                        updatedAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - id
+                        - businessId
+                        - name
+                        - filters
+                        - order
+                        - updatedAt
+                      additionalProperties: false
+                required:
+                  - savedFilters
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks customer.view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or access was turned off after the token
+            was issued"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: "rate_limited: Too many calls from this person or address in a minute. Try again later"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: "internal_error: A bug or an outage. The message is hidden; quote the requestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: >-
+            auth_unavailable: The sign-in keys can't be fetched. Retry; don't sign out
+
+
+            database_busy: The database took too long. Nothing was saved; retry with the same ids
+
+
+            internal_error: The database connection was lost. A write may have been saved: to retry,
+            send the same Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: saveCustomerFilters
+      summary:
+        Keep customer filters and their order under a name in one business. Yours with the same
+        name (case does not matter) are replaced, so sending it again answers the same
+      tags:
+        - customers
+      security:
+        - bearer: []
+      x-permission: customer.view
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                filters:
+                  type: object
+                  properties:
+                    standing:
+                      description: "coming_up: has an open job. not_paid: has a job closed and not paid"
+                      minItems: 1
+                      maxItems: 2
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - coming_up
+                          - not_paid
+                    lastJob:
+                      description: When lastJob was, by days of the business time zone; a customer without one is out
+                      anyOf:
+                        - type: string
+                          enum:
+                            - this_month
+                            - last_month
+                            - over_6_months
+                            - over_year
+                        - type: object
+                          properties:
+                            from:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            to:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          additionalProperties: false
+                    jobCount:
+                      description: pastJobCount
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 100000
+                      additionalProperties: false
+                    paidCents:
+                      description: spentCents; to 0 is who paid nothing yet
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                      additionalProperties: false
+                    owesCents:
+                      description: owesCents, null taken as 0
+                      type: object
+                      properties:
+                        from:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                        to:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000000000
+                      additionalProperties: false
+                    jobTypeIds:
+                      description:
+                        jobTypeIds, cities and techIds ask for one job, not canceled, with one of each. An
+                        edited job type stands for its older versions too
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                    cities:
+                      description: As listCustomerFilterChoices says them, any case
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                    techIds:
+                      description: Finds nobody without job.view_all
+                      minItems: 1
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  additionalProperties: false
+                order:
+                  type: string
+                  enum:
+                    - last_job
+                    - last_job_oldest
+                    - name
+                    - jobs
+                    - jobs_fewest
+                    - paid
+                    - paid_least
+                    - owes
+                  description: The sort kept with it
+              required:
+                - businessId
+                - name
+                - filters
+                - order
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  savedFilter:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      businessId:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      name:
+                        type: string
+                      filters:
+                        type: object
+                        properties:
+                          standing:
+                            description: "coming_up: has an open job. not_paid: has a job closed and not paid"
+                            minItems: 1
+                            maxItems: 2
+                            type: array
+                            items:
+                              type: string
+                              enum:
+                                - coming_up
+                                - not_paid
+                          lastJob:
+                            description: When lastJob was, by days of the business time zone; a customer without one is out
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - this_month
+                                  - last_month
+                                  - over_6_months
+                                  - over_year
+                              - type: object
+                                properties:
+                                  from:
+                                    type: string
+                                    format: date
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                  to:
+                                    type: string
+                                    format: date
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                additionalProperties: false
+                          jobCount:
+                            description: pastJobCount
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: 0
+                                maximum: 100000
+                              to:
+                                type: integer
+                                minimum: 0
+                                maximum: 100000
+                            additionalProperties: false
+                          paidCents:
+                            description: spentCents; to 0 is who paid nothing yet
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              to:
+                                type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                            additionalProperties: false
+                          owesCents:
+                            description: owesCents, null taken as 0
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              to:
+                                type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                            additionalProperties: false
+                          jobTypeIds:
+                            description:
+                              jobTypeIds, cities and techIds ask for one job, not canceled, with one of each. An
+                              edited job type stands for its older versions too
+                            minItems: 1
+                            maxItems: 50
+                            type: array
+                            items:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          cities:
+                            description: As listCustomerFilterChoices says them, any case
+                            minItems: 1
+                            maxItems: 50
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                              maxLength: 100
+                          techIds:
+                            description: Finds nobody without job.view_all
+                            minItems: 1
+                            maxItems: 50
+                            type: array
+                            items:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        additionalProperties: false
+                      order:
+                        type: string
+                        enum:
+                          - last_job
+                          - last_job_oldest
+                          - name
+                          - jobs
+                          - jobs_fewest
+                          - paid
+                          - paid_least
+                          - owes
+                        description: The sort kept with it
+                      updatedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - businessId
+                      - name
+                      - filters
+                      - order
+                      - updatedAt
+                    additionalProperties: false
+                required:
+                  - savedFilter
+                additionalProperties: false
+        "400":
+          description: "validation_failed: A field is missing or wrong; details names each one"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: |-
+            not_signed_in: No Bearer token
+
+            token_invalid: The token is expired, foreign or badly signed. Sign in again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: |-
+            no_business: The caller belongs to no business
+
+            permission_denied: The caller lacks customer.view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description:
+            "not_found: The caller is not in the business, or access was turned off after the token
+            was issued"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "body_too_large: The body is over 256 KiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description:
+            "too_many_saved_filters: You already keep MAX_SAVED_FILTERS (20) of them in this
+            business and the name is new"
           content:
             application/json:
               schema:

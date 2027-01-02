@@ -16,7 +16,9 @@ import {
 } from "../../ui";
 import { CustomerDrawer } from "../components/CustomerDrawer";
 import { CustomersTable } from "../components/CustomersTable";
+import { CustomersTools, PickedFilters } from "../components/CustomersTools";
 import { type CustomersPageState, type DrawerCustomer, nameText } from "../customers";
+import { clearFilters, type FiltersView } from "../hooks/use-customer-filters";
 import { type CustomerJobsView, useCustomers } from "../hooks/use-customers";
 
 type PanelProps = {
@@ -28,6 +30,8 @@ type PanelProps = {
   /** The business has no customer at all: nothing to search yet. */
   isNew?: boolean;
   search: string;
+  /** New look: what the list is filtered and sorted by. */
+  filters?: FiltersView;
   selectedId: string | null;
   /** B255: the open customer when not in the list (opened from the URL). */
   customer?: DrawerCustomer;
@@ -100,8 +104,9 @@ function FirstCustomer({ canAddJob, isNewLook }: { canAddJob: boolean; isNewLook
 }
 
 /** Under the heads when no customer shows. */
-function NoRows({ isNew, search, canAddJob, isNewLook = false, onSearch }: PanelProps) {
+function NoRows({ isNew, search, canAddJob, isNewLook = false, filters, onSearch }: PanelProps) {
   if (isNew) return <FirstCustomer canAddJob={canAddJob ?? false} isNewLook={isNewLook} />;
+  if (isNewLook && filters?.isOn) return <NoFit filters={filters} />;
   const q = searchText(search);
   // The search was just cleared: the list is on its way back.
   if (!q) return null;
@@ -157,9 +162,40 @@ function Body(props: PanelProps & { openId: string | undefined }) {
         outline={props.isNew ?? false}
         isNewLook={props.isNewLook ?? false}
         canAddJob={props.canAddJob ?? false}
+        filters={props.filters}
         empty={<NoRows {...props} />}
       />
     </>
+  );
+}
+
+/** The top's tools: the search, and in the new look the pills and Filters too. */
+function Tools(props: PanelProps) {
+  if (props.isNew) return null;
+  return props.isNewLook && props.filters ? (
+    <CustomersTools {...props} filters={props.filters} />
+  ) : (
+    <PageSearch value={props.search} label={t("customers.search")} onChange={props.onSearch} />
+  );
+}
+
+/** What is picked, over a list that shows. */
+const Picked = ({ isNewLook, page, filters }: PanelProps) =>
+  isNewLook && page && filters ? <PickedFilters filters={filters} /> : null;
+
+/** Nobody fits what is picked: each thing picked is a chip over this. */
+function NoFit({ filters }: { filters: FiltersView }) {
+  return (
+    <EmptyState
+      icon="sliders"
+      title={t("customers.filter.noFit")}
+      body={t("customers.filter.noFitBody")}
+      object={objects.search}
+    >
+      <Button variant="secondary" size="sm" onClick={() => clearFilters(filters)}>
+        {t("customers.filter.clear")}
+      </Button>
+    </EmptyState>
   );
 }
 
@@ -189,21 +225,11 @@ export function CustomersPanel(props: PanelProps) {
       {/* Its own layer, so the banners stay under an open panel, which keeps its room free. */}
       <div className={open && DRAWER_ROOM} style={{ isolation: "isolate" }}>
         <LateAssigns late={props.job?.late ?? []} />
-        <PageHeader
-          {...title}
-          tools={
-            props.isNew ? null : (
-              <PageSearch
-                value={props.search}
-                label={t("customers.search")}
-                onChange={props.onSearch}
-              />
-            )
-          }
-        />
+        <PageHeader {...title} tools={<Tools {...props} />} />
         {props.gone ? (
           <Banner type="warning" title={t("customers.gone")} body={t("customers.goneBody")} />
         ) : null}
+        <Picked {...props} page={shown} />
         <Body {...props} openId={open?.id} />
       </div>
       {open && job && props.timeZone !== null ? (
@@ -236,5 +262,6 @@ export function CustomersPanel(props: PanelProps) {
 
 /** `/customers`: the business's customers, searched and paged on the server (F8, F10). */
 export function CustomersPage() {
-  return <CustomersPanel {...useCustomers()} isNewLook={useIsNewLook()} />;
+  const isNewLook = useIsNewLook();
+  return <CustomersPanel {...useCustomers(isNewLook)} isNewLook={isNewLook} />;
 }

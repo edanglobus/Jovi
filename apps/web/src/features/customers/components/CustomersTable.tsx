@@ -1,4 +1,11 @@
-import { type CustomerListItem, type CustomerSearchPage, callUrl } from "@jovi/shared";
+import {
+  type CustomerListItem,
+  type CustomerSearchPage,
+  callUrl,
+  DEFAULT_CUSTOMER_ORDER,
+  noCustomerFilters,
+  showsOwed,
+} from "@jovi/shared";
 import { DataTable, type DataTableColumn, DataTableText, TextLink } from "@jovi/ui/web";
 import type { ReactNode } from "react";
 import { t } from "../../../i18n";
@@ -12,7 +19,8 @@ import {
   newJobText,
   spentText,
 } from "../customers";
-import { lastJobWords, paidYouText } from "../customers-look";
+import { headSort, lastJobWords, owesYouCell, paidYouText } from "../customers-look";
+import type { FiltersView } from "../hooks/use-customer-filters";
 
 // Widths of the design (387:6005). Beside an open panel a narrow table keeps who and when.
 const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>[] => [
@@ -51,10 +59,16 @@ const columns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>
 ];
 
 // The new look (B958, design/v4/servlex-look picture 13): the phone to call, and $0 in gray.
-const lookColumns = (timeZone: string, now: Date): DataTableColumn<CustomerListItem>[] => [
+const lookColumns = (
+  timeZone: string,
+  now: Date,
+  sort: (head: Parameters<typeof headSort>[0]) => DataTableColumn<CustomerListItem>["sort"],
+  hasOwed: boolean,
+): DataTableColumn<CustomerListItem>[] => [
   {
     id: "customer",
     header: t("customers.column.customer"),
+    sort: sort("customer"),
     width: 220,
     minWidth: 120,
     outline: "person",
@@ -71,6 +85,7 @@ const lookColumns = (timeZone: string, now: Date): DataTableColumn<CustomerListI
   {
     id: "lastJob",
     header: t("customers.column.lastJob"),
+    sort: sort("lastJob"),
     width: 200,
     minWidth: 120,
     outline: "line",
@@ -79,6 +94,7 @@ const lookColumns = (timeZone: string, now: Date): DataTableColumn<CustomerListI
   {
     id: "jobs",
     header: t("customers.column.jobs"),
+    sort: sort("jobs"),
     align: "end",
     width: 70,
     besideNeeds: "medium",
@@ -88,6 +104,7 @@ const lookColumns = (timeZone: string, now: Date): DataTableColumn<CustomerListI
   {
     id: "paid",
     header: t("customers.look.paidYou"),
+    sort: sort("paid"),
     align: "end",
     width: 110,
     besideNeeds: "medium",
@@ -96,7 +113,39 @@ const lookColumns = (timeZone: string, now: Date): DataTableColumn<CustomerListI
       <DataTableText top={paidYouText(spentCents)} muted={spentCents === 0} />
     ),
   },
+  ...(hasOwed
+    ? [
+        {
+          id: "owes",
+          header: t("customers.look.owesYou"),
+          sort: sort("owes"),
+          align: "end" as const,
+          width: 110,
+          minWidth: 90,
+          outline: "line" as const,
+          cell: (customer: CustomerListItem) => <Owed customer={customer} />,
+        },
+      ]
+    : []),
 ];
+
+/** What they owe is red, as Not paid is everywhere. */
+function Owed({ customer }: { customer: CustomerListItem }) {
+  const { top, isOwed } = owesYouCell(customer.owesCents);
+  return isOwed ? (
+    <span className="font-[600] text-step-late-text">{top}</span>
+  ) : (
+    <DataTableText top={top} muted />
+  );
+}
+
+/** The money at the end of a card: what they owe where that is asked, else what they paid. */
+const CardMoney = ({ customer, hasOwed }: { customer: CustomerListItem; hasOwed: boolean }) =>
+  hasOwed ? (
+    <Owed customer={customer} />
+  ) : (
+    <DataTableText top={paidYouText(customer.spentCents)} muted={customer.spentCents === 0} />
+  );
 
 /** One row per customer (design/v4/side-panel/web-customer.png); under 900 px they are cards. */
 export function CustomersTable({
@@ -110,6 +159,7 @@ export function CustomersTable({
   outline = false,
   canAddJob = false,
   isNewLook = false,
+  filters,
 }: {
   page: CustomerSearchPage;
   timeZone: string;
@@ -125,15 +175,22 @@ export function CustomersTable({
   /** New look: New job on the row, with the customer in it. */
   canAddJob?: boolean;
   isNewLook?: boolean;
+  filters?: FiltersView | undefined;
 }) {
   // Ticks each minute: at midnight "Today" becomes a date.
   const now = useNow();
   const openNewJob = useOpenNewJob();
+  const mix = filters?.mix ?? { filters: noCustomerFilters, order: DEFAULT_CUSTOMER_ORDER };
+  const hasOwed = showsOwed(mix);
+  const sort = (head: Parameters<typeof headSort>[0]) => {
+    const { by, next } = headSort(head, mix.order);
+    return { by, onSort: () => filters?.onMix({ ...mix, order: next }) };
+  };
   const newJob = isNewLook && canAddJob ? openNewJob : null;
   return (
     <DataTable
       label={t("customers.title")}
-      columns={isNewLook ? lookColumns(timeZone, now) : columns(timeZone, now)}
+      columns={isNewLook ? lookColumns(timeZone, now, sort, hasOwed) : columns(timeZone, now)}
       rows={page.items}
       rowId={(customer) => customer.id}
       rowOpen={{
@@ -156,7 +213,7 @@ export function CustomersTable({
       card={(customer) => ({
         start: <DataTableText {...customerText(customer)} />,
         end: isNewLook ? (
-          <DataTableText top={paidYouText(customer.spentCents)} muted={customer.spentCents === 0} />
+          <CardMoney {...{ customer, hasOwed }} />
         ) : (
           <DataTableText top={spentText(customer.spentCents)} />
         ),

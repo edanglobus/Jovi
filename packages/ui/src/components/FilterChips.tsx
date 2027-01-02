@@ -4,6 +4,9 @@ import type { StepColor } from "@jovi/shared";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
+import { useColors } from "../look";
+import { Icon } from "./Icon";
+import { DimmingPressable } from "./PressArea";
 import { RoundPill } from "./RoundPill";
 
 export interface FilterChip {
@@ -12,6 +15,8 @@ export interface FilterChip {
   on: boolean;
   /** On a page of the Servlex look a pressed one has the color of what it shows; left out: blue. */
   color?: StepColor | undefined;
+  /** What was picked elsewhere: the chip has an x, a press takes it off, and it is read as this ("Remove Rekey"). */
+  removeLabel?: string | undefined;
 }
 
 export type FilterChipsProps = {
@@ -33,7 +38,14 @@ export function FilterChips({ label, chips, onPress }: FilterChipsProps) {
       >
         <View className="flex-row gap-2 px-4">
           {chips.map((chip) =>
-            isNew ? (
+            chip.removeLabel ? (
+              <PickedPill
+                key={chip.id}
+                label={chip.label}
+                spoken={chip.removeLabel}
+                onPress={() => onPress(chip.id)}
+              />
+            ) : isNew ? (
               <RoundPill
                 key={chip.id}
                 label={chip.label}
@@ -50,6 +62,31 @@ export function FilterChips({ label, chips, onPress }: FilterChipsProps) {
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+function PickedPill({
+  label,
+  spoken,
+  onPress,
+}: {
+  label: string;
+  spoken: string;
+  onPress: () => void;
+}) {
+  const { text } = useColors();
+  return (
+    <DimmingPressable
+      role="button"
+      aria-label={spoken}
+      onPress={onPress}
+      className="min-h-11 min-w-11 justify-center"
+    >
+      <View className="min-h-9 flex-row items-center gap-1.5 rounded-full border border-border-brand bg-status-info-bg ps-4 pe-3">
+        <Text className="font-sans text-label font-[600] text-text-link">{label}</Text>
+        <Icon name="x" size={14} color={text.link} />
+      </View>
+    </DimmingPressable>
   );
 }
 

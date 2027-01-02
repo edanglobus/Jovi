@@ -38,6 +38,8 @@ export type ListRowProps = Omit<NativeProps<ViewProps>, "children"> & {
   amount?: string;
   /** What a setting is now, gray, before the chevron ("Not set"). */
   value?: string;
+  /** The person set that value: it is blue. */
+  isSet?: boolean;
   /** For a list of news, whose rows have no chevron: a blue dot at the end, and the word it is read as. */
   news?: { isNew: boolean; word: string };
   /** Badge or Button. */
@@ -152,6 +154,7 @@ function Start({ icon, iconColor, avatar, date }: StartProps) {
 type EndProps = {
   amount: string | undefined;
   value: string | undefined;
+  isSet: boolean;
   news: ListRowProps["news"];
   end: ReactNode;
   opens: boolean;
@@ -175,7 +178,8 @@ function Circle({ on }: { on: boolean }) {
   );
 }
 
-function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }: EndProps) {
+function End(props: EndProps) {
+  const { amount, value, news, end, opens, isAdd, picked, hasDot, checked } = props;
   const colors = useColors();
   const mark = picked || hasDot || checked !== undefined;
   if (!amount && !value && !news?.isNew && !end && !opens && !isAdd && !mark) return null;
@@ -184,7 +188,11 @@ function End({ amount, value, news, end, opens, isAdd, picked, hasDot, checked }
       {end}
       {news?.isNew ? <View aria-hidden className="size-2 rounded-full bg-fg-brand" /> : null}
       {value ? (
-        <Text className="shrink font-sans text-body text-text-tertiary">{value}</Text>
+        <Text
+          className={`shrink font-sans text-body ${props.isSet ? "font-[600] text-text-link" : "text-text-tertiary"}`}
+        >
+          {value}
+        </Text>
       ) : null}
       {amount ? (
         <Text className="font-sans text-body-small font-[500] tabular-nums text-text-primary">
@@ -263,6 +271,7 @@ export function ListRow({
   date,
   amount,
   value,
+  isSet = false,
   news,
   end,
   onPress,
@@ -321,6 +330,7 @@ export function ListRow({
       <End
         amount={amount}
         value={value}
+        isSet={isSet}
         news={news}
         end={end}
         opens={

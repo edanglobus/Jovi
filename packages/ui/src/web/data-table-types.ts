@@ -18,6 +18,9 @@ export type DataTableColumn<Row extends object> = {
   besideNeeds?: "medium" | "wide";
   /** The cell's shape in an outline row (`outline`): two lines when left out. */
   outline?: OutlineShape;
+  /** The head is a button that orders the list by this column. `by`: which end comes first now; null when
+   * the list goes by another column. */
+  sort?: { by: "down" | "up" | null; onSort: () => void } | undefined;
 };
 
 export type DataTableSelection<Row extends object> = {

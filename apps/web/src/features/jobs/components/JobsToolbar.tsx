@@ -1,6 +1,7 @@
 import { Button, FilterPills, Input, Segmented } from "@jovi/ui/web";
 import type { RefObject } from "react";
 import { t } from "../../../i18n";
+import { ListTools } from "../../ui";
 import { type JobFilters, QUICK_VIEWS, withView } from "../jobs";
 import { type ListPill, pillOf, pillsOf, withPill } from "../list-look";
 
@@ -94,25 +95,27 @@ export function JobsPills({
   filtersButton: RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <div className="jobs-pills">
-      <FilterPills<ListPill>
-        label={t("jobs.views")}
-        options={pillsOf(filters, { me, hasMine })}
-        value={pillOf(filters, me)}
-        onValueChange={(pill) => onFilters(withPill(filters, pill, me))}
-      />
-      <div className="jobs-find">
-        <div>
-          <Input
-            type="search"
-            label={t("jobs.search")}
-            hideLabel
-            icon="search"
-            placeholder={t("jobs.list.search")}
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </div>
+    <ListTools
+      pills={
+        <FilterPills<ListPill>
+          label={t("jobs.views")}
+          options={pillsOf(filters, { me, hasMine })}
+          value={pillOf(filters, me)}
+          onValueChange={(pill) => onFilters(withPill(filters, pill, me))}
+        />
+      }
+      search={
+        <Input
+          type="search"
+          label={t("jobs.search")}
+          hideLabel
+          icon="search"
+          placeholder={t("jobs.list.search")}
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+        />
+      }
+      filters={
         <Button
           ref={filtersButton}
           aria-haspopup="dialog"
@@ -122,7 +125,7 @@ export function JobsPills({
         >
           {t("jobs.openFilters")}
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 }

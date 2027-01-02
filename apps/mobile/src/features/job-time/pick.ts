@@ -26,3 +26,9 @@ export function scheduledAtFromPick(picked: Date, businessTimeZone: string): str
   const minute = picked.getHours() * 60 + picked.getMinutes();
   return businessTimeToUtc(day, minute, businessTimeZone).toISOString();
 }
+
+/** "yyyy-mm-dd" of a picked Date, which carries the day in the phone's own zone. */
+export const dayOfPick = (picked: Date): string =>
+  [picked.getFullYear(), picked.getMonth() + 1, picked.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
