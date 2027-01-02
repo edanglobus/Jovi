@@ -38,7 +38,7 @@ export function useOwnStep(businessId: string | null) {
         client.invalidateQueries({ queryKey: ["dashboard"] }),
         client.invalidateQueries({ queryKey: ["jobs"] }),
       ]);
-      // The button says the next step only now.
+      // Again: the button may have got its next words only now.
       if (!problem) presses.stepDone(job.id);
     },
   });

@@ -29,7 +29,10 @@ export type AnswerTilesProps<Id extends string> = {
   picked?: Id | null;
 };
 
-/** The last answer given by a press: the next question may stand in the same place. */
+/**
+ * The last answer given by a press. Shared by all questions on purpose: the next one is another AnswerTiles that
+ * stands in the same place, and no one reads a new question in that time.
+ */
 const last = { question: "", at: 0 };
 
 /** False for the second press of a fast double press that lands on the next question. */
