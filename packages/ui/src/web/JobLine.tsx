@@ -47,7 +47,7 @@ export function JobLine({
       aria-busy={isMoving || undefined}
       className={cn(
         "m-0 box-border grid list-none grid-cols-[76px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
-        "@min-[600px]:min-h-11 @min-[600px]:grid-cols-[76px_minmax(0,1fr)_minmax(0,1.25fr)_126px_64px_118px] @min-[600px]:py-1",
+        "@min-[600px]:min-h-11 @min-[600px]:grid-cols-[76px_minmax(0,1fr)_minmax(0,1.25fr)_126px_64px_118px] @min-[600px]:py-1 @min-[700px]:grid-cols-[76px_minmax(0,1fr)_minmax(0,1.25fr)_152px_72px_118px]",
         // Room around the words of the pointed row; the list takes it back from the page.
         onOpen && "cursor-pointer px-2 hover:bg-bg-hover",
         props.draggable && "active:cursor-grabbing",

@@ -1,4 +1,5 @@
 // Phone FormNote (design/v4/login): one line in a form that belongs to no single field.
+import { lineMark } from "@jovi/shared";
 import { Text } from "react-native";
 import { useWordsBack } from "../on-picture";
 import { useAnnounce } from "../use-announce";
@@ -41,7 +42,9 @@ export function FormNote({
       style={back}
       className={`font-sans text-body-small text-text-tertiary${side}`}
     >
-      {lead ? <Text className="font-[600] text-text-primary">{lead}</Text> : null}
+      {lead ? (
+        <Text className="font-[600] text-text-primary">{`${lineMark(lead)}${lead}`}</Text>
+      ) : null}
       {children}
     </Text>
   );

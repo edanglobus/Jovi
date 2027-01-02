@@ -88,13 +88,13 @@ describe("where a tech is now", () => {
     expect(off).toEqual(["Off through Dec 30", undefined, undefined, true]);
   });
 
-  it("Given a tech at one job and late to another, then the line names the one they are late to, in red", () => {
+  it("Given a tech at one job and late to another, then the line names the one they are late to, and how late is said once, in red", () => {
     const lucy = job("Lucy Hale", { status: "arrived" });
     const owen = job("Owen Clark");
     const late = { reason: "late", job: owen, lateSince: at("11:35"), techPhone: null } as const;
 
     const now = nowOf(tech({ now: on(lucy) }), { openNow: [lucy, owen], needsYou: [late] });
 
-    expect(now).toEqual(["25 min late to Owen", "late", "25 min late", false]);
+    expect(now).toEqual(["Late to Owen", "late", "25 min late", false]);
   });
 });

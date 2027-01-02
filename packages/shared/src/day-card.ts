@@ -111,6 +111,7 @@ export const dayTexts = {
   "day.tech.off": "Not taking jobs",
   "day.tech.offThrough": "Off through {day}",
   "day.tech.lateTo": "{time} late to {name}",
+  "day.tech.late": "Late to {name}",
 } satisfies Record<string, TextEntry>;
 
 export type DayTextKey = keyof typeof dayTexts;

@@ -1,6 +1,7 @@
 // Phone AnswerTiles (design/v4/servlex-look 9-tech, "Closing a job"): the answers to one question, big
 // and two in a row, or three when there are many. A press is the answer. On
 // a form the answer stays `picked`.
+import { DOUBLE_PRESS_MS } from "@jovi/shared";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useColors } from "../look";
 import { useRoomy } from "../use-roomy";
@@ -27,6 +28,21 @@ export type AnswerTilesProps<Id extends string> = {
   /** On a form: the answer so far, null for none. */
   picked?: Id | null;
 };
+
+/**
+ * The last answer given by a press. Shared by all questions on purpose: the next one is another AnswerTiles that
+ * stands in the same place, and no one reads a new question in that time.
+ */
+const last = { question: "", at: 0 };
+
+/** False for the second press of a fast double press that lands on the next question. */
+function isMeant(question: string): boolean {
+  const now = Date.now();
+  if (last.question !== question && now - last.at < DOUBLE_PRESS_MS) return false;
+  last.question = question;
+  last.at = now;
+  return true;
+}
 
 const tileWords = (isPicked: boolean, isOff: boolean) => {
   if (isPicked) return "text-text-on-action";
@@ -100,7 +116,9 @@ export function AnswerTiles<Id extends string>({
             aria-busy={working === id}
             aria-disabled={disabled}
             disabled={disabled}
-            onPress={() => onAnswer(id)}
+            onPress={() => {
+              if (picked !== undefined || isMeant(label)) onAnswer(id);
+            }}
             className={`${line === undefined ? "min-h-14" : "min-h-12"} grow flex-row items-center justify-center gap-2 rounded-[16px] px-2 ${line === undefined ? "py-3" : "py-1.5"} ${isPicked ? "bg-action-primary" : "bg-bg-card"} ${roomy ? row : "basis-full"}`}
           >
             {working === id ? <ActivityIndicator color={text.secondary} /> : null}

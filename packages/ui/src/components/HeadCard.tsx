@@ -1,7 +1,7 @@
 // Phone HeadCard (design/v4/ux-review/phone-tech-job.png): the top of a page about one thing. How far
 // it is, what it is, and the quick actions.
 
-import { directionMark } from "@jovi/shared";
+import { lineMark } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import type { IconName } from "../icons/names";
@@ -136,7 +136,7 @@ export function HeadCard({ steps, title, end, amount, line, place, actions = [] 
           // One stop for a screen reader: the whole address.
           <View accessible>
             <Text className="font-sans text-title text-text-primary">
-              {`${directionMark(place.street)}${place.street}`}
+              {`${lineMark(place.street)}${place.street}`}
             </Text>
             {place.city ? (
               <Text className="font-sans text-body text-text-tertiary">{place.city}</Text>

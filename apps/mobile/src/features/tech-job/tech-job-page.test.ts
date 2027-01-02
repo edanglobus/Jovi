@@ -345,6 +345,17 @@ describe("the owner's own job", () => {
     );
   });
 
+  it("Given a fast double press on On my way, then it isn't I'm here too, and later it can be pressed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { page, api } = await openJob(routes());
+    await page.press("On my way");
+    await page.press("I'm here");
+    expect(api.asked("moveJobStatus")).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 700);
+    await page.press("I'm here");
+    expect(api.asked("moveJobStatus")).toHaveLength(2);
+  });
+
   it("Given a job the owner does, then the customer canceled is there to press", async () => {
     const { page } = await openJob(routes());
     await page.press("Customer canceled");
