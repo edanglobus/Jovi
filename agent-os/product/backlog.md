@@ -916,6 +916,7 @@ Edan, 2027-01-02. B1008 to B1011 wait for Edan's yes to pictures 73 to 77 and wh
 | B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | blocked | Edan's yes to pictures 73 to 77. Security review           |
 | B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
 | B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+| B1012 | The receipt page doesn't say who did the job                                                                     | F6              | B1007 | done    | Edan, Jan 2                                                |
 
 ## Job sources, tips, customer places and codes (B981 to B990)
 
@@ -950,3 +951,4 @@ Pictures and rules: `design/v4/servlex-look/sources-tips-places/`.
 | B1004 | Booked on Today counts only the jobs still to come today, and a press on the profit shows it with the tax                                                | F17, Web, Mobile | B996       | done    | agent-os/specs/2027-01-02-0000-iphone-test-notes          |
 | B1005 | Addresses in the US and Israel for every business, its own area first; the field says when a search fails or finds none, web and phone                   | Web, Mobile      | B991       | done    | agent-os/specs/2027-01-02-0230-addresses-both-countries   |
 | B1006 | The second QA round before the release, web and phone: fast double presses, a too big price in simple words, Dark, tablets, long and Hebrew names        | UI, F3, F2       | B993       | done    | agent-os/specs/2027-01-02-0330-qa-second-round            |
+| B1023 | Addresses come while typing, without a pause, as on Google Maps, web and phone                                                                           | F1, Web, Mobile  | B1005      | done    | agent-os/specs/2027-01-02-0800-addresses-while-typing     |

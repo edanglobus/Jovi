@@ -817,10 +817,10 @@ describe("POST /v1/jobs with a placeId", () => {
     expect(placeSaves(db)).toEqual([]);
   });
 
-  it("Given a caller over the address limit (60 a minute, shared with suggest and resolve), when they create a job with a `placeId`, then maps is not asked and the job is created with no place", async () => {
+  it("Given a caller over the address limit (120 a minute, shared with suggest and resolve), when they create a job with a `placeId`, then maps is not asked and the job is created with no place", async () => {
     const maps = countingMaps();
     const { post, suggest, db } = setup({ maps });
-    for (let i = 0; i < 60; i++) await suggest("412 7th");
+    for (let i = 0; i < 120; i++) await suggest("412 7th");
 
     const response = await post({ ...body, placeId: BROOKLYN_PLACE });
 
@@ -830,17 +830,17 @@ describe("POST /v1/jobs with a placeId", () => {
     expect(savedNoPlace(db)).toBe(true);
   });
 
-  it("Given a caller who made 60 creates with a `placeId` in the last minute, when they call suggest, then it is 429 rate_limited (the limit is shared, derived)", async () => {
+  it("Given a caller who made 120 creates with a `placeId` in the last minute, when they call suggest, then it is 429 rate_limited (the limit is shared, derived)", async () => {
     const maps = countingMaps();
     const { post, suggest } = setup({ maps });
-    for (let i = 0; i < 60; i++) {
-      const id = `0193b6a0-7c00-7000-8000-0000000001${String(i).padStart(2, "0")}`;
+    for (let i = 0; i < 120; i++) {
+      const id = `0193b6a0-7c00-7000-8000-000000001${String(i).padStart(3, "0")}`;
       await post({ ...body, id, placeId: BROOKLYN_PLACE });
     }
 
     const response = await suggest("412 7th");
 
-    expect(maps.resolves).toHaveLength(60);
+    expect(maps.resolves).toHaveLength(120);
     expect(response.status).toBe(429);
     expect((await errorOf(response)).code).toBe("rate_limited");
   });
