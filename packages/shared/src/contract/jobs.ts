@@ -1953,7 +1953,7 @@ const boardSchema = z.object({
           noPrice: z.int().min(0).describe("Jobs among them with no price yet"),
         })
         .optional()
-        .describe("Only the jobs not finished yet (B1002). Left out by an older API"),
+        .describe("Only the jobs not finished yet (B1004). Left out by an older API"),
       techsOweCents: z
         .int()
         .nullable()

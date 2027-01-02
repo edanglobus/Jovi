@@ -134,7 +134,7 @@ describe("the counts and the money", () => {
   });
 });
 
-// Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1002)
+// Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B1004)
 describe("the day's money, with and before tax", () => {
   const read = (totals: object) =>
     dayNumbers({ totals, revenueCents: 16_275 } as unknown as Board, { t });

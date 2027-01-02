@@ -6,5 +6,5 @@
 - [x] New job with a field each, phone and web (B998)
 - [x] The live dot on Today, phone and web (B999)
 - [ ] New job on one page, phone then web (B1000, picture 69)
-- [x] Booked counts only the jobs to come, with and before tax (B1002)
+- [x] Booked counts only the jobs to come, with and before tax (B1004)
 - [x] The card of a count of 0 (B1003)

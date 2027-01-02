@@ -14727,7 +14727,7 @@ paths:
                             maximum: 9007199254740991
                           - type: "null"
                       booked:
-                        description: Only the jobs not finished yet (B1002). Left out by an older API
+                        description: Only the jobs not finished yet (B1004). Left out by an older API
                         type: object
                         properties:
                           withTaxCents:

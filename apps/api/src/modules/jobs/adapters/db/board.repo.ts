@@ -157,7 +157,7 @@ const boardAnswer = z
       techs_owe_cents: z.int().nullable(),
     }),
     settle_up_on: z.iso.date(),
-    // Left out by a database from before B1002.
+    // Left out by a database from before B1004.
     booked_ahead: z
       .object({ with_tax_cents: z.int(), before_tax_cents: z.int(), no_price: z.int() })
       .transform((ahead) => ({

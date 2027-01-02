@@ -1,4 +1,4 @@
--- B1002 acceptance: Booked is today's jobs that are not finished, with and before tax. Read at a fixed moment.
+-- B1004 acceptance: Booked is today's jobs that are not finished, with and before tax. Read at a fixed moment.
 -- Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes
 begin;
 create extension if not exists pgtap with schema extensions;

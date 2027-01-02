@@ -59,7 +59,7 @@
       is there once, and the picture behind the page doesn't have him either
 - [x] Given the blue card grows after it was drawn, then its blue fills all of it, with no hard line
 
-## Booked and tax on Today (B1002)
+## Booked and tax on Today (B1004)
 
 - [x] Given today's jobs, then Booked counts only those not finished yet; a closed one is in Paid so far once it is paid
 - [x] Given tax, then Booked and Paid so far show the money with tax, and "$100 + tax" smaller under it; with no tax one

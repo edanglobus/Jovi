@@ -1,4 +1,4 @@
--- B1002: Booked on Today is the money still to come: today's jobs that are not finished, with and before tax.
+-- B1004: Booked on Today is the money still to come: today's jobs that are not finished, with and before tax.
 -- Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes
 -- Functions only. jobs.board keeps every field it had; the API version before this one drops the new key.
 

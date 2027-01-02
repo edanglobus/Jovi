@@ -72,7 +72,7 @@ function withTax(cents: number, beforeTaxCents: number, { t }: Pick<DayTools, "t
   return { value: dayMoneyText(cents), ...(beforeTaxCents !== cents && { notes: [beforeTax] }) };
 }
 
-/** Booked is what today's jobs that are not finished will bring (B1002); a closed one is in Paid so far once paid. */
+/** Booked is what today's jobs that are not finished will bring (B1004); a closed one is in Paid so far once paid. */
 export function dayBooked(
   { booked, bookedCents }: Board["totals"],
   { t }: Pick<DayTools, "t">,
