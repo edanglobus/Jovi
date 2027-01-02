@@ -1,7 +1,7 @@
 // Who the job is for in the new look: phone, name and address as fields of their own, in any order (B998), with the
 // customers who fit under them, then a card with what the business knows of the one who is picked.
 import { isTooShortToAsk } from "@jovi/shared";
-import { ChoiceChips, DropList, FormNote, GroupCard, ListRow, space, TextLink } from "@jovi/ui";
+import { ChoiceChips, FormNote, GroupCard, ListRow, space, TextLink } from "@jovi/ui";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
@@ -65,8 +65,9 @@ export function useWhoPart(form: NewJobForm) {
   return {
     part: isKnown ? ("known" as const) : ("fields" as const),
     found: found && found.shown.length > 0 ? found : null,
-    /** In a row to press. They stay while more is typed, so nothing under them moves. */
-    latest: isKnown || isNew || !canSeeCustomers ? [] : latest,
+    /** In a row to press. They stay while more is typed and for someone new, so nothing under them moves. */
+    latest: isKnown || !canSeeCustomers ? [] : latest,
+    keepsLatestRoom: !isKnown && form.isLatestLoading,
     isNew,
     pick: (one: NewJobForm["latest"][number]) => {
       setPicked(true);
@@ -98,7 +99,13 @@ export function WhoIsIt({ form, draft, fields, who }: Props & { who: WhoPart }) 
         draft={draft}
         fields={fields}
         isAsked={who.isNew}
-        found={who.found && { by: who.found.by, list: <Found form={form} who={who} /> }}
+        found={
+          who.found && {
+            by: who.found.by,
+            rows: <Found form={form} who={who} />,
+            onNobody: who.sayNew,
+          }
+        }
       />
       {who.latest.length > 0 ? (
         <ChoiceChips
@@ -114,6 +121,8 @@ export function WhoIsIt({ form, draft, fields, who }: Props & { who: WhoPart }) 
           }}
           oneLine
         />
+      ) : who.keepsLatestRoom ? (
+        <View style={styles.lately} />
       ) : null}
     </>
   );
@@ -125,7 +134,7 @@ function Found({ form, who }: { form: NewJobForm; who: WhoPart }) {
   const { typed, shown, by } = found;
   const { more } = form.matches;
   return (
-    <DropList>
+    <>
       {/* First: most calls are from someone new (Edan, 2027-01-01). A street's own list has this already. */}
       {by !== "address" ? (
         <ListRow
@@ -153,7 +162,7 @@ function Found({ form, who }: { form: NewJobForm; who: WhoPart }) {
           <FormNote>{t("newJob.match.more", { count: more })}</FormNote>
         </View>
       ) : null}
-    </DropList>
+    </>
   );
 }
 
@@ -208,5 +217,7 @@ function Known({ form, draft, fields, onChange }: Props & { onChange: () => void
 
 const styles = StyleSheet.create({
   part: { gap: space.sm, zIndex: 1 },
+  // The title, the gap and a line of chips.
+  lately: { height: 74 },
   more: { padding: space.md },
 });

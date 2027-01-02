@@ -126,10 +126,14 @@ describe("what waits in Money, for More", () => {
     groups,
     totals: { ...list.totals, customersOweCents },
   });
-  it("Given two businesses customers owe, then the sum, and something waits", () => {
-    expect(moneyWaiting([owed(100_000), owed(24_000)])).toEqual({
+  it("Given customers owe, then how much, and something waits; with two businesses no amount, as money is never added across them", () => {
+    expect(moneyWaiting([owed(124_000)])).toEqual({
       isWaiting: true,
       toCollect: "$1,240 to collect",
+    });
+    expect(moneyWaiting([owed(100_000), owed(24_000)])).toEqual({
+      isWaiting: true,
+      toCollect: null,
     });
   });
 

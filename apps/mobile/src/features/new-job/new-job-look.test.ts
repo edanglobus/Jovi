@@ -202,6 +202,25 @@ describe("who is it for", () => {
     expect(screen.value("Name")).toBe("Dan Moss");
   });
 
+  it("Given a street a customer has, then they stand over the addresses, and Use it as I wrote it closes the list", async () => {
+    const screen = await open();
+    found = [tom];
+
+    await screen.type("Address", "88 Bay");
+    await pause(screen);
+    await pause(screen);
+
+    expect(rows(screen).map(([title]) => title)).toEqual([
+      "Tom Becker",
+      "9 Meisel Ave",
+      "Use it as I wrote it",
+    ]);
+    await screen.press("Use it as I wrote it");
+    expect(rows(screen)).toEqual([]);
+    expect(screen.value("Address")).toBe("88 Bay");
+    expect(latest(screen)).not.toEqual([]);
+  });
+
   it("Given a pressed customer, then a card says name, number and address, what they had before, and the rest shows in order", async () => {
     const screen = await open();
 

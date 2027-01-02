@@ -17,6 +17,7 @@ import { PendingJoin, usePendingJoin } from "../../team";
 import { NotTaking, OffersToTake, OfferToast, OutboxBar, useJobMoves } from "../../tech-job";
 import { MyThanks } from "../../thanks";
 import { WorkElsewhere } from "../components/WorkElsewhere";
+import { useEmptyTiles } from "../hooks/use-empty-tiles";
 import { useOwnerDay } from "../hooks/use-owner-day";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
 
@@ -30,7 +31,7 @@ export function OwnerDayScreen({
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);
-  const [hasEmptyTile, setEmptyTile] = useState(false);
+  const { emptyTiles, onEmptyTile } = useEmptyTiles();
   const { move, movingId, view: moveView } = useJobMoves();
   const onAct = (act: DayAct) => ("move" in act ? move(act.move) : setDoingNow(act.startNow));
   // The first board with a job to swipe says it, never two.
@@ -41,7 +42,7 @@ export function OwnerDayScreen({
   const offerCards = has("offers") ? <OffersToTake offers={shown.offers} /> : null;
   const thanks = has("thanks") ? <MyThanks timeZone={own.timeZone} /> : null;
   // The mascot stands in the page here, so the picture behind it never has him.
-  useDayOnPage({ jobs: null, hasMascot: isQuiet || hasEmptyTile });
+  useDayOnPage({ jobs: null, hasMascot: isQuiet || emptyTiles.length > 0 });
 
   return (
     <>
@@ -83,8 +84,8 @@ export function OwnerDayScreen({
             onSwiped={hint?.onDone}
             movingId={movingId}
             quiet={isOneBoard ? quiet : null}
-            hasMascot={isOneBoard || !quiet}
-            onEmptyTile={setEmptyTile}
+            hasMascot={isOneBoard || (!quiet && emptyTiles[0] === read.businessId)}
+            onEmptyTile={onEmptyTile}
           >
             {isOneBoard ? offerCards : null}
             {welcomes ? null : <GetStartedCard businessId={read.businessId} />}

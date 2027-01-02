@@ -55,7 +55,8 @@ export type SettleLook = {
 
 /** What waits in Money over every business the person owns. */
 export function moneyWaiting(lists: readonly JobsToSettle[]) {
-  const cents = lists.reduce((sum, { totals }) => sum + (totals.customersOweCents ?? 0), 0);
+  // Money is never added across businesses: with two, only the sign says it.
+  const cents = lists.length === 1 ? (lists[0]?.totals.customersOweCents ?? 0) : 0;
   return {
     isWaiting: lists.some((list) => !isAllSettled(list)),
     toCollect: cents > 0 ? t("more.toCollect", { amount: dayMoneyText(cents) }) : null,

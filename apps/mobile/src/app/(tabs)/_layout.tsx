@@ -30,6 +30,8 @@ export default function TabsLayout() {
   return (
     <>
       <Tabs
+        // Calendar goes back to where it was opened from, not to the first tab.
+        backBehavior="history"
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: bg.page } }}
         tabBar={(bar) => <CountedTabBar {...bar} action={newJob} />}
       >

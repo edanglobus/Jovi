@@ -35,14 +35,15 @@ export function NewCustomer({
   /** They are new: the keyboard goes on to what is still to be said. */
   isAsked?: boolean;
   /** The customers to pick from, under the field they were found by. */
-  found?: { by: "phone" | "name" | "address"; list: ReactNode } | null;
+  found?: { by: "phone" | "name" | "address"; rows: ReactNode; onNobody: () => void } | null;
 }) {
   const { errors } = form;
   const name = useRef<FieldRef>(null);
   const isWhole = lookupPhone(draft.phone) !== null;
   const isNamed = draft.customerName !== "";
   const isBlank = draft.phone === "" && !isNamed && draft.street === "";
-  const under = (field: "phone" | "name" | "address") => (found?.by === field ? found.list : null);
+  const under = (field: "phone" | "name") =>
+    found?.by === field ? <DropList>{found.rows}</DropList> : null;
   // A phone's number pad has no Next key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once they turn out to be new
   useEffect(() => {
@@ -51,7 +52,12 @@ export function NewCustomer({
     else if (!isNamed) name.current?.focus();
     else if (draft.street === "") fields?.address.current?.focus();
   }, [isAsked]);
-  const address = useAddress({ form, draft, input: fields?.address });
+  const address = useAddress({
+    form,
+    draft,
+    input: fields?.address,
+    found: found?.by === "address" ? found : null,
+  });
   return (
     <View style={styles.part}>
       <FieldBox
@@ -84,7 +90,7 @@ export function NewCustomer({
       />
       {under("name")}
       {address.field}
-      {under("address") ?? address.list}
+      {address.list}
     </View>
   );
 }
@@ -93,6 +99,8 @@ type AddressProps = {
   form: Fields;
   draft: NewJobDraft;
   input: RefObject<FieldRef | null> | undefined;
+  /** The customers at this street, over the addresses: one list, so neither hides the other. */
+  found?: { rows: ReactNode; onNobody: () => void } | null;
 };
 
 /** The address alone: of a customer who has several, or gets another one. */
@@ -110,20 +118,24 @@ export function AddressCard(props: AddressProps) {
 export const isPickingAddress = ({ addresses }: Pick<Fields, "addresses">): boolean =>
   addresses.rows.some(({ kind }) => kind === "suggestion");
 
+function addressHint({ isOff, isTown, isLast }: Record<"isOff" | "isTown" | "isLast", boolean>) {
+  if (isOff) return t("newJob.address.off");
+  if (isTown) return t("newJob.address.noNumber");
+  return isLast ? t("newJob.address.lastUsed") : undefined;
+}
+
 /** The field and the list under it. Two parts, as they stand in two cards. */
-function useAddress({ form, draft, input }: AddressProps) {
+function useAddress({ form, draft, input, found = null }: AddressProps) {
   const { errors, customer, addresses } = form;
   const [isFocused, setFocused] = useState(false);
   const known = customerAddresses(customer);
   const isAsked = draft.street === "" && known.length > 1;
   const isTown = (!isFocused || draft.picked !== null) && lacksStreetNumber(draft.street);
-  const hint = addresses.isOff
-    ? t("newJob.address.off")
-    : isTown
-      ? t("newJob.address.noNumber")
-      : isLastAddress(draft.street, customer)
-        ? t("newJob.address.lastUsed")
-        : undefined;
+  const hint = addressHint({
+    isOff: addresses.isOff,
+    isTown,
+    isLast: isLastAddress(draft.street, customer),
+  });
   const rows: AddressRow[] = isAsked
     ? known.map(({ address, label, isLast }) =>
         isLast ? { kind: "past", text: address } : { kind: "property", text: address, label },
@@ -131,6 +143,7 @@ function useAddress({ form, draft, input }: AddressProps) {
     : addresses.rows.filter((row) => row.kind === "suggestion" || isFocused);
   const keepAsTyped = () => {
     addresses.close();
+    found?.onNobody();
     Keyboard.dismiss();
   };
   return {
@@ -151,8 +164,9 @@ function useAddress({ form, draft, input }: AddressProps) {
       />
     ),
     list:
-      rows.length === 0 ? null : (
+      rows.length === 0 && !found ? null : (
         <DropList>
+          {found?.rows}
           {rows.map((row) => (
             <ListRow
               key={row.kind === "suggestion" ? row.placeId : `${row.kind} ${row.text}`}
@@ -164,7 +178,7 @@ function useAddress({ form, draft, input }: AddressProps) {
               onPress={() => void addresses.pick(row)}
             />
           ))}
-          {isPickingAddress(form) ? (
+          {isPickingAddress(form) || found ? (
             <ListRow
               title={t("newJob.address.asTyped")}
               line={draft.street}

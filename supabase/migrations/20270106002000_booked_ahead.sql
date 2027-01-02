@@ -16,7 +16,7 @@ begin
     select jsonb_build_object(
              'before_tax_cents', coalesce(sum(j.quoted_price_cents), 0),
              'with_tax_cents', coalesce(sum(j.quoted_price_cents
-               + (j.quoted_price_cents * coalesce(j.tax_basis_points, 0) + 5000) / 10000), 0),
+               + (j.quoted_price_cents::bigint * coalesce(j.tax_basis_points, 0) + 5000) / 10000), 0),
              'no_price', count(*) filter (where j.quoted_price_cents is null))
       from jobs.jobs j
      where j.business_id = booked_ahead.business and j.deleted_at is null

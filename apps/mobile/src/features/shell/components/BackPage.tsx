@@ -13,7 +13,9 @@ type Props = Omit<TabPageProps, "back" | "topInset"> & {
 export function BackPage({ parent, isTab = false, ...page }: Props) {
   const { top } = useSafeAreaInsets();
   const isNewLook = useIsNewLook();
-  const back = usePageBack(parent);
+  const behind = usePageBack(parent);
+  // Over the bar the one behind is the tab before, and its name is not known.
+  const back = isTab ? { ...behind, label: parent.label } : behind;
   return (
     <NewGroups isOn={isNewLook}>
       <TabPage {...page} {...(!(isTab && isNewLook) && { back })} topInset={top} />

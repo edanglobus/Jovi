@@ -69,7 +69,7 @@ export function DayBoard({
   /** False when he stands on the page already: never two. */
   hasMascot?: boolean;
   /** The picked count has no job, so the mascot stands in the page. */
-  onEmptyTile?: (isEmpty: boolean) => void;
+  onEmptyTile?: (businessId: string, isEmpty: boolean) => void;
   /** Between the day's numbers and its jobs: what can't wait (offers). */
   children?: ReactNode;
 }) {
@@ -153,7 +153,11 @@ function Day({ of, onAct, hint, quiet, hasMascot, onEmptyTile, children, ...row 
       <DayNumbers items={dayMoney(board)} />
       {children}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-      <Calm tile={groups.length === 0 ? only : null} {...{ quiet, hasMascot, onEmptyTile }} />
+      <Calm
+        tile={groups.length === 0 ? only : null}
+        businessId={view.businessId}
+        {...{ quiet, hasMascot, onEmptyTile }}
+      />
       {only ? null : <NeedsYou of={of} onPress={press} />}
       {day.isQuiet ? tomorrow : null}
       <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} {...row} />
@@ -173,12 +177,16 @@ function Day({ of, onAct, hint, quiet, hasMascot, onEmptyTile, children, ...row 
 /** One card at a time: what a pressed count of 0 says takes the place of the quiet day's. */
 function Calm({
   tile,
+  businessId,
   quiet,
   hasMascot = true,
   onEmptyTile,
-}: Pick<DayProps, "quiet" | "hasMascot" | "onEmptyTile"> & { tile: DayTileId | null }) {
+}: Pick<DayProps, "quiet" | "hasMascot" | "onEmptyTile"> & {
+  tile: DayTileId | null;
+  businessId: string;
+}) {
   const isEmptyTile = tile !== null;
-  useEffect(() => onEmptyTile?.(isEmptyTile), [onEmptyTile, isEmptyTile]);
+  useEffect(() => onEmptyTile?.(businessId, isEmptyTile), [onEmptyTile, businessId, isEmptyTile]);
   const words = tile
     ? { title: t(`day.tile.empty.${tile}`), line: t(`day.tile.emptyLine.${tile}`) }
     : quiet;

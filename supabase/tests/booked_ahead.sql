@@ -2,7 +2,7 @@
 -- Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
 create function pg_temp.u(short text) returns uuid language sql immutable as
   $$ select ('00000000-0000-0000-0000-000000897' || lpad(short, 3, '0'))::uuid $$;
@@ -84,6 +84,14 @@ select is(jobs.booked_ahead(pg_temp.u('00a'), '2026-12-18 17:00Z'),
   'Given the day in the business''s zone, then the open jobs from 00:00 to 00:00, the 8% of one on top, no done, canceled or deleted job, and one has no price');
 select is(jobs.booked_ahead(pg_temp.u('00a'), '2026-12-25 17:00Z'),
   '{"before_tax_cents": 0, "with_tax_cents": 0, "no_price": 0}'::jsonb, 'Given a day with no jobs, then zeros, not null');
+
+-- The biggest price with a tax doesn't fit an integer on the way; 0.50 at 1% is half a cent.
+set local session_replication_role = replica;
+update jobs.jobs set quoted_price_cents = 10000000, tax_basis_points = 825 where id = pg_temp.u('0c1');
+update jobs.jobs set quoted_price_cents = 50, tax_basis_points = 100 where id = pg_temp.u('0c4');
+set local session_replication_role = origin;
+select is(jobs.booked_ahead(pg_temp.u('00a'), '2026-12-18 17:00Z') -> 'with_tax_cents',
+  to_jsonb(10000000 + 825000 + 50 + 1 + 20001 + 1600 + 7200), 'Given a price of $100,000 or half a cent of tax, then it adds up');
 
 select pg_temp.sign_in('0a8');
 set local role jovi_api;
