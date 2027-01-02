@@ -913,6 +913,7 @@ Edan, 2027-01-02. B1008 to B1011 wait for Edan's yes to pictures 73 to 77 and wh
 | B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | blocked | Edan's yes to pictures 73 to 77. Security review           |
 | B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
 | B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+| B1012 | The receipt page doesn't say who did the job                                                                     | F6              | B1007 | done    | Edan, Jan 2                                                |
 
 ## Job sources, tips, customer places and codes (B981 to B990)
 

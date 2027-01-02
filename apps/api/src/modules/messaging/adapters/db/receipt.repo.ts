@@ -49,7 +49,6 @@ const receiptPageAnswer: z.ZodType<ReceiptPageFacts> = z.discriminatedUnion("out
     taxBasisPoints: z.int(),
     taxCents: centsSchema,
     paymentMethod: z.enum(paymentMethods),
-    techName: z.string().nullable(),
     logoId,
   }),
   z.object({ outcome: z.literal("expired"), business: pageBusiness, logoId }),
