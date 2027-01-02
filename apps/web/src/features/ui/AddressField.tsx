@@ -115,12 +115,12 @@ function Suggestion({
         isActive ? "bg-bg-hover" : "bg-transparent",
       )}
     >
+      {place ? null : (
+        <span aria-hidden="true" className="flex self-center text-fg-icon">
+          <Icon name="user" size={16} />
+        </span>
+      )}
       <span className="min-w-0 font-[500] text-text-primary wrap-anywhere">
-        {place ? null : (
-          <span aria-hidden="true" className="me-2 inline-flex align-text-bottom text-fg-icon">
-            <Icon name="user" size={16} />
-          </span>
-        )}
         {main}
         {rest ? "," : null}
       </span>
@@ -246,7 +246,10 @@ export function AddressField({
       <div className="relative">
         <Input
           {...input}
-          {...(trouble && !input.hint && { hint: t(`newJob.address.${trouble}`) })}
+          // Somebody is known there: the address is fine.
+          {...(trouble &&
+            people.length === 0 &&
+            !input.hint && { hint: t(`newJob.address.${trouble}`) })}
           autoComplete="off"
           role="combobox"
           aria-autocomplete="list"

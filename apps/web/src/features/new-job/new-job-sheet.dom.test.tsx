@@ -250,9 +250,11 @@ describe("New job in the new look: who it is for", () => {
     await type("address", "412 7th");
     await settle(300);
     const inPage = field("matches");
+    const said = clean(field("address"));
     await press(option("Maria Lopez") ?? null);
 
     expect(inPage).toBeNull();
+    expect(said).not.toContain("No address found");
     expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
   });
 
