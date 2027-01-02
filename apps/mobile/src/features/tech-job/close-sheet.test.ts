@@ -220,6 +220,14 @@ describe("Close the job", () => {
     expect(page.parts("Input").map(({ label }) => label)).toContain("Part name");
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices
+  it("Given a part to type, then its price field says it is the cost and that the customer doesn't see it (B1007)", async () => {
+    const { page } = await openClose();
+    await page.press("Add");
+    const cost = page.parts("Input").find(({ label }) => label === "Cost of one");
+    expect(cost).toMatchObject({ hint: "What was paid for it. The customer doesn't see this." });
+  });
+
   it("Given no price was told, or the tax rate can't be read, then the full form opens at once", async () => {
     const none = await openClose({}, { quotedPriceCents: null });
     expect(none.page.parts("SheetPage")).toHaveLength(1);

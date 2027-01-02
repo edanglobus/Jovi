@@ -959,8 +959,9 @@ export const en = {
   "close.partName": "Part name",
   "close.partNoName": "Part",
   "close.partNameNeeded": "Type the part's name",
-  "close.partPrice": "Price for one",
-  "close.partPriceInvalid": "Enter the price, like 6.40 (up to $100,000)",
+  "close.partPrice": "Cost of one",
+  "close.partPriceHint": "What was paid for it. The customer doesn't see this.",
+  "close.partPriceInvalid": "Enter the cost, like 6.40 (up to $100,000)",
   "close.partPaidBy": "Who paid",
   "close.partRefused":
     "This part can't be added: a job holds up to 50 parts and $100,000 per line.",

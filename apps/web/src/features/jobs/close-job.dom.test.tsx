@@ -345,7 +345,7 @@ describe("parts", () => {
 
     for (const [name, price] of tries) {
       await fill("Part name", name);
-      await fill("Price for one", price);
+      await fill("Cost of one", price);
       await press(inPanel("Add to this job"));
     }
     await wait(400);
@@ -363,8 +363,10 @@ describe("a part typed but not added", () => {
     await press(inPanel("Add a part"));
     await press(inPanel("Add to this job"));
     await fill("Part name", "Deadbolt");
-    await fill("Price for one", "12");
+    await fill("Cost of one", "12");
     const typed = panel();
+    // A part's price is its cost, not what the customer pays (B1007).
+    expect(typed).toContain("What was paid for it. The customer doesn't see this.");
 
     await press(closeButton());
     const said = { text: panel(), sent: sentTo("closeJob").length };
