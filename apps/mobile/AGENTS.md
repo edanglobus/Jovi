@@ -144,6 +144,8 @@ businesses)`; null means no button. The sheet reads every query again when it wo
 - The background fills the four tabs (`usePageBackground`), never a page under a tab. `MascotStreet` and `Scene` in `features/brand` draw it. Cards are
   `bg.card`; words with no card use `useWordsBack` of `@jovi/ui`. The mascot stands on Today only: a new card there that shows him must
   count in `hasMascot` (`TodayScreen.tsx`), or there are two
+- The clock (B1040) is kept beside them. Word a time with `formatTime`, `hourText` or `hourSpan` of `@jovi/shared`, never with your own "AM",
+  and when it is drawn: a word made as the file loads keeps the old clock. A phone picker takes `iosClock()` or `androidClock()` (`features/picker-field`)
 - To see screens in Dark without a phone: agent-os/learnings.md, 2026-12-26 (B674)
 
 ## Customers (B507, `features/customers`)

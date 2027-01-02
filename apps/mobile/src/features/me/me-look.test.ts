@@ -8,7 +8,7 @@ it("Given Settings in the new look, then the person's rows, each with its icon i
   expect(rows.map(({ label }) => label)).toEqual([
     "Your account",
     "Notifications",
-    "Look",
+    "Look and clock",
     "Join a team",
     "Help",
   ]);

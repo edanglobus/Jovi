@@ -14,6 +14,7 @@ import {
   formatDate,
   formatTime,
   freeHourFrom,
+  hourText,
   lateNote,
   minutesSince,
   nowLine,
@@ -63,7 +64,7 @@ export interface JobRow {
   kind: "job";
   id: string;
   time: string;
-  /** "AM" or "PM": a lock job at 7:00 can be either. */
+  /** "AM" or "PM": a lock job at 7:00 can be either. Empty in a 24-hour clock. */
   half: string;
   name: string;
   /** The job type, beside the customer; null when it is the name. */
@@ -118,8 +119,6 @@ export const monthDay = (day: string) => dayText(day, { month: "long", day: "num
 export const weekdayText = (day: string) => dayText(day, { weekday: "long" });
 const jobsText = (count: number) =>
   count === 0 ? t("calendar.noJobs") : t("calendar.jobs", { count });
-export const hourText = (hour: number) =>
-  t(hour % 24 < 12 ? "calendar.hourAm" : "calendar.hourPm", { hour: hour % 12 || 12 });
 /** The API names an erased person with empty text. */
 const nameOf = (name: string | undefined) => personName(name || null);
 
