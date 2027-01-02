@@ -10,6 +10,8 @@ export type FormNoteProps = {
   announce?: boolean;
   /** `center`: the line under a button. */
   align?: "start" | "center";
+  /** The first words, darker: the part that matters most. */
+  lead?: string | undefined;
   children: string;
 };
 
@@ -17,6 +19,7 @@ export function FormNote({
   tone = "neutral",
   announce = false,
   align = "start",
+  lead,
   children,
 }: FormNoteProps) {
   useAnnounce(tone === "error" || announce ? children : undefined, tone === "neutral");
@@ -38,6 +41,7 @@ export function FormNote({
       style={back}
       className={`font-sans text-body-small text-text-tertiary${side}`}
     >
+      {lead ? <Text className="font-[600] text-text-primary">{lead}</Text> : null}
       {children}
     </Text>
   );

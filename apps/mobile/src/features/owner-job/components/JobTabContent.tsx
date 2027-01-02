@@ -8,9 +8,10 @@ import { View } from "react-native";
 import { t } from "../../../i18n";
 import { DoNowDialog, type NowJob, nowJob } from "../../do-now";
 import { FactsToCopy, jobLine, stepTimes } from "../../job-page";
+import { callTechLabel } from "../../job-words";
 import { NextTimeCard } from "../../next-time-note";
 import { changeTechRoute } from "../../who-takes-it";
-import { callTechLabel, jobFacts, lateOf } from "../job-tabs";
+import { jobFacts, lateOf } from "../job-tabs";
 import type { OwnStep } from "../own-work";
 import { canCancelJob, editJobButton, type OwnerJobContext, type OwnerJobView } from "../owner-job";
 

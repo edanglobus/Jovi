@@ -3,13 +3,20 @@ import { useId } from "react";
 import { View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useColors } from "../look";
+import { useBoxKey } from "../use-box-key";
 
 export function PaleBlue() {
   const { step } = useColors();
   const id = useId();
+  const { key, onLayout } = useBoxKey();
   return (
-    <View aria-hidden className="absolute inset-0" style={{ pointerEvents: "none" }}>
-      <Svg width="100%" height="100%">
+    <View
+      aria-hidden
+      onLayout={onLayout}
+      className="absolute inset-0"
+      style={{ pointerEvents: "none" }}
+    >
+      <Svg key={key} width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={step.accepted} stopOpacity="0.2" />

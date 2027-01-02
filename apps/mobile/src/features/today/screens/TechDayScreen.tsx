@@ -15,7 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { useDayOnPage } from "../../appearance";
 import type { useSignedIn } from "../../auth";
-import { DaySteps, hasSwipes } from "../../board";
+import { DaySteps, hasSwipes, QuietCard } from "../../board";
 import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
@@ -23,16 +23,15 @@ import { NotificationsBell, useAskAfterJoining } from "../../notifications";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
 import {
+  NotTaking,
   OffersToTake,
   OfferToast,
   OutboxBar,
-  TakingSwitches,
   type TechDay,
   type TechPress,
   useJobMoves,
 } from "../../tech-job";
 import { MyThanks } from "../../thanks";
-import { QuietCard } from "../components/QuietCard";
 import { useSwipeHint } from "../hooks/use-swipe-hint";
 import { useTechDayLook } from "../hooks/use-tech-day-look";
 import { useTechPress } from "../hooks/use-tech-press";
@@ -66,6 +65,7 @@ export function TechDayScreen({
         {!day && shown.hasNextJobRead ? <NoDay tech={tech} /> : null}
         {/* Under the one blue card: what waits on this phone, and what the API refused (B958). */}
         <OutboxBar works={tech.read?.works} jobs={tech.read?.schedule} />
+        <NotTaking rows={own.switches} />
         {moveView}
         {problem ? <FormNote tone="error">{problem}</FormNote> : null}
         {quiet ? <QuietCard {...quiet} /> : null}
@@ -81,7 +81,6 @@ export function TechDayScreen({
             movingId={movingId}
           />
         ) : null}
-        <TakingSwitches rows={own.switches} />
         <MyScheduleRow earlier={tech.earlier} />
       </TabScreen>
       <OfferToast rail={own.offers.rail} />

@@ -186,6 +186,13 @@ export const refused = () => ({ kind: "refused" as const, text: t("insights.refu
 export const waiting = ({ errorCode }: Pick<OwnerRead, "errorCode">) =>
   errorCode === null ? loadingBody() : failedBody(errorCode);
 
+/** What the business kept in the running month, for More; null: not read, refused, or nothing yet. */
+export function monthSoFar(read: OwnerRead): string | null {
+  const data = dataOf(read);
+  if (!data || hasNoJobs(data)) return null;
+  return t("more.thisMonth", { amount: words.keptCard(data).title });
+}
+
 // ---- Insights ----
 
 type Lines = ReturnType<typeof words.keptCard>["chart"];

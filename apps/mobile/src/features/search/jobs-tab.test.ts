@@ -158,8 +158,12 @@ describe("a row's swipe (B929)", () => {
   const swiped = (item: JobsTableRow, businesses = owner) =>
     rowOf(item, businesses).swipe.map(({ id, label }) => [id, label]);
 
-  it("Given a job with a tech, then its customer by name and Change tech, never more", () => {
-    expect(swiped(late)).toEqual([
+  // Spec: agent-os/specs/2027-01-02-0000-iphone-test-notes (B996)
+  it("Given a job a tech has, then Call that tech and Change tech, never more; with no number, its customer", () => {
+    const withPhone = { ...late, techPhone: "+15125550100" };
+    expect(swiped(withPhone).map(([id]) => id)).toEqual(["tech", "change"]);
+    expect(rowOf(withPhone).swipe[0]).toMatchObject({ url: "tel:+15125550100" });
+    expect(swiped({ ...late, techPhone: null })).toEqual([
       ["customer", "Call Linda"],
       ["change", "Change tech"],
     ]);

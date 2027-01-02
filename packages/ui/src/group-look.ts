@@ -10,8 +10,9 @@ export const NewGroups = ({ isOn = true, children }: { isOn?: boolean; children:
 /** Inside it a secondary Button is gray with no line: its card is white already (`PictureCard`). */
 const OnWhiteCard = createContext(false);
 
-export const WhiteCard = ({ children }: { children: ReactNode }) =>
-  createElement(OnWhiteCard, { value: true }, children);
+/** `isOn` false: buttons that stand on the gray of a sheet, between its cards. */
+export const WhiteCard = ({ isOn = true, children }: { isOn?: boolean; children: ReactNode }) =>
+  createElement(OnWhiteCard, { value: isOn }, children);
 
 export const useOnWhiteCard = (): boolean => useContext(OnWhiteCard);
 

@@ -2,6 +2,7 @@
 // is in `job-routes`. Plain TS only, so the door loads in vitest.
 export {
   callLabel,
+  callTechLabel,
   commas,
   dayAhead,
   dayText,

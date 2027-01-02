@@ -2,6 +2,7 @@
 import { useId } from "react";
 import { type DimensionValue, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { useBoxKey } from "../use-box-key";
 
 export function TopFade({
   from,
@@ -15,13 +16,15 @@ export function TopFade({
 }) {
   // A browser looks for an id in the whole page.
   const id = useId();
+  const { key, onLayout } = useBoxKey();
   if (from === to) return null;
   return (
     <View
       aria-hidden
+      onLayout={onLayout}
       style={{ position: "absolute", top: 0, start: 0, end: 0, height, pointerEvents: "none" }}
     >
-      <Svg width="100%" height="100%">
+      <Svg key={key} width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={from} />

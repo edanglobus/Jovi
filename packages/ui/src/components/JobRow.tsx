@@ -8,6 +8,7 @@ import { useColors } from "../look";
 import { Avatar } from "./Avatar";
 import { FoundText } from "./FoundText";
 import { Icon } from "./Icon";
+import { LiveDot } from "./LiveDot";
 import { DimmingPressable } from "./PressArea";
 import { type SwipeAction, type SwipeForward, SwipeRow } from "./SwipeRow";
 
@@ -17,6 +18,8 @@ export type JobRowProps = {
   avatar?: string | undefined;
   /** A small sign after the title: "You" on a job of the person who reads. */
   mark?: string | undefined;
+  /** It is under way right now: a green dot after the title, read as these words ("Live now"). */
+  live?: string | undefined;
   line?: string | undefined;
   /** The line in the color of its step: what is late or not paid is red. */
   lineColor?: StepColor | undefined;
@@ -164,11 +167,12 @@ function ChosenRow({ checked, onPress, ...row }: JobRowProps & { checked: boolea
 function Words({
   title,
   mark,
+  live,
   line,
   lineColor,
   typed,
   note,
-}: Pick<JobRowProps, "title" | "mark" | "line" | "lineColor" | "typed" | "note">) {
+}: Pick<JobRowProps, "title" | "mark" | "live" | "line" | "lineColor" | "typed" | "note">) {
   const { fontScale } = useWindowDimensions();
   const { step } = useColors();
   // With large text nothing is cut: the name goes on under itself.
@@ -182,6 +186,7 @@ function Words({
         >
           <FoundText text={title} typed={typed} />
         </Text>
+        {live ? <LiveDot /> : null}
         {mark ? (
           <View className="shrink-0 rounded-full bg-bg-brand-selected px-2 py-0.5">
             <Text className="font-sans text-caption font-[600] text-text-link">{mark}</Text>
@@ -211,7 +216,10 @@ function Start({
   avatar,
   hasAction,
   ...words
-}: Pick<JobRowProps, "avatar" | "title" | "mark" | "line" | "lineColor" | "typed" | "note"> & {
+}: Pick<
+  JobRowProps,
+  "avatar" | "title" | "mark" | "live" | "line" | "lineColor" | "typed" | "note"
+> & {
   hasAction: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -239,6 +247,7 @@ function Row({
   avatar,
   amount,
   mark,
+  live,
   line,
   lineColor,
   typed,
@@ -253,7 +262,7 @@ function Row({
 }) {
   const { fontScale } = useWindowDimensions();
   const words = (
-    <Start {...{ title, avatar, mark, line, lineColor, typed, note }} hasAction={!!action} />
+    <Start {...{ title, avatar, mark, live, line, lineColor, typed, note }} hasAction={!!action} />
   );
   const basis = basisOf(amount, fontScale);
   const inside = "min-h-15 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-2.5";
@@ -265,7 +274,7 @@ function Row({
           <DimmingPressable
             {...spoken}
             role="button"
-            aria-label={[title, mark, line, note, amount].filter(Boolean).join(", ")}
+            aria-label={[title, live, mark, line, note, amount].filter(Boolean).join(", ")}
             onPress={onPress}
             className="min-w-0 shrink grow"
             style={basis}
@@ -321,7 +330,7 @@ function Row({
     <DimmingPressable
       {...spoken}
       role="button"
-      aria-label={[title, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
+      aria-label={[title, live, mark, line, note, end?.top, end?.under].filter(Boolean).join(", ")}
       onPress={onPress}
       className={inside}
     >

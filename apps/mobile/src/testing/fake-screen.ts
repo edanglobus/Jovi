@@ -177,6 +177,9 @@ export const ui = (() => {
     "ChoiceChips",
     "ChoicePair",
     "DetailPage",
+    "DropList",
+    "FieldBox",
+    "PersonTiles",
     "Dialog",
     "FormNote",
     "GroupCard",
@@ -273,8 +276,13 @@ interface Named {
 }
 const namedParts = (props: Record<string, unknown>) =>
   [props.action, props.main, props.second, props.last, props.more].filter(Boolean) as Named[];
+const tilesOf = (props: Record<string, unknown>) =>
+  (props.tiles as { id: string; title: string }[] | undefined)?.map(({ id, title }) => ({
+    value: id,
+    label: title,
+  }));
 const choicesOf = (props: Record<string, unknown>) =>
-  (props.choices ?? props.options ?? []) as { value: string; label: string }[];
+  (props.choices ?? props.options ?? tilesOf(props) ?? []) as { value: string; label: string }[];
 
 /** The words one node itself shows. */
 function ownWords({ type, props }: Node): string[] {
@@ -395,7 +403,7 @@ export function mount(screen: () => unknown, wait: () => Promise<unknown>) {
   const input = (label: string) =>
     nodes().find(
       (node) =>
-        ["Input", "InputRow", "PhoneInput"].includes(node.type as string) &&
+        ["FieldBox", "Input", "InputRow", "PhoneInput"].includes(node.type as string) &&
         node.props.label === label,
     );
 

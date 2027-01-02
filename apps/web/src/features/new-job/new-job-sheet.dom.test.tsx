@@ -123,13 +123,13 @@ const options = () =>
     .filter((one) => one.closest("[hidden]") === null)
     .map((one) => clean(one));
 const option = (start: string) =>
-  [...(panel()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])].find((one) =>
-    clean(one).startsWith(start),
-  );
-const focusFind = () => act(async () => input("find")?.focus());
+  [...(panel()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+    .filter((one) => one.closest("[hidden]") === null)
+    .find((one) => clean(one).startsWith(start));
+const focusOn = (name: string) => act(async () => input(name)?.focus());
 const key = (name: string) =>
   act(async () =>
-    input("find")?.dispatchEvent(
+    document.activeElement?.dispatchEvent(
       new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
     ),
   );
@@ -144,13 +144,13 @@ function Opener({ businessId = A }: { businessId?: string }) {
   );
 }
 async function fillRest() {
-  await type("find", "7185550142");
+  await type("phone", "7185550142");
   await type("address", "412 7th Ave");
   await pick("jobTypeId", "Drain cleaning");
 }
 
 describe("New job in the new look: who it is for", () => {
-  it("Given nothing is typed, when the search is pressed, then New customer and then the latest customers are listed", async () => {
+  it("Given New job opens, then phone, name and address are fields of their own; one that is pressed lists New customer and then the latest", async () => {
     api.answers.searchCustomers = () =>
       ok({
         items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn")],
@@ -158,10 +158,12 @@ describe("New job in the new look: who it is for", () => {
         total: 1,
       });
     await open();
-    await focusFind();
+    expect(["phone", "customerName", "address"].map(shownIn)).toEqual(["", "", ""]);
 
-    expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142, 412 7th Ave, Rekey"]);
-    expect(input("phone")).toBeNull();
+    for (const name of ["phone", "customerName"]) {
+      await focusOn(name);
+      expect(options()).toEqual(["New customer", "Maria Lopez 718-555-0142, 412 7th Ave, Rekey"]);
+    }
   });
 
   it("Given a name is typed, then who fits it shows with the typed part marked; a pick fills the card, and Change opens its fields", async () => {
@@ -177,8 +179,8 @@ describe("New job in the new look: who it is for", () => {
       );
     api.answers.lookupCustomer = () => ok({ customer: maria });
     await open();
-    await focusFind();
-    await type("find", "lop");
+    await focusOn("customerName");
+    await type("customerName", "lop");
     await settle(100);
 
     expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe("Lop");
@@ -187,21 +189,21 @@ describe("New job in the new look: who it is for", () => {
 
     expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
     expect(clean(field("customer"))).toContain("412 7th Ave, Brooklyn 11215");
-    expect(input("find")).toBeNull();
+    expect(input("phone")).toBeNull();
 
     await pressButton("Change the customer");
     expect(shownIn("address")).toBe("412 7th Ave, Brooklyn 11215");
     expect(shownIn("customerName")).toBe("Maria Lopez");
-    await pressButton("Search again");
-    expect(shownIn("find")).toBe("");
-    expect(document.activeElement).toBe(input("find"));
+    await pressButton("Someone else");
+    expect(["phone", "customerName", "address"].map(shownIn)).toEqual(["", "", ""]);
+    expect(document.activeElement).toBe(input("phone"));
   });
 
   it("Given a known customer with a note, when Change and another number are typed, then nothing of the first one is left", async () => {
     api.answers.lookupCustomer = (input) =>
       ok({ customer: JSON.stringify(input).includes("7185550142") ? maria : null });
     await open();
-    await type("find", "7185550142");
+    await type("phone", "7185550142");
     await settle(100);
     await type("notes", "Gate code 4411");
 
@@ -214,57 +216,62 @@ describe("New job in the new look: who it is for", () => {
     expect(document.querySelector<HTMLTextAreaElement>('[name="notes"]')?.value).toBe("");
   });
 
-  it.each([
-    ["718555", "718-555"],
-    ["412 7", "412 7"],
-  ])(
-    "Given a number or a street is typed (%s), then its part of the line is marked",
-    async (typed, marked) => {
-      api.answers.searchCustomers = () =>
-        ok({
-          items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn 11215")],
-          nextCursor: null,
-          total: 1,
-        });
-      await open();
-      await focusFind();
-      await type("find", typed);
-      await settle(100);
+  it("Given a part of a number is typed, then its part of the line is marked", async () => {
+    api.answers.searchCustomers = () =>
+      ok({
+        items: [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn 11215")],
+        nextCursor: null,
+        total: 1,
+      });
+    await open();
+    await focusOn("phone");
+    await type("phone", "718555");
+    await settle(100);
 
-      expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe(marked);
-    },
-  );
+    expect(shownIn("phone")).toBe("718-555");
+    expect(clean(option("Maria")?.querySelector(".text-text-link"))).toBe("718-555");
+  });
+
+  it("Given a street is typed first, then who lives there shows under it; a press picks them", async () => {
+    api.answers.searchCustomers = ({ body }) =>
+      ok({
+        items: body?.q
+          ? [found(maria.id, "Maria Lopez", maria.phone, "412 7th Ave, Brooklyn 11215")]
+          : [],
+        nextCursor: null,
+        total: 1,
+      });
+    api.answers.lookupCustomer = () => ok({ customer: maria });
+    await open();
+    await type("address", "412 7th");
+    await settle(300);
+    await press(field("matches")?.querySelector("button") ?? null);
+
+    expect(clean(field("customer"))).toContain("Maria Lopez 718-555-0142");
+  });
 
   it("Given a number nobody has, when a digit of it goes, then the fields and what is in them stay", async () => {
     await open();
-    await type("find", "7185550142");
+    await type("phone", "7185550142");
     await type("customerName", "Grace Kim");
     await type("phone", "718555014");
 
-    expect(input("find")).toBeNull();
-    expect(shownIn("customerName")).toBe("Grace Kim");
-  });
-
-  it("Given the number is still being looked up, then the search stays, so nothing typed is lost", async () => {
-    api.answers.lookupCustomer = () => never();
-    await open();
-    await type("find", "7185550142");
-
-    expect(input("find")).not.toBeNull();
-    expect(input("customerName")).toBeNull();
+    expect([shownIn("phone"), shownIn("customerName")]).toEqual(["718-555-014", "Grace Kim"]);
   });
 
   it("Given the arrow keys, then they move, Enter picks, and Escape closes the list but not the form", async () => {
     await open();
-    await focusFind();
-    await type("find", "Nora");
+    await focusOn("customerName");
+    await type("customerName", "Nora");
     await settle(100);
     await key("Escape");
     expect(options()).toEqual([]);
     expect(panel()).not.toBeNull();
 
     await key("ArrowDown");
-    expect(input("find")?.getAttribute("aria-activedescendant")).toBe(option("New customer")?.id);
+    expect(input("customerName")?.getAttribute("aria-activedescendant")).toBe(
+      option("New customer")?.id,
+    );
     await key("Enter");
     await settle();
 
@@ -272,44 +279,33 @@ describe("New job in the new look: who it is for", () => {
     expect(document.activeElement).toBe(input("phone"));
   });
 
-  it.each([
-    ["718555", "phone", "718-555"],
-    ["12 Oak St", "address", "12 Oak St"],
-    ["Nora", "customerName", "Nora"],
-  ])("Given %s is typed and New customer pressed, then it is in %s", async (typed, name, shown) => {
+  it("Given a part of a number and New customer, then the focus stays there; with the whole number it goes to the name", async () => {
     await open();
-    await focusFind();
-    await type("find", typed);
+    await focusOn("phone");
+    await type("phone", "718555");
     await press(option("New customer"));
+    expect(document.activeElement).toBe(input("phone"));
 
-    expect(shownIn(name)).toBe(shown);
-  });
-
-  it("Given a whole number nobody has, then the fields show with it and the focus goes on to the name", async () => {
-    await open();
-    await focusFind();
-    await type("find", "7185550142");
-
-    expect(shownIn("phone")).toBe("718-555-0142");
+    await type("phone", "7185550142");
+    await press(option("New customer"));
     expect(document.activeElement).toBe(input("customerName"));
-    await pressButton("Search again");
-    expect(shownIn("find")).toBe("");
   });
 
   it("Given who may not see customers, then the three fields show at once and nothing is searched", async () => {
     await open({ [A]: OWNER.filter((one) => one !== "customer.view") });
 
-    expect(input("find")).toBeNull();
     expect([input("phone"), input("customerName"), input("address")]).not.toContain(null);
-    expect(button("Search again")).toBeUndefined();
+    expect(button("Someone else")).toBeUndefined();
+    await focusOn("phone");
+    expect(options()).toEqual([]);
     expect(asked("searchCustomers")).toHaveLength(0);
   });
 
-  it("Given a send with nothing typed, then the focus goes to the search, which says what is missing", async () => {
+  it("Given a send with nothing typed, then the focus goes to the phone, which says what is missing", async () => {
     await open();
     await pressMain();
 
-    expect(document.activeElement).toBe(input("find"));
+    expect(document.activeElement).toBe(input("phone"));
     expect(clean(panel()?.querySelector('[data-error="phone"]'))).not.toBe("");
   });
 });
@@ -587,7 +583,7 @@ describe("New job in the new look: closing it", () => {
     expect(said()).toContain("New job closed");
 
     await pageButton("New job");
-    expect(shownIn("find")).toBe("");
+    expect(shownIn("phone")).toBe("");
     expect(picked("jobTypeId")).toEqual([]);
     await fillRest();
     await close();
@@ -613,12 +609,12 @@ describe("New job in the new look: closing it", () => {
   it("Given the job was for the person's second business, when Undo is pressed, then it is back there", async () => {
     await render({ [A]: OWNER, [B]: OWNER }, <Opener businessId={B} />);
     await press(document.querySelector<HTMLElement>("[data-from-slot]"));
-    await type("find", "7185550142");
+    await type("phone", "7185550142");
     await close();
     await settle(100);
     await pageButton("Undo");
 
-    expect(shownIn("phone") ?? shownIn("find")).toBe("718-555-0142");
+    expect(shownIn("phone")).toBe("718-555-0142");
     expect(picked("when")).toEqual(["Today, 2:00 PM"]);
     expect(said()).not.toContain("New job closed");
   });
@@ -628,7 +624,7 @@ describe("New job in the new look: closing it", () => {
     await render({ [A]: OWNER }, <Opener />);
     await press(document.querySelector<HTMLElement>("[data-from-slot]"));
 
-    expect(shownIn("find")).toBe("");
+    expect(shownIn("phone")).toBe("");
     expect(picked("when")).toEqual(["Today, 2:00 PM"]);
   });
 });
@@ -666,7 +662,7 @@ describe("New job in the new look: a customer with a job", () => {
         nextCursor: null,
       });
     await open();
-    await type("find", "7185550142");
+    await type("phone", "7185550142");
     await settle(100);
 
     expect(text()).toContain("Maria already has a job today at 1:45 PM.");
@@ -684,8 +680,8 @@ describe("New job in the new look: a customer with a job", () => {
         total: 1,
       });
     await open();
-    await focusFind();
-    await type("find", "Mar");
+    await focusOn("customerName");
+    await type("customerName", "Mar");
     await settle(100);
     expect(options()[0]).toBe("New customer, Mar");
     await key("Enter");

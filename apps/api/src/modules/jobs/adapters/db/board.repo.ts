@@ -157,6 +157,15 @@ const boardAnswer = z
       techs_owe_cents: z.int().nullable(),
     }),
     settle_up_on: z.iso.date(),
+    // Left out by a database from before B1004.
+    booked_ahead: z
+      .object({ with_tax_cents: z.int(), before_tax_cents: z.int(), no_price: z.int() })
+      .transform((ahead) => ({
+        withTaxCents: ahead.with_tax_cents,
+        beforeTaxCents: ahead.before_tax_cents,
+        noPrice: ahead.no_price,
+      }))
+      .optional(),
     // Left out by a database from before B897.
     left_today: z
       .object({
@@ -190,6 +199,7 @@ const boardAnswer = z
         inProgress: b.totals.in_progress,
         bookedCents: b.totals.booked_cents,
         techsOweCents: b.totals.techs_owe_cents,
+        ...(b.booked_ahead && { booked: b.booked_ahead }),
       },
       settleUpOn: b.settle_up_on,
       leftToday: b.left_today && { doneCents: b.left_today.done_cents, open: b.left_today.open },

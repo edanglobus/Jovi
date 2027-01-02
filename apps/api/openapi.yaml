@@ -14719,6 +14719,37 @@ paths:
                             minimum: -9007199254740991
                             maximum: 9007199254740991
                           - type: "null"
+                      paidBeforeTaxCents:
+                        description: paidCents without the tax. Null without job.close. Left out by an older API
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                      booked:
+                        description: Only the jobs not finished yet (B1004). Left out by an older API
+                        type: object
+                        properties:
+                          withTaxCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                            description: Quoted prices with each job's own tax
+                          beforeTaxCents:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                            description: Quoted prices before tax
+                          noPrice:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                            description: Jobs among them with no price yet
+                        required:
+                          - withTaxCents
+                          - beforeTaxCents
+                          - noPrice
+                        additionalProperties: false
                       techsOweCents:
                         anyOf:
                           - type: integer

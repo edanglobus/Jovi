@@ -3,23 +3,31 @@
 import type { StepColor } from "@jovi/shared";
 import { type PressableProps, Text, View } from "react-native";
 import { useColors } from "../look";
+import { Avatar } from "./Avatar";
 import { DimmingPressable } from "./PressArea";
 
 type RoundPillProps = Omit<PressableProps, "children" | "style"> & {
   label: string;
   on: boolean;
+  /** Whose letters stand before the words. */
+  avatar?: string;
   /** Left out: blue. */
   color?: StepColor | undefined;
 };
 
-export function RoundPill({ label, on, color = "accepted", ...props }: RoundPillProps) {
+export function RoundPill({ label, on, avatar, color = "accepted", ...props }: RoundPillProps) {
   const { bg, step, text } = useColors();
   return (
     <DimmingPressable {...props} className="min-h-11 min-w-11 max-w-full justify-center">
       <View
-        className="min-h-9 items-center justify-center rounded-full px-4 py-1.5"
+        className={`min-h-9 flex-row items-center justify-center gap-2 rounded-full py-1.5 pe-4 ${avatar ? "ps-1.5" : "ps-4"}`}
         style={{ backgroundColor: on ? step[color] : bg.card }}
       >
+        {avatar ? (
+          <View aria-hidden>
+            <Avatar name={avatar} size="sm" />
+          </View>
+        ) : null}
         <Text
           className="font-sans text-label font-[600]"
           style={{ color: on ? step.on : text.primary }}

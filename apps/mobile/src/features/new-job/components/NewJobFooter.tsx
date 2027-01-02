@@ -5,8 +5,10 @@ import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { assignFailedNote } from "../assign";
 import { draftWords } from "../draft-saver";
+import type { NewJobDraft } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { offersNote } from "../offers-state";
+import { whenInLine } from "../when-choices";
 import { mainButton, sendingLabel } from "../who";
 import { assigneeName } from "./BusyDialog";
 import { isPickingAddress } from "./NewCustomer";
@@ -83,6 +85,7 @@ function NextOrSend({
     <>
       {form.banner ? <FormNote tone="error">{form.banner}</FormNote> : null}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
+      {isNewLook && form.draft ? <SaidSoFar form={form} draft={form.draft} /> : null}
       {toDo ? (
         <Button variant="soft" onPress={() => onNext(toDo)}>
           {t(`newJob.first.${toDo}`)}
@@ -102,6 +105,25 @@ function NextOrSend({
       ) : null}
       {form.sending || !(missing || toDo) ? <Send {...{ form, isNewLook }} /> : null}
     </>
+  );
+}
+
+/** The job in one line, to read back to the customer: "Lockout, Tom Becker, now". */
+function SaidSoFar({ form, draft }: { form: NewJobForm; draft: NewJobDraft }) {
+  const when = whenInLine(draft, new Date(), form.zone.timeZone);
+  const [lead, ...rest] = [form.jobType?.name, draft.customerName.trim()].filter(Boolean);
+  // Always a line, so the page keeps its height.
+  if (!lead) {
+    const start = when ? t("newJob.line.start", { when }) : t("newJob.line.noTime");
+    return <FormNote align="center">{start}</FormNote>;
+  }
+  return (
+    <FormNote align="center" lead={lead}>
+      {[...rest, when]
+        .filter(Boolean)
+        .map((one) => `, ${one}`)
+        .join("")}
+    </FormNote>
   );
 }
 

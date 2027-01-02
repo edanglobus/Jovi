@@ -48,6 +48,6 @@ export {
   sheetOptions,
 } from "./sheet-options";
 export type { AllUnsent, UnsentChanges, UnsentSource } from "./sign-out-warning";
-export { APP_TABS, type AppTab } from "./tabs";
+export { APP_TABS, type AppTab, TAB_ROUTES } from "./tabs";
 export { useCloseInsets } from "./use-close-insets";
 export { useLockedSheetInsets } from "./use-locked-sheet-insets";

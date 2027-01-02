@@ -13,8 +13,8 @@ import {
 } from "@jovi/ui";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
+import { useTabBarRoom } from "../../shell";
 import { useWorks } from "../hooks/use-works";
 import { type LookGroup, scheduleLook } from "../schedule-look";
 
@@ -40,7 +40,7 @@ export function ScheduleDays({
   reminder: string | null;
   onOpen: (job: ScheduleJob) => void;
 }) {
-  const { bottom } = useSafeAreaInsets();
+  const room = useTabBarRoom();
   const works = useWorks([...(earlier ?? []), ...schedule.jobs]);
   const [picked, setPicked] = useState<string | null>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -89,7 +89,7 @@ export function ScheduleDays({
       <ScrollView
         ref={scroll}
         onScrollBeginDrag={closeSwipedRow}
-        contentContainerStyle={{ gap: tokens.space[4], paddingBottom: bottom + tokens.space[6] }}
+        contentContainerStyle={{ gap: tokens.space[4], paddingBottom: room + tokens.space[6] }}
       >
         {groups.map((group) => (
           <View

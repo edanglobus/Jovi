@@ -27,3 +27,30 @@ it.each([
   expect(items.find(({ id }) => id === "jobs")).toEqual(jobs);
   expect(items.filter(({ id, count }) => id !== "jobs" && count)).toEqual([]);
 });
+
+it("Given the new look, then More opens the list and is on for Money, with a dot when something waits there", async () => {
+  const onOpen = vi.fn();
+  const routes = [{ name: "today" }, { name: "money" }];
+  const at = async (index: number, isMoneyWaiting: boolean) => {
+    const more = { hasCalendar: true, hasSchedule: false, isMoneyWaiting, onOpen };
+    const bar = { state: { index, routes }, insets: { bottom: 0 }, needsYou: 0, action: null };
+    const page = await open(() => jsx(AppTabBar as never, { ...bar, more } as never));
+    return page.parts("TabBar").at(-1) as {
+      active: string;
+      items: { id: string; label: string; sign?: string }[];
+      onSelect: (id: string) => void;
+    };
+  };
+
+  const today = await at(0, false);
+  today.onSelect("more");
+  const money = await at(1, true);
+
+  expect(today.items.map(({ label }) => label)).toEqual(["Today", "Jobs", "Calendar", "More"]);
+  expect([today.active, money.active]).toEqual(["today", "more"]);
+  expect([today.items[3]?.sign, money.items[3]?.sign]).toEqual([
+    undefined,
+    "More, something waits in Money",
+  ]);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+});
