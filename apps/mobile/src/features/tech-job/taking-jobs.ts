@@ -79,7 +79,7 @@ export function takingRows(
 export function takingSwitches(
   reads: readonly AvailabilityRead[],
   isQuiet: boolean,
-): (TakingRow & { line: string })[] {
+): (TakingRow & { line: string; offTitle: string })[] {
   return reads.flatMap(({ businessId, name, data }) => {
     if (data === undefined || isRefused(data)) return [];
     const on = data.available;
@@ -88,6 +88,7 @@ export function takingSwitches(
         businessId,
         on,
         title: reads.length > 1 ? t("techDay.takingFrom", { name }) : t("techDay.taking"),
+        offTitle: reads.length > 1 ? t("techDay.offTitleFrom", { name }) : t("techDay.offTitle"),
         line: t(!on ? "techDay.notTaking" : isQuiet ? "techDay.takingQuiet" : "techDay.takingLine"),
       },
     ];

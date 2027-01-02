@@ -14,11 +14,13 @@ import {
   type DayRowWords,
   type DayStep,
   DEFAULT_LOCALE,
+  dayBooked,
   dayCardWords,
   dayCustomer,
   dayMoneyText,
   dayOpensAt,
   dayOwnRowWords,
+  dayPaid,
   dayPercent,
   dayPieces,
   dayRowWords,
@@ -27,6 +29,7 @@ import {
   firstNameOf,
   formatDate,
   freeSpans,
+  isUnderWay,
   JOB_STEPS,
   type JobStep,
   lanes,
@@ -101,10 +104,10 @@ export function cardProgress({ day: { progress } }: DayOfBoard): DayCardProps["p
   return { done, all, label };
 }
 
-/** "3 of 8" jobs done ("0" jobs today with none), "$1,575" booked today, "$335" paid so far (only for who may see it). */
+/** "3 of 8" jobs done ("0" jobs today with none), "$1,575" booked, for the jobs not finished yet, "$335" paid so far (only for who may see it). */
 export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProps["numbers"]> {
   const { done, all } = day.progress;
-  const { bookedCents, paidCents = board.revenueCents } = board.totals;
+  const paid = dayPaid(board);
   return [
     all === 0
       ? { value: "0", label: t("dashboard.day.jobsToday") }
@@ -112,10 +115,8 @@ export function cardNumbers({ board, day }: DayOfBoard): NonNullable<DayCardProp
           value: t("dashboard.day.doneOf", { done, count: all }),
           label: t("dashboard.day.jobsDone"),
         },
-    { value: dayMoneyText(bookedCents), label: t("dashboard.day.booked") },
-    ...(paidCents === null
-      ? []
-      : [{ value: dayMoneyText(paidCents), label: t("dashboard.day.paid") }]),
+    { value: dayBooked(board.totals), label: t("dashboard.day.booked") },
+    ...(paid ? [{ value: paid, label: t("dashboard.day.paid") }] : []),
   ];
 }
 
@@ -177,6 +178,7 @@ export interface DayRow {
   time: string;
   title: string;
   mark?: string;
+  live?: string;
   line?: string;
   /** Null: no tech yet. */
   tech: RowTech | null;
@@ -272,12 +274,14 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     .join(", ");
   const cents =
     step === "done" ? (job.notPaid?.totalCents ?? paidCents(job)) : (job.quotedPriceCents ?? null);
+  const live = isUnderWay(job) ? { live: t("day.live") } : {};
   const start = job.scheduledAt;
   const isLater = step === "accepted" && start !== null && Date.parse(start) > of.now.getTime();
   return {
     job,
     time: rowTime(job, board),
     title: dayCustomer(job),
+    ...live,
     ...(line && { line }),
     tech:
       job.techId === null || day.worksAlone

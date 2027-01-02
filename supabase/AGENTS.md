@@ -45,7 +45,7 @@
   job.close live) fill its money once. A read that sums done jobs asks `amount_cents is not null`; what is owed is `jobs.not_paid`
 - Notes for next time (B866): `jobs.next_time_note`, `jobs.leave_next_time_note`, `jobs.remove_next_time_note` (`jovi_api`, rights live)
   are the only way to `jobs.next_time_notes`. The place of a note is its job: same customer and `jobs.same_address_key`. A copy keeps none
-- The new look (B897, B901): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open
+- The new look (B897, B901, B1004: `jobs.booked_ahead`, the same way, sums the jobs not finished yet): `jobs.left_today` (granted to no one, read by `jobs.board`) answers what done jobs left and the percents of the open
   ones: the API splits them, never SQL. `jobs.job_history` (`jovi_api`, job.view_all live) is the only door to `jobs.job_events` for the History tab, no GPS point.
   `jobs.offer_money` (B898, granted to no one, read by `dispatch.offer_card` while the offer is open) gives one tech their own percents only.
   `dispatch.undo_accept` (`jovi_api`, job.accept live) takes an accept back for 30 seconds: also `UNDO_ACCEPT_SECONDS`, change both.

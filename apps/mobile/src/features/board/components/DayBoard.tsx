@@ -12,7 +12,7 @@ import {
   space,
   themed,
 } from "@jovi/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { t } from "../../../i18n";
 import { useJustSent } from "../../new-job";
@@ -37,6 +37,7 @@ import { type NeedButton, needsYouCard } from "../needs-you";
 import { jobsBehind } from "../open-jobs";
 import { BoardJobActions } from "./BoardJobActions";
 import { DaySteps } from "./DaySteps";
+import { QuietCard } from "./QuietCard";
 
 export function DayBoard({
   read,
@@ -46,6 +47,9 @@ export function DayBoard({
   hint,
   onSwiped,
   movingId,
+  quiet,
+  hasMascot = true,
+  onEmptyTile,
   children,
 }: {
   read: BoardRead;
@@ -60,6 +64,12 @@ export function DayBoard({
   onSwiped: (() => void) | undefined;
   /** The job whose step is on its way. */
   movingId: string | null;
+  /** The words of a day with nothing ahead. */
+  quiet?: { title: string; line: string } | null;
+  /** False when he stands on the page already: never two. */
+  hasMascot?: boolean;
+  /** The picked count has no job, so the mascot stands in the page. */
+  onEmptyTile?: (businessId: string, isEmpty: boolean) => void;
   /** Between the day's numbers and its jobs: what can't wait (offers). */
   children?: ReactNode;
 }) {
@@ -73,7 +83,9 @@ export function DayBoard({
         </Text>
       ) : null}
       {of ? (
-        <Day {...{ of, onAct, hint, onSwiped, movingId }}>{children}</Day>
+        <Day {...{ of, onAct, hint, onSwiped, movingId, quiet, hasMascot, onEmptyTile }}>
+          {children}
+        </Day>
       ) : (
         <>
           {children}
@@ -104,12 +116,15 @@ function Loading() {
   );
 }
 
-type DayProps = Pick<Parameters<typeof DayBoard>[0], "onAct" | "hint" | "onSwiped" | "movingId"> & {
+type DayProps = Pick<
+  Parameters<typeof DayBoard>[0],
+  "onAct" | "hint" | "onSwiped" | "movingId" | "quiet" | "hasMascot" | "onEmptyTile"
+> & {
   of: DayOfBoard;
   children: ReactNode;
 };
 
-function Day({ of, onAct, hint, children, ...row }: DayProps) {
+function Day({ of, onAct, hint, quiet, hasMascot, onEmptyTile, children, ...row }: DayProps) {
   const { board, day, view } = of;
   const [only, setOnly] = useState<DayTileId | null>(null);
   const [picked, setPicked] = useState<BoardJob[]>([]);
@@ -138,11 +153,11 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
       <DayNumbers items={dayMoney(board)} />
       {children}
       {problem ? <FormNote tone="error">{problem}</FormNote> : null}
-      {only && groups.length === 0 ? (
-        <FormNote announce align="center">
-          {t("day.tile.empty")}
-        </FormNote>
-      ) : null}
+      <Calm
+        tile={groups.length === 0 ? only : null}
+        businessId={view.businessId}
+        {...{ quiet, hasMascot, onEmptyTile }}
+      />
       {only ? null : <NeedsYou of={of} onPress={press} />}
       {day.isQuiet ? tomorrow : null}
       <DaySteps groups={groups} onPress={press} hint={isHintLater ? null : hint} {...row} />
@@ -157,6 +172,25 @@ function Day({ of, onAct, hint, children, ...row }: DayProps) {
       />
     </>
   );
+}
+
+/** One card at a time: what a pressed count of 0 says takes the place of the quiet day's. */
+function Calm({
+  tile,
+  businessId,
+  quiet,
+  hasMascot = true,
+  onEmptyTile,
+}: Pick<DayProps, "quiet" | "hasMascot" | "onEmptyTile"> & {
+  tile: DayTileId | null;
+  businessId: string;
+}) {
+  const isEmptyTile = tile !== null;
+  useEffect(() => onEmptyTile?.(businessId, isEmptyTile), [onEmptyTile, businessId, isEmptyTile]);
+  const words = tile
+    ? { title: t(`day.tile.empty.${tile}`), line: t(`day.tile.emptyLine.${tile}`) }
+    : quiet;
+  return words ? <QuietCard {...words} hasMascot={hasMascot} /> : null;
 }
 
 type Part = { of: DayOfBoard; onPress: (press: DayPress) => void };

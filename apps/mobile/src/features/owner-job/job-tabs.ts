@@ -104,9 +104,3 @@ export const SHARE = TECH_SHARE_ROW;
 
 export const moneyTab = (job: JobDetail, share: JobPercentPreview, holder: JobHolder) =>
   openJobMoney({ quotedPriceCents: job.quotedPriceCents, tax: taxFact(job), share, holder }, t);
-
-/** The main button until the tech is there: the person who can say when. */
-export const callTechLabel = ({ techName }: Pick<JobDetail, "techName">): string => {
-  const name = firstNameOf(techName);
-  return name ? t("jobPage.call", { name }) : t("jobPage.callTech");
-};

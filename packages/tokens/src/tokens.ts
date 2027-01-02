@@ -144,7 +144,8 @@ export const color = {
     },
     "fg": {
       "brand": "#155EEF",
-      "icon": "#6F7682"
+      "icon": "#6F7682",
+      "live": "#12A36E"
     },
     "chart": {
       "cardTint": "#E4EDFF",

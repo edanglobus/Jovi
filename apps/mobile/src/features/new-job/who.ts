@@ -394,3 +394,84 @@ export function sendTo(view: WhoView): { freeTechIds?: string[]; isLater: boolea
   const free = freeOf(view);
   return free ? { freeTechIds: free.map(({ id }) => id), isLater } : { isLater };
 }
+
+/** One choice of who goes, in a row of tiles (B1000). */
+export interface WhoTile {
+  id: string;
+  title: string;
+  line: string;
+  /** In place of letters: everyone, or nobody yet. */
+  icon?: "users" | "clock";
+  isFree: boolean;
+  picked: boolean;
+  /** What a press picks. */
+  pick: { tech: PickedTech } | { who: Who };
+}
+
+/** Everyone free, each tech, You and Later; null without `job.assign`. */
+export function whoTiles(view: WhoView, isLoading: boolean): WhoTile[] | null {
+  const card = whoCard(view, isLoading);
+  if (!card) return null;
+  const { everyone, rows, others } = card;
+  const choice = (one: Omit<WhoTile, "id" | "pick">, who: Who): WhoTile => ({
+    ...one,
+    id: who,
+    pick: { who },
+  });
+  const self = others.find(({ value }) => value === "self");
+  const none = others.find(({ value }) => value === "none");
+  return [
+    ...(everyone && everyone.picked !== null
+      ? [
+          choice(
+            {
+              title: everyone.title,
+              line: everyone.line,
+              icon: "users",
+              isFree: false,
+              picked: everyone.picked,
+            },
+            "all",
+          ),
+        ]
+      : []),
+    ...rows.map(({ tech, line, state, picked }) => ({
+      id: tech.id,
+      title: shortOf(view, tech),
+      line: line ?? "",
+      isFree: state === "free",
+      picked,
+      pick: { tech },
+    })),
+    ...(self
+      ? [
+          choice(
+            {
+              title: t("newJob.goes.you"),
+              line: t("newJob.band.self"),
+              isFree: false,
+              picked: self.picked,
+            },
+            "self",
+          ),
+        ]
+      : []),
+    choice(
+      {
+        title: t("newJob.goes.later"),
+        line: t("newJob.goes.none"),
+        icon: "clock",
+        isFree: false,
+        picked: none?.picked ?? false,
+      },
+      "none",
+    ),
+  ];
+}
+
+/** Under the tiles: what is in the way, like "Chris is busy now"; null: nothing. */
+export function whoWarning(view: WhoView, isLoading: boolean): string | null {
+  const goes = whoGoes(view, isLoading);
+  if (!goes?.isWarning) return null;
+  return whoOf(settledDraft(view), view.can) === "all" ? goes.title : goes.line;
+}

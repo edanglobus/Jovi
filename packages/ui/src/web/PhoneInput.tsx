@@ -40,6 +40,9 @@ function shape(field: HTMLInputElement, shown: (typed: string) => string): strin
   return text;
 }
 
+/** A US number as it is written, in the field and as the answer. */
+export const shapePhone = (field: HTMLInputElement): string => shape(field, typedPhone);
+
 type CodeSelectProps = {
   code: string;
   label: string;
@@ -119,7 +122,7 @@ export function PhoneInput({ onValueChange, countries, ...props }: PhoneInputPro
       {...props}
       type="tel"
       inputMode="tel"
-      onChange={(event) => onValueChange(shape(event.currentTarget, typedPhone))}
+      onChange={(event) => onValueChange(shapePhone(event.currentTarget))}
     />
   );
 }

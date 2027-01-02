@@ -22,31 +22,9 @@ export interface MeRow {
   href: Href;
 }
 
-/** What Me may lead to, asked by the route: those features know who may open them. */
-export type MeAccess = {
-  hasSchedule: boolean;
-  hasCustomers: boolean;
-  team: { href: Href; value: string | null } | null;
-};
-
-/** Me in the new look (B935, design/v4/servlex-look/21-today-colors-phone): the work, then the person. */
-export function newMeRows({ hasSchedule, hasCustomers, team }: MeAccess, look: string) {
-  const work: (MeRow | false | null)[] = [
-    hasSchedule && {
-      label: t("mySchedule.open"),
-      icon: "calendar",
-      iconColor: "accepted",
-      href: "/my-schedule",
-    },
-    hasCustomers && {
-      label: t("customers.title"),
-      icon: "users",
-      iconColor: "accepted",
-      href: "/customers",
-    },
-    team && { label: t("team.title"), icon: "user", iconColor: "arrived", ...team },
-  ];
-  const you: MeRow[] = [
+/** Settings in the new look (B935, B997): the person's own rows. The work's are in More. */
+export function newMeRows(look: string): MeRow[] {
+  return [
     {
       label: t("me.account"),
       icon: "user",
@@ -74,5 +52,4 @@ export function newMeRows({ hasSchedule, hasCustomers, team }: MeAccess, look: s
     },
     { label: t("me.help.title"), icon: "message", iconColor: "accepted", href: "/help" },
   ];
-  return { work: work.filter((row) => row !== false && row !== null), you };
 }

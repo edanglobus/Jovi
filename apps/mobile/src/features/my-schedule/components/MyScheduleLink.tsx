@@ -18,12 +18,13 @@ export function MyScheduleLink({ earlier }: { earlier: readonly ScheduleJob[] | 
   );
 }
 
-/** The same row in the new look (B900). */
+/** In the new look My schedule is on the bar or in More (B997), so this says only that old jobs are still open. */
 export function MyScheduleRow({ earlier }: { earlier: readonly ScheduleJob[] | undefined }) {
   const { title, line, href } = myScheduleRow(earlier);
+  if (!line) return null;
   return (
     <StepGroup>
-      <JobRow title={title} line={line ?? undefined} onPress={() => router.push(href)} />
+      <JobRow title={title} line={line} onPress={() => router.push(href)} />
     </StepGroup>
   );
 }

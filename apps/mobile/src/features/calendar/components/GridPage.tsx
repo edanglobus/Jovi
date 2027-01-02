@@ -4,11 +4,11 @@ import { Button, DayGrid, space } from "@jovi/ui";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { ThingCard } from "../../brand";
+import { useTabBarRoom } from "../../shell";
 import { dayGrid } from "../day-grid";
-import { addSlot, type DayView, freeDay } from "../day-list";
+import { type DayView, freeDay } from "../day-list";
 import { newJobParams, type Slot } from "../slot";
 
 export function GridPage({
@@ -25,7 +25,7 @@ export function GridPage({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const { bottom } = useSafeAreaInsets();
+  const room = useTabBarRoom();
   const onSlot = (slot: Slot) => router.push({ pathname: "/new-job", params: newJobParams(slot) });
   const grid = view && dayGrid(view, me, { onOpen: (route) => router.push(route), onSlot });
   const free = view && freeDay(view);
@@ -33,7 +33,7 @@ export function GridPage({
     return (
       <ScrollView
         style={styles.page}
-        contentContainerStyle={[styles.content, { paddingBottom: bottom + space.xxl }]}
+        contentContainerStyle={[styles.content, { paddingBottom: room + space.xl }]}
       >
         {children}
         {note}
@@ -41,7 +41,6 @@ export function GridPage({
       </ScrollView>
     );
   }
-  const slot = addSlot(view);
   return (
     <View style={styles.page}>
       {/* Old jobs must say so. */}
@@ -50,15 +49,8 @@ export function GridPage({
         // Another day opens at its own first job.
         key={view.day}
         {...grid}
-        bottomInset={bottom + space.xxl}
+        bottomInset={room + space.xl}
         before={children}
-        after={
-          slot ? (
-            <Button size="md" variant="secondary" icon="plus" onPress={() => onSlot(slot)}>
-              {t("calendar.add")}
-            </Button>
-          ) : null
-        }
       />
     </View>
   );

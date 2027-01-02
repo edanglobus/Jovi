@@ -1132,12 +1132,15 @@ export {
 } from "./day-card";
 // The day on a phone, in both apps (B951).
 export {
+  type DayNumberWords,
   type DayRowOf,
   type DayRowWords,
   type DayTile,
   type DayTileId,
+  dayBooked,
   dayNumbers,
   dayOwnRowWords,
+  dayPaid,
   dayRowTime,
   dayRowWords,
   dayTileSteps,
@@ -1147,6 +1150,7 @@ export {
   type DayPiece,
   dayPercent,
   dayPieces,
+  isUnderWay,
   pieceColor,
   placedJobs,
 } from "./day-pieces";
@@ -1420,6 +1424,8 @@ export {
   paidTotal,
   startPaid,
 } from "./mark-paid";
+// An address in two languages, in the order it was written (B996).
+export { directionMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";
 // New job's rules, the same on the phone and the web (B379).
@@ -1446,6 +1452,7 @@ export {
   customerMatches,
   fieldOfTyped,
   foundAddress,
+  isTooShortToAsk,
   type KnownAddress,
   LATEST_CUSTOMERS,
   type TypedCustomer,
