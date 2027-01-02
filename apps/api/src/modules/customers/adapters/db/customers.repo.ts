@@ -1,11 +1,12 @@
 // Postgres side of CustomersRepo: customers.find_by_phone (migrations 20261213211500, B83),
 // customers.erase (20261215020200, B59), customers.search and customers.by_id (20261215053000,
-// B25; search last address and last job 20261215064100, B105; by_id money
+// B25; the list is customers.list since 20270106000000, B1002; search last address and last job 20261215064100, B105; by_id money
 // and last job 20261223223000, B502), customers.edit (20261223230000, B503).
 // Company and properties: 20261225230000 (B620). By last job: 20261226180000 (B580). Who typed the email: 20261226140000 (B596).
 import {
   type Customer,
   type CustomerCard,
+  type CustomerFilters,
   type CustomerLookup,
   customerPropertySchema,
 } from "@jovi/shared";
@@ -101,6 +102,7 @@ const searchAnswer = z
           past_job_count: z.int(),
           last_address: z.string().nullable(),
           ...moneyFields,
+          owes_cents: z.int().nullable(),
           at: z.string(),
         })
         .transform((r) => ({
@@ -114,6 +116,7 @@ const searchAnswer = z
             phone: r.phone,
             pastJobCount: r.past_job_count,
             spentCents: r.spent_cents,
+            owesCents: r.owes_cents,
             lastAddress: r.last_address,
             lastJob: r.last_job,
           },
@@ -122,6 +125,18 @@ const searchAnswer = z
     total: z.int(),
   })
   .transform((a): CustomerSearchRows => a);
+
+/** The filters as customers.filtered_ids reads them; JSON leaves out what was not asked. */
+const filterRow = (f: CustomerFilters) => ({
+  standing: f.standing,
+  last_job: f.lastJob,
+  job_count: f.jobCount,
+  paid_cents: f.paidCents,
+  owes_cents: f.owesCents,
+  job_type_ids: f.jobTypeIds,
+  cities: f.cities,
+  tech_ids: f.techIds,
+});
 
 /** The card: customers.by_id and customers.edit answer the same fields. */
 const cardFields = {
@@ -172,7 +187,7 @@ export function createCustomersRepo(db: Db): CustomersRepo {
     search: (userId, r) =>
       db.asCaller(userId, async (query) => {
         const [row] = await query<{ answer: unknown }>(
-          "select customers.search($1, $2, $3, $4, $5, $6, $7) as answer",
+          "select customers.list($1, $2, $3, $4, $5, $6, $7, $8::text::jsonb) as answer",
           [
             r.businessId,
             r.term,
@@ -180,7 +195,8 @@ export function createCustomersRepo(db: Db): CustomersRepo {
             r.after?.at ?? null,
             r.after?.id ?? null,
             r.rows,
-            r.byLastJob || null,
+            r.sort,
+            r.filters && JSON.stringify(filterRow(r.filters)),
           ],
         );
         return searchAnswer.parse(row?.answer);

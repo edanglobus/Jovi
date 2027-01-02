@@ -4,6 +4,10 @@ import {
   type EditCustomer,
   getCustomer,
   type JobSearch,
+  listCustomerFilterChoices,
+  listSavedCustomerFilters,
+  type SaveCustomerFilters,
+  saveCustomerFilters,
   searchCustomers,
   searchJobs,
   sendCustomerEdit,
@@ -26,3 +30,13 @@ export const readCustomer = async (businessId: string, customerId: string) =>
 
 export const saveCustomer = async (customerId: string, body: EditCustomer) =>
   sendCustomerEdit(getApi().call, customerId, body);
+
+export const readFilterChoices = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listCustomerFilterChoices, { query: { businessId } }));
+
+export const readKeptFilters = async (businessId: string) =>
+  valueOrThrow(await getApi().call(listSavedCustomerFilters, { query: { businessId } }))
+    .savedFilters;
+
+export const keepFilters = (body: SaveCustomerFilters) =>
+  getApi().call(saveCustomerFilters, { body });

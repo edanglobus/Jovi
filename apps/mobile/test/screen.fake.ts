@@ -382,6 +382,22 @@ const listParts = {
         label,
       ),
     ),
+  RangeFields: ({ label, words, from, to, error, onChange, onDone }: Props) => [
+    ...(["from", "to"] as const).map((end) =>
+      host(
+        "Input",
+        {
+          label: `${label}, ${(words as Record<string, string>)[end]}`,
+          value: end === "from" ? from : to,
+          onChangeText: (text: string) =>
+            (onChange as (next: unknown) => void)({ from, to, [end]: text }),
+          onBlur: onDone,
+        },
+        null,
+      ),
+    ),
+    error ? host("Text", {}, error as string) : null,
+  ],
   BottomSheet: ({ children, close, ...sheet }: Props) =>
     host("BottomSheet", sheet, [children, host("IconButton", close as Props, null)]),
   BlueWelcome: ({ actions: ways, children, ...page }: Props) =>

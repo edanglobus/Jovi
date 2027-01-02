@@ -148,7 +148,7 @@ describe("the routes of the API", () => {
     expect(unmounted).toEqual([]);
   });
 
-  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getAdminBusiness, getAdminDoor, getMyLogin, getMySchedule, joinInvite, listAdminChanges, listAdminFeatures, listAdminPlans, listMyBusinesses, listMyOffers, listMyThanks, listNotifications, logInWithPassword, lookAtPassedJob, markThanksSeen, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchAdminBusinesses, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setBusinessFeature, setBusinessPlan, setFeatureSwitch, setPlan, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
+  it("given the contract, when noBusinessCheck is read, then only changePassword, confirmEmailChange, confirmPasswordReset, createBusiness, deleteMyAccount, endWebSession, exportJobs, getAccountDeletion, getAdminBusiness, getAdminDoor, getMyLogin, getMySchedule, joinInvite, listAdminChanges, listAdminFeatures, listAdminPlans, listCustomerFilterChoices, listMyBusinesses, listMyOffers, listMyThanks, listNotifications, logInWithPassword, lookAtPassedJob, markThanksSeen, previewInvite, readNotification, refreshWebSession, registerPushToken, removePushToken, requestAccountDeletionCode, requestEmailChange, requestPasswordReset, searchAdminBusinesses, searchCustomers, searchJobs, sendSignUpCode, sendSmsCode, setBusinessFeature, setBusinessPlan, setFeatureSwitch, setPlan, setUsername, signUp, startWebSession and verifySmsCode have it, each with a reason", () => {
     const exempted = apiRoutes.filter((route) => "noBusinessCheck" in route);
     expect(exempted.map((route) => route.id).sort()).toEqual([
       // Me > Login & security (B37): the caller's own login, not tied to a business.
@@ -175,6 +175,8 @@ describe("the routes of the API", () => {
       "listAdminChanges",
       "listAdminFeatures",
       "listAdminPlans",
+      // What the Customers filters offer (B1002): every business where the caller sees customers, as the list.
+      "listCustomerFilterChoices",
       // The caller's own businesses for the New job picker (B80): live memberships only.
       "listMyBusinesses",
       // The tech's own open offers (B376): dispatch.my_open_offers keeps only theirs.

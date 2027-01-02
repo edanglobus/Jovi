@@ -1681,3 +1681,7 @@ Format: `- YYYY-MM-DD [area] what happened -> what to do`
 - 2027-01-01 [test] (B993) a part that loads in its own file made tests fail on a slow machine -> wait for it: `vi.dynamicImportSettled()` after the page shows, or its loader in `beforeAll`
 - 2027-01-02 [api] (B1005) a US address found nothing for a business set up in Israel's time zone: the zone chose the only country to search -> use what we guess (zone, area) to order answers, never to leave some out
 - 2027-01-02 [ui] (B1005) a failed address search looked the same as one with no answers, so nobody could tell why the list was empty -> a hidden failure needs its own words on the screen
+- 2027-01-02 [mobile] (B1002) Storybook dev fails on `TurboModuleRegistry` (react-native-svg with Uniwind) -> to look at a phone screen, `storybook build` the throwaway config of B352's learning and open the static files
+- 2027-01-02 [web] (B1002) the built page got 400 on every new route because `apps/api/dist` was old -> `pnpm --filter @jovi/api build` before `scripts/e2e/local-stack.mjs`
+- 2027-01-02 [db] (B1002) a limit shared by two contract files made an import cycle ("before initialization") -> give a shared constant its own small file
+- 2027-01-02 [db] (B1002) a CTE read once in a subquery of every row was run again for each row: 20 s on 20,000 customers -> `as materialized` for a set-returning read joined per row, and filter before a function that prices a job

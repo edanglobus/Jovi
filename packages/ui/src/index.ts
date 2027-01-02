@@ -132,6 +132,7 @@ export { PlainInput } from "./components/PlainInput";
 export { PressArea, type PressAreaProps } from "./components/PressArea";
 export { ProblemCard, type ProblemCardProps } from "./components/ProblemCard";
 export { ProgressBar, type ProgressBarProps } from "./components/ProgressBar";
+export { RangeFields, type RangeFieldsProps, type RangeValue } from "./components/RangeFields";
 export {
   RunningChart,
   type RunningChartLine,

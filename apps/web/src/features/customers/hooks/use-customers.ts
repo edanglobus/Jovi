@@ -13,7 +13,7 @@ import {
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
-import { useBusinesses } from "../../auth";
+import { useBusinesses, useUserId } from "../../auth";
 import { useJobPanel } from "../../jobs";
 import {
   useBusinessDay,
@@ -35,6 +35,7 @@ import {
   withoutNotes,
 } from "../customers";
 import { customersSearch } from "../url";
+import { useCustomerFilters } from "./use-customer-filters";
 
 /** What the drawer shows for the open customer's jobs. */
 export type CustomerJobsView = {
@@ -154,7 +155,7 @@ function useOpenCustomer(
   return { open, card, cardRefused, retryCard, gone: !onPage && code === "not_found" };
 }
 
-export function useCustomers() {
+export function useCustomers(isNewLook = false) {
   const queryClient = useQueryClient();
   const businesses = useBusinesses();
   const businessId = customersBusiness(businesses);
@@ -169,19 +170,27 @@ export function useCustomers() {
   // Another search is another list, from its page one.
   const closePanel = useCallback(() => select(null), [select]);
   const { asked: q, setAsked } = useDebouncedSearch(search, closePanel);
+  const { reset: resetFilters, ...filters } = useCustomerFilters({
+    businessId,
+    timeZone,
+    me: useUserId(),
+    isNewLook,
+    onChange: closePanel,
+  });
   // A new business starts clean, set during render so no list asks B with A's cursor.
   const [shownBusiness, setShownBusiness] = useState(businessId);
   if (shownBusiness !== businessId) {
     setShownBusiness(businessId);
     setSearch("");
     setAsked(undefined);
+    resetFilters();
     closePanel();
   }
   // The list waits for the time zone, so rows never show a date in the wrong zone.
   const body =
     businessId === null || timeZone === null
       ? null
-      : searchBody({ businessId, q, cursor: undefined });
+      : searchBody({ businessId, q, cursor: undefined, mix: filters.mix });
 
   const query = useInfiniteQuery({
     queryKey: ["customers", "search", body],
@@ -242,10 +251,16 @@ export function useCustomers() {
     page,
     state,
     // Only an answer to no search says there is none at all.
-    isNew: page?.items.length === 0 && q === undefined && search === "" && !query.isPlaceholderData,
+    isNew:
+      page?.items.length === 0 &&
+      q === undefined &&
+      search === "" &&
+      !filters.isOn &&
+      !query.isPlaceholderData,
     // Null until the business day is read; nothing with a date shows before then.
     timeZone,
     search,
+    filters,
     selectedId,
     customer: open,
     gone,
