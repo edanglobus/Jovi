@@ -222,7 +222,13 @@ function JobList({ width }: { width: number }) {
           who={who("Chris Lane")}
           step={<StepCell color="late">25 min late</StepCell>}
           price="$150"
-          menu={<Menu label="What to do with Owen Clark" items={[{ label: "Open" }]} />}
+          menu={
+            <Menu
+              icon="more-vertical"
+              label="What to do with Owen Clark"
+              items={[{ label: "Open" }]}
+            />
+          }
           onOpen={nothing}
         />
         <JobListLine

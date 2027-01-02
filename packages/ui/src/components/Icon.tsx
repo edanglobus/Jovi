@@ -23,6 +23,7 @@ import Copy from "lucide-react-native/icons/copy";
 import Download from "lucide-react-native/icons/download";
 import Droplets from "lucide-react-native/icons/droplets";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
+import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Fan from "lucide-react-native/icons/fan";
 import Faucet from "lucide-react-native/icons/faucet";
 import Flame from "lucide-react-native/icons/flame";
@@ -107,6 +108,7 @@ const GLYPHS: Record<IconName | JobTypeIconName, LucideIcon> = {
   bookmark: Bookmark,
   undo: Undo2,
   more: Ellipsis,
+  "more-vertical": EllipsisVertical,
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,

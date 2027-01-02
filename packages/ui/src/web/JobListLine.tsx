@@ -9,10 +9,10 @@ import { rowPress } from "./row-press";
 import { Tooltip } from "./Tooltip";
 
 const COLUMNS =
-  "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px_32px]";
+  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 /** The same after a box to choose the line with. Only on one line: a phone has no room for it. */
 const BOX_COLUMNS =
-  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px_32px]";
+  "@min-[840px]:grid-cols-[24px_24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 
 /** The box a line is chosen with. */
 export type LineBox = {
@@ -51,7 +51,7 @@ export type JobListLineProps = {
   price?: string | null | undefined;
   /** How it was paid: a PaidMark, or a button. */
   paid?: ReactNode;
-  /** What else can be done with it, behind three dots at its end (B1027): a Menu. */
+  /** What else can be done with it, behind three dots at its start (B1027): a Menu. */
   menu?: ReactNode;
   /** Left out: no line of the list can be chosen. */
   box?: LineBox | null | undefined;
@@ -86,7 +86,7 @@ export function JobListLine({
       aria-busy={isMoving || undefined}
       className={cn(
         "-mx-2 my-0 box-border grid cursor-pointer list-none grid-cols-[72px_minmax(0,1fr)_112px] items-center gap-x-3 gap-y-1.5 border-0 border-b border-solid border-border-default px-2 py-2 font-sans text-body-small text-text-primary transition-opacity motion-reduce:transition-none",
-        "@min-[480px]:grid-cols-[72px_minmax(0,1fr)_146px_112px_32px] @min-[840px]:min-h-11 @min-[840px]:py-1",
+        "@min-[480px]:grid-cols-[72px_minmax(0,1fr)_146px_112px] @min-[840px]:min-h-11 @min-[840px]:py-1",
         box === undefined ? COLUMNS : BOX_COLUMNS,
         isOpen
           ? "rounded-control bg-bg-brand-selected"
@@ -96,6 +96,13 @@ export function JobListLine({
         isMoving && "opacity-50",
       )}
     >
+      <span
+        data-more=""
+        // On two lines they stand under the time, which has the room.
+        className="col-start-1 row-start-2 -my-1.5 -ms-1 flex justify-self-start @min-[840px]:col-start-auto @min-[840px]:row-auto @min-[840px]:m-0 @min-[840px]:justify-self-center"
+      >
+        {menu}
+      </span>
       {box === undefined ? null : <BoxCell box={box} />}
       <span className="whitespace-nowrap tabular-nums">{time}</span>
       <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
@@ -116,12 +123,7 @@ export function JobListLine({
       <span className="order-1 min-w-0 @min-[480px]:col-start-4 @min-[840px]:order-none @min-[840px]:col-start-auto">
         {step}
       </span>
-      <span
-        className={cn(
-          "order-3 col-start-3 row-start-2 text-end whitespace-nowrap tabular-nums @min-[480px]:order-4 @min-[480px]:col-start-4 @min-[480px]:row-start-auto @min-[480px]:pe-0 @min-[840px]:order-none @min-[840px]:col-start-auto @min-[840px]:pe-2",
-          menu && "pe-9",
-        )}
-      >
+      <span className="order-3 text-end @min-[480px]:order-4 @min-[480px]:col-start-4 @min-[840px]:col-start-auto whitespace-nowrap @min-[840px]:pe-2 tabular-nums @min-[840px]:order-none">
         {price}
       </span>
       <span
@@ -131,13 +133,6 @@ export function JobListLine({
         )}
       >
         {paid}
-      </span>
-      <span
-        data-more=""
-        // A narrow list has no room for one more column: there the dots stand after the price.
-        className="col-start-3 row-start-2 -my-1.5 flex justify-self-end @min-[480px]:col-start-5 @min-[480px]:row-span-2 @min-[480px]:row-start-1 @min-[480px]:my-0 @min-[840px]:col-start-auto @min-[840px]:row-auto"
-      >
-        {menu}
       </span>
     </li>
   );
@@ -163,6 +158,8 @@ export function JobListHead({ labels, box }: JobListHeadProps) {
         box === undefined ? COLUMNS : BOX_COLUMNS,
       )}
     >
+      {/* The place of the dots. */}
+      <span aria-hidden="true" />
       {box === undefined ? null : <BoxCell box={box} />}
       {labels.map((label, index) => (
         <span

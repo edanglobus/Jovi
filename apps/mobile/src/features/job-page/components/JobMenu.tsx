@@ -18,7 +18,7 @@ export function JobMenu({ title, actions }: { title: string; actions: readonly J
       <IconButton
         look="round"
         size={32}
-        icon="more"
+        icon="more-vertical"
         accessibilityLabel={t("jobPage.more")}
         onPress={() => setIsOpen(true)}
       />

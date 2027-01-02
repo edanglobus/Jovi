@@ -382,6 +382,8 @@ function Line({ row, ...actions }: { row: ListRow } & RowActions) {
         <Menu
           label={t("jobs.menu.label", { name: title })}
           items={menuOf(row, actions.acts, false)}
+          icon="more-vertical"
+          align="start"
         />
       }
     />
