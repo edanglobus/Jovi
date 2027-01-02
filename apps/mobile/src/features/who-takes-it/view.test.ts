@@ -461,6 +461,20 @@ describe("the sheet in the new look", () => {
     });
   });
 
+  it("Given who works alone, then no words speak of techs, and a job at that time says You're busy", () => {
+    const me = tech(ME, "Edan Cohen", { overlapMinutes: 30 });
+    const overlap = { id: ME, name: "Edan Cohen" };
+    const view = give(free(me), { send: { ...idle, overlap } });
+
+    expect(view).toMatchObject({ note: "", noOffer: null, offer: null });
+    expect(view.overlap).toMatchObject({
+      title: "You're busy then",
+      pickAnother: "Not now",
+      anyway: "Take it anyway",
+    });
+    expect(give(free(daniBusy)).noOffer).not.toBeNull();
+  });
+
   it("Given the person is free and the other tech is busy, then I'll take it still comes last", () => {
     const names = give(free(tech(ME, "Edan Cohen"), daniBusy)).rows.map(
       ({ title, name }) => title ?? name,

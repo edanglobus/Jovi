@@ -2,7 +2,7 @@
 // the new one has another job then.
 import type { Calendar } from "@jovi/shared";
 import { personName, t } from "../../../i18n";
-import { busyText, PanelCheck } from "../../ui";
+import { busySelfText, busyText, PanelCheck } from "../../ui";
 import { anywayLabel } from "../assign";
 import type { GiveableJob, GiveJob, GiveQuestion } from "../hooks/use-give-job";
 import { TechBusyDialog } from "./TechBusyDialog";
@@ -53,14 +53,23 @@ export function GiveCheck<Job extends GiveableJob>({
   const { job, tech, free } = question;
   const jobs = calendar?.jobs ?? [];
   const busy = busyText({ tech, techs: free.techs, job: free, timeZone: free.timeZone, jobs });
+  const isSelf = tech.id === me;
+  const words = isSelf ? busySelfText(tech, free.timeZone) : busy;
+  // Who works alone has nobody else to pick.
+  const isAlone = isSelf && free.techs.length === 1;
   return (
     <TechBusyDialog
-      dialog={{ ...busy, body: which(busy.body) }}
-      anyway={anywayLabel(job.techId === null ? "assign" : "move", tech.name)}
+      dialog={{ ...busy, title: words.title, body: which(words.body) }}
+      anyway={
+        isSelf
+          ? t("calendar.assign.takeAnyway")
+          : anywayLabel(job.techId === null ? "assign" : "move", tech.name)
+      }
+      {...(isAlone && { stay: t("calendar.assign.notNow") })}
       sending={false}
       onPickAnother={() => {
         onKeep();
-        onPickAnother(job);
+        if (!isAlone) onPickAnother(job);
       }}
       onPickFree={(techId) => onPickFree(question, techId)}
       onAnyway={() => onSure(question)}

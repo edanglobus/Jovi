@@ -50,3 +50,5 @@ $17.17, total $276.17. Mike gets $76.65 and his $40.00 back, $116.65. The busine
 - Given a close with no fee and no customer price, then the body is the same as before
 - Given a closed job, then the owner sees the customer's lines first, then the costs going back, the shares and the note
   "sold for $35 more than it cost"
+- Given not paid, a fee and no price, then the form doesn't say that the price can come later
+- Given a job closed as not paid on the web, when it is marked paid, then "Job closed, not paid" goes

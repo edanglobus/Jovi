@@ -24,6 +24,12 @@ export interface AuthClient {
   ): Promise<Result<AuthSession, "wrong_code" | "verify_failed">>;
   /** The saved session (refreshed if needed), or null. */
   getSession(): Promise<AuthSession | null>;
+  /**
+   * What this device holds, with no call to anyone: its token may be too old to use. The app opens with it, so
+   * a slow line or no network never shows log in to someone who is logged in. Not there: the app waits for `getSession`.
+   * Null only when nothing is held; it rejects when the device can't be read.
+   */
+  heldSession?(): Promise<AuthSession | null>;
   /** Called on every sign-in, refresh and sign-out. Returns a stop function. */
   onSessionChange(listener: (session: AuthSession | null) => void): () => void;
   signOut(): Promise<void>;

@@ -365,6 +365,8 @@ function whoIsFree(view: DayView): string {
   const asked = picked ? [picked] : techs;
   const atWork = asked.filter(({ id }) => offOn(view.timeOff ?? [], id, view.day) === null);
   if (asked.length > 0 && atWork.length === 0) return offText(view) ?? t("calendar.freeDayOff");
+  const isMe = atWork.length === 1 && atWork[0]?.id === view.me;
+  if (isMe) return t("calendar.freeDayMe");
   const [one, two, three, more] = atWork.map((tech) => names.get(tech.id) || nameOf(tech.name));
   if (!one || more) return t("calendar.freeDayAll");
   if (!two) return t("calendar.freeDayOne", { name: one });

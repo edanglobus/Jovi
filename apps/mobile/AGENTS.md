@@ -77,6 +77,13 @@ businesses)`; null means no button. The sheet reads every query again when it wo
   The read itself takes every held copy of what was refused (B743, `orRefuseHeld` in `features/shell`), so a list left before its
   refusal lands goes too. Month detail's numbers have their own key, `historyMonth`; every reader of `historyMonths` uses the same wrapper
 
+## Opening (B1030, `features/opening`)
+
+- `OpeningPage` (Bax) stays over the tabs until Today calls `useDayIsReady(true)`, 3 s at most. A new Today page must call it
+- The day shows from `opening-copy.ts` (secure store, same day, same person) before any answer. A read of Today that should be there
+  at once goes in `KEPT` with its schema. Own jobs and their customers never: they come from `my-schedule`'s saved reads (B433)
+- The session starts from what the phone holds (`heldSession`), maybe with an old token. `api` sends nothing without a token that works
+
 ## Today (B352, `features/today`)
 
 - Jobs in the new look (B948): `search/jobs-look.ts` says a row and a group's color, `jobs-tab.ts` the words and buttons of both looks. The

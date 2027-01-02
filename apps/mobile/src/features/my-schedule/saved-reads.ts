@@ -255,6 +255,8 @@ export function createSavedReads(
     schedule: async (): Promise<MySchedule | null> => (await inLine(read))?.schedule ?? null,
     job: async (businessId: string, jobId: string): Promise<JobWork | null> =>
       (await inLine(read))?.jobs[jobKey(businessId, jobId)]?.work ?? null,
+    /** All of it with when it was saved, for the app's opening. */
+    all: () => inLine(read),
     /** Keeps the schedule and the saved jobs still on it, unless a newer answer is kept. */
     saveSchedule: (schedule: MySchedule, started: number) =>
       inLine(async () => {

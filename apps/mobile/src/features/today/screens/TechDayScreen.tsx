@@ -20,6 +20,7 @@ import { DoNowDialog, type NowJob } from "../../do-now";
 import { MyScheduleRow } from "../../my-schedule";
 import { UnfinishedJobs } from "../../new-job";
 import { NotificationsBell, useAskAfterJoining } from "../../notifications";
+import { useDayIsReady } from "../../opening";
 import { BusinessesLeftOutNotice, ReadNote, TabScreen } from "../../shell";
 import { PendingJoin, usePendingJoin } from "../../team";
 import {
@@ -43,6 +44,7 @@ export function TechDayScreen({
 }) {
   const own = useTechDayLook(signedIn);
   const { accepts, day, isQuiet, quiet, shown, tech } = own;
+  useDayIsReady(Boolean(day) || Boolean(tech.problem));
   const join = usePendingJoin();
   useAskAfterJoining(join.isOpen);
   const [doingNow, setDoingNow] = useState<NowJob | null>(null);

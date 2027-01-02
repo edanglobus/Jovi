@@ -199,6 +199,19 @@ export function busyText(input: {
   };
 }
 
+/** The same when the person takes the job themselves: nobody reads their own name (B1017). */
+export function busySelfText(tech: FreeTech, timeZone: string): { title: string; body: string } {
+  const clash = tech.clashes[0];
+  return {
+    title: t("calendar.assign.busySelfTitle"),
+    body: clash
+      ? t("calendar.assign.busySelfBody", {
+          range: rangeText(clash.start, clash.minutes, timeZone),
+        })
+      : t("calendar.assign.busySelfShort"),
+  };
+}
+
 /** No answer came (the client's code for a network failure): Try again sends the same call. */
 export const isNetworkFailure = (code: string | null): boolean =>
   code === null || code === "service_unavailable";

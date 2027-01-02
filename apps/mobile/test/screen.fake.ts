@@ -606,6 +606,8 @@ export async function shell() {
   const undoToast = await vi.importActual<object>("../src/features/shell/components/UndoToast");
   const checkRow = await vi.importActual<object>("../src/features/shell/components/CheckRow");
   return {
+    titleLine: (line: string | undefined, isLoading: boolean) =>
+      line ?? (isLoading ? " " : undefined),
     useBusinessName: () => "Key Pro",
     ...back,
     ...pageBack,

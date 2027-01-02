@@ -15,6 +15,7 @@ import {
 } from "./close-form";
 import { customerCard, splitCard } from "./close-preview";
 import { closedLines } from "./close-send";
+import { notPaidHint } from "./not-paid";
 
 const businessId = "0193b6a0-7c00-7000-8000-0000000000b1";
 const deadbolt = {
@@ -80,6 +81,9 @@ describe("Given the job is not paid yet", () => {
     expect(priceMissing(later)).toBe(true);
     expect(canGoOn(later)).toBe(false);
     expect(canGoOn({ ...later, amountText: "135" })).toBe(true);
+    expect(notPaidHint(later, { kind: "mine" })).toBe(
+      "Your part is counted when it's marked paid.",
+    );
   });
 
   it("Given a price and a fee, then both are the amount", () => {

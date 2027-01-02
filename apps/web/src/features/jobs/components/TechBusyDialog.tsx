@@ -6,6 +6,8 @@ export interface TechBusyProps {
   dialog: BusyText;
   /** "Assign to Mike anyway" or "Move to Mike anyway". */
   anyway: string;
+  /** The button that sends nothing; "Pick another tech" when left out. */
+  stay?: string;
   /** The anyway call was sent and has not answered. */
   sending: boolean;
   onPickAnother: () => void;
@@ -17,6 +19,7 @@ export interface TechBusyProps {
 export function TechBusyDialog({
   dialog,
   anyway,
+  stay = t("calendar.assign.pickAnother"),
   sending,
   onPickAnother,
   onPickFree,
@@ -28,7 +31,7 @@ export function TechBusyDialog({
       title={dialog.title}
       description={dialog.body}
       main="stay"
-      stay={{ label: t("calendar.assign.pickAnother"), onPress: onPickAnother }}
+      stay={{ label: stay, onPress: onPickAnother }}
       go={{ label: anyway, onPress: onAnyway, disabled: sending }}
     >
       {dialog.freeAt ? (
