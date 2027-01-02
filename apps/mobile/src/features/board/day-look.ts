@@ -22,6 +22,7 @@ import {
   dayTech,
   dayTileSteps,
   dayTypeAndPlace,
+  isUnderWay,
   type OwnerDay,
   ownerDay,
   STEP_LOOK,
@@ -60,7 +61,7 @@ type SwipeWords<Press = DayPress> = Pick<
 type ForwardWords<Press = DayPress> = SwipeWords<Press> & { color: StepColor };
 
 export interface DayRow<Press = DayPress>
-  extends Pick<JobRowProps, "title" | "mark" | "line" | "end" | "isLit"> {
+  extends Pick<JobRowProps, "title" | "mark" | "live" | "line" | "end" | "isLit"> {
   id: string;
   action?: { label: string; spoken: string; press: Press } | null;
   press: Press | null;
@@ -285,6 +286,9 @@ const wordsOf = ({ board, view }: DayOfBoard): DayRowOf => ({
 const signOf = ({ isMine }: DayJob, { day }: DayOfBoard) =>
   isMine && !day.worksAlone ? { mark: t("day.ownedByYou") } : {};
 
+/** Someone is on the way or at the customer: the dot of the owner's Today. */
+const liveOf = ({ job }: DayJob) => (isUnderWay(job) ? { live: t("day.live") } : {});
+
 function dayRow(one: DayJob, of: DayOfBoard): DayRow {
   const { job, step } = one;
   const { view } = of;
@@ -295,6 +299,7 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     swipe: swipeOf(one, of),
     forward: forwardOf(one, of),
     ...signOf(one, of),
+    ...liveOf(one),
     ...dayRowWords(one, wordsOf(of)),
     action: step === "needs_tech" ? (assignAction(job, of).action ?? null) : null,
   };
@@ -329,6 +334,7 @@ export function myJobsGroup(of: DayOfBoard): DayGroup | null {
         press: openPress(job, view),
         swipe: swipeOf(one, of),
         forward,
+        ...liveOf(one),
         ...dayOwnRowWords(one, wordsOf(of), button ? null : t(stepTextKey(step))),
         action: button && {
           label: button.label,

@@ -1,14 +1,18 @@
 // Web JobRow (design/v4/servlex-look/19-compare-phone-and-browser.webp): a job in a phone's window, as the phone app has
 // it: who, a line under it, then the time or money over a word, or one button. StepCard is the card it stands in.
+
 import type { StepColor } from "@jovi/shared";
 import { Children, type HTMLAttributes, type ReactNode, useId } from "react";
 import { cn } from "./cn";
+import { LiveDot } from "./LiveDot";
 import { STEP_WORDS } from "./step-classes";
 
 export type JobRowProps = Omit<HTMLAttributes<HTMLLIElement>, "title" | "children"> & {
   title: string;
   /** "You": the person who reads it does the job. */
   mark?: string | undefined;
+  /** It is under way right now: a green dot after the title, read as these words ("Live now"). */
+  live?: string | undefined;
   line?: string | undefined;
   /** The line says why it needs a look: red for not paid. */
   lineColor?: StepColor | undefined;
@@ -26,6 +30,7 @@ export type JobRowProps = Omit<HTMLAttributes<HTMLLIElement>, "title" | "childre
 export function JobRow({
   title,
   mark,
+  live,
   line,
   lineColor,
   end,
@@ -64,6 +69,7 @@ export function JobRow({
           ) : (
             <span className={name}>{title}</span>
           )}
+          {live ? <LiveDot words={live} /> : null}
           {mark ? (
             <span className="shrink-0 rounded-full bg-bg-brand-selected px-2 text-caption leading-5 font-[600] text-text-link">
               {mark}

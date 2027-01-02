@@ -7,10 +7,10 @@
 
 ## Swiping a job a tech has (B996, picture 57)
 
-- [ ] Given an open job of a tech with a phone saved, when it is swiped on Today or Jobs, then the buttons are "Call Dana" and "Change tech"
-- [ ] Given that tech has no phone saved, then the first button calls the customer, as before
-- [ ] Given a job with no tech, the person's own job or a done one, then it calls the customer
-- [ ] Given someone without the right to the tech's number, then it calls the customer, when they may see customers
+- [x] Given an open job of a tech with a phone saved, when it is swiped on Today or Jobs, then the buttons are "Call Dana" and "Change tech"
+- [x] Given that tech has no phone saved, then the first button calls the customer, as before
+- [x] Given a job with no tech, the person's own job or a done one, then it calls the customer
+- [x] Given someone without the right to the tech's number, then it calls the customer, when they may see customers
 
 ## New job: a field each (B998)
 
@@ -23,6 +23,10 @@
 
 ## A live dot on Today (B999, picture 58)
 
-- [ ] Given the owner's Today, when a job is on the way or arrived, then a green dot stands right after the customer's name, on the phone and the web, and a screen reader says "Live now"
-- [ ] Given any other step, also done, or a tech's own Today, or the Jobs list, then there is no dot
-- [ ] Given reduced motion, then the dot is there and stands still
+- [x] Given the owner's Today, when a job is on the way or arrived, then a green dot stands right after the customer's name, on the phone and the web, and a screen reader says "Live now"
+- [x] Given any other step, also done, or a tech's own Today, or the Jobs list, then there is no dot
+- [x] Given reduced motion, then the dot is there and stands still
+
+## Addresses in two languages (B996)
+
+- [x] Given an address that starts in Hebrew but is mostly Latin, then its parts stand in the order they were written, in every row and on the job's page on the phone

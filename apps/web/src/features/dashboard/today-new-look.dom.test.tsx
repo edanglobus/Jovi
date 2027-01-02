@@ -377,6 +377,15 @@ describe("Today in the new look: the day", () => {
     expect(row("Alice Wong").innerHTML).not.toContain("bg-step-done");
   });
 
+  it("Given jobs on the way and arrived, then only those have the live dot, said in words (B999)", async () => {
+    await open();
+
+    const live = ["Nina Patel", "Grace Kim", "Owen Clark", "Lucy Hale", "Alice Wong"].filter(
+      (one) => wordsOf(row(one)).includes("Live now"),
+    );
+    expect(live).toEqual(["Owen Clark", "Lucy Hale"]);
+  });
+
   // Spec: agent-os/specs/2027-01-01-2030-qa-new-look
   it("Given a done job with tax on top, then its row says all the customer paid, as Booked counts it", async () => {
     world.jobs = [{ ...alice(), taxCents: 1_920 }];

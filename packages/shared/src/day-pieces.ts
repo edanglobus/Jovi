@@ -48,3 +48,7 @@ export const dayPieces = (
     width: dayPercent(minutes),
     color: late.has(job.id) ? "late" : pieceColor(job.status),
   }));
+
+/** Someone is on the way or at the customer: what the dot of the owner's Today says (B999). */
+export const isUnderWay = ({ status }: { status: string }): boolean =>
+  status === "on_the_way" || status === "arrived";

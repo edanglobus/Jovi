@@ -27,6 +27,7 @@ import {
   firstNameOf,
   formatDate,
   freeSpans,
+  isUnderWay,
   JOB_STEPS,
   type JobStep,
   lanes,
@@ -177,6 +178,7 @@ export interface DayRow {
   time: string;
   title: string;
   mark?: string;
+  live?: string;
   line?: string;
   /** Null: no tech yet. */
   tech: RowTech | null;
@@ -272,12 +274,14 @@ function dayRow(one: DayJob, of: DayOfBoard): DayRow {
     .join(", ");
   const cents =
     step === "done" ? (job.notPaid?.totalCents ?? paidCents(job)) : (job.quotedPriceCents ?? null);
+  const live = isUnderWay(job) ? { live: t("day.live") } : {};
   const start = job.scheduledAt;
   const isLater = step === "accepted" && start !== null && Date.parse(start) > of.now.getTime();
   return {
     job,
     time: rowTime(job, board),
     title: dayCustomer(job),
+    ...live,
     ...(line && { line }),
     tech:
       job.techId === null || day.worksAlone

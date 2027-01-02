@@ -441,3 +441,31 @@ describe("later days", () => {
     expect(later([])).toBeNull();
   });
 });
+
+describe("the live dot (B999)", () => {
+  const liveOf = (group: { rows: { title: string; live?: string }[] } | null | undefined) =>
+    group?.rows.map(({ title, live }) => [title, live ?? null]);
+
+  it("Given a job on the way or arrived, then its row is live, also among My jobs; no other step is", () => {
+    const of = dayOf({
+      today: [
+        kevins,
+        job("l1", { customerName: "Owen", status: "on_the_way", techId: MIKE, techName: "Mike" }),
+        job("l2", { customerName: "Lucy", status: "arrived", techId: DANI, techName: "Dani" }),
+        job("l3", { customerName: "Ann", status: "accepted", techId: DANI, techName: "Dani" }),
+        mine({ customerName: "Own", status: "arrived" }),
+        { ...done, customerName: "Alice" },
+      ],
+    });
+    const rows = [...dayGroups(of, null).flatMap((group) => liveOf(group) ?? [])];
+
+    expect(rows.filter(([, live]) => live)).toEqual(
+      expect.arrayContaining([
+        ["Owen", "Live now"],
+        ["Lucy", "Live now"],
+      ]),
+    );
+    expect(rows.filter(([, live]) => live)).toHaveLength(2);
+    expect(liveOf(myJobsGroup(of))).toEqual([["Own", "Live now"]]);
+  });
+});

@@ -52,7 +52,8 @@ export const looks = {
     },
     "fg": {
       "brand": "#8DB3FF",
-      "icon": "#93A0B2"
+      "icon": "#93A0B2",
+      "live": "#5FD3A0"
     },
     "chart": {
       "cardTint": "#182C4D",

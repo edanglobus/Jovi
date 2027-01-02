@@ -130,7 +130,8 @@ export function NewJobForm({
         title={t("newJob.title")}
         // An empty form has no draft to keep.
         titleEnd={form.isBlank || isNewLook ? undefined : draftWords(form.saveFailed).titleEnd}
-        {...(isFinding && { subtitle: t("newJob.find.label") })}
+        // Also once the rest shows, so the fields stay where they are.
+        {...(isNewLook && whoPart.part === "fields" && { subtitle: t("newJob.find.label") })}
         action={{
           label: t(isNewLook ? "newJob.cancel" : "newJob.close"),
           onPress: close,

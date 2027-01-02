@@ -577,6 +577,10 @@
       },
       "icon": {
         "$value": "{primitive.gray.500}"
+      },
+      "live": {
+        "$value": "{primitive.success.500}",
+        "$description": "The dot on a job that is under way right now"
       }
     },
     "chart": {
@@ -958,6 +962,13 @@
           "colorSpace": "srgb",
           "components": [0.5765, 0.6275, 0.698],
           "hex": "#93A0B2"
+        }
+      },
+      "live": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.3725, 0.8275, 0.6275],
+          "hex": "#5FD3A0"
         }
       }
     },
