@@ -68,6 +68,7 @@ const NAMES = [
   "bookmark",
   "undo",
   "more",
+  "more-vertical",
   "briefcase",
   "menu",
   "message",

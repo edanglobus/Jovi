@@ -17,6 +17,7 @@ import Clock from "lucide-react/icons/clock";
 import Copy from "lucide-react/icons/copy";
 import Download from "lucide-react/icons/download";
 import Ellipsis from "lucide-react/icons/ellipsis";
+import EllipsisVertical from "lucide-react/icons/ellipsis-vertical";
 import House from "lucide-react/icons/house";
 import Info from "lucide-react/icons/info";
 import Link from "lucide-react/icons/link";
@@ -79,6 +80,7 @@ const GLYPHS: Record<IconName, LucideIcon> = {
   bookmark: Bookmark,
   undo: Undo2,
   more: Ellipsis,
+  "more-vertical": EllipsisVertical,
   briefcase: Briefcase,
   menu: Menu,
   message: MessageSquare,

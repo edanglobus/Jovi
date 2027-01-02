@@ -2,6 +2,7 @@
 // look: the frame with its big buttons and tabs, the step line, History and the words of a time.
 export { FactsToCopy } from "./components/FactsToCopy";
 export { JobFrame, type JobTab } from "./components/JobFrame";
+export type { JobAction } from "./components/JobMenu";
 export { useContactFacts } from "./hooks/use-contact-facts";
 export { useContactTiles } from "./hooks/use-contact-tiles";
 export {

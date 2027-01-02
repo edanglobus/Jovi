@@ -9,10 +9,10 @@ import { rowPress } from "./row-press";
 import { Tooltip } from "./Tooltip";
 
 const COLUMNS =
-  "@min-[840px]:grid-cols-[84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
+  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 /** The same after a box to choose the line with. Only on one line: a phone has no room for it. */
 const BOX_COLUMNS =
-  "@min-[840px]:grid-cols-[24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
+  "@min-[840px]:grid-cols-[24px_24px_84px_minmax(0,1.1fr)_minmax(0,1.25fr)_146px_112px_80px_112px]";
 
 /** The box a line is chosen with. */
 export type LineBox = {
@@ -51,6 +51,8 @@ export type JobListLineProps = {
   price?: string | null | undefined;
   /** How it was paid: a PaidMark, or a button. */
   paid?: ReactNode;
+  /** What else can be done with it, behind three dots at its start (B1027): a Menu. */
+  menu?: ReactNode;
   /** Left out: no line of the list can be chosen. */
   box?: LineBox | null | undefined;
   /** Its panel shows beside the list. */
@@ -69,6 +71,7 @@ export function JobListLine({
   step,
   price,
   paid,
+  menu,
   box,
   isOpen = false,
   isMoving = false,
@@ -93,6 +96,13 @@ export function JobListLine({
         isMoving && "opacity-50",
       )}
     >
+      <span
+        data-more=""
+        // On two lines they stand under the time, which has the room.
+        className="col-start-1 row-start-2 -my-1.5 -ms-1 flex justify-self-start @min-[840px]:col-start-auto @min-[840px]:row-auto @min-[840px]:m-0 @min-[840px]:justify-self-center"
+      >
+        {menu}
+      </span>
       {box === undefined ? null : <BoxCell box={box} />}
       <span className="whitespace-nowrap tabular-nums">{time}</span>
       <JobName title={title} isOpen={isOpen} onOpen={onOpen} />
@@ -148,6 +158,8 @@ export function JobListHead({ labels, box }: JobListHeadProps) {
         box === undefined ? COLUMNS : BOX_COLUMNS,
       )}
     >
+      {/* The place of the dots. */}
+      <span aria-hidden="true" />
       {box === undefined ? null : <BoxCell box={box} />}
       {labels.map((label, index) => (
         <span

@@ -3,10 +3,10 @@
 import { ContextMenu, type LineBox, type MenuItem } from "@jovi/ui/web";
 import { type ReactElement, useState } from "react";
 import { t } from "../../../i18n";
-import { jobRowId } from "../hooks/use-focus-on-moved";
+import { jobRowId, nameButton } from "../hooks/use-focus-on-moved";
 import type { ListRow } from "../list-look";
 
-interface JobMenuProps {
+export interface JobMenuProps {
   rows: readonly ListRow[];
   worksAlone: boolean;
   /** Who is being saved: its tech can't change now. */
@@ -33,7 +33,12 @@ const pressTech = (jobId: string) => {
 const giveWords = ({ tech }: ListRow, worksAlone: boolean) =>
   worksAlone ? t("day.take") : t(tech ? "jobs.menu.changeTech" : "jobs.give.assign");
 
-function menuOf(row: ListRow, props: JobMenuProps, hasBox: boolean): MenuItem[] {
+/** What can be done with a job of the list, behind the right button and the three dots of its line (B1027). */
+export function menuOf(
+  row: ListRow,
+  props: Omit<JobMenuProps, "rows">,
+  hasBox: boolean,
+): MenuItem[] {
   const { job, canGive } = row;
   const { address } = job;
   const box = hasBox ? props.boxOf(row) : null;
@@ -94,7 +99,7 @@ export function JobMenu({ children, ...props }: JobMenuProps & { children: React
         const box = line.querySelector("[data-box]");
         const hasBox = box !== null && getComputedStyle(box).display !== "none";
         setAsked({ row: pressedRow, hasBox });
-        return line.querySelector<HTMLElement>('button:not([role="checkbox"])');
+        return nameButton(line);
       }}
     >
       {children}

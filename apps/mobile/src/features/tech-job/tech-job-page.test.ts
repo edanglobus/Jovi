@@ -371,7 +371,7 @@ describe("the owner's own job", () => {
     "Given a %s waits on the phone, then the office's changes wait too",
     async (_what, waiting) => {
       const later = { scheduledAt: at("20:00") };
-      const shown = ["Change", "Do it now", "Close job", "Cancel job"];
+      const shown = ["Change", "Do it now", "Close job", "More"];
       const { page } = await openJob(routes(later));
       expect(shown.filter(page.canPress)).toEqual(shown);
 

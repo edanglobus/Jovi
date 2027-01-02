@@ -23,6 +23,7 @@ import { JobLine } from "./JobLine";
 import { JobListHead, JobListLine } from "./JobListLine";
 import { JobRow, StepCard } from "./JobRow";
 import { ListRow } from "./ListRow";
+import { Menu } from "./Menu";
 import { PaidMark } from "./PaidMark";
 import { RankTable } from "./RankTable";
 import { StatStrip } from "./StatStrip";
@@ -221,6 +222,13 @@ function JobList({ width }: { width: number }) {
           who={who("Chris Lane")}
           step={<StepCell color="late">25 min late</StepCell>}
           price="$150"
+          menu={
+            <Menu
+              icon="more-vertical"
+              label="What to do with Owen Clark"
+              items={[{ label: "Open" }]}
+            />
+          }
           onOpen={nothing}
         />
         <JobListLine

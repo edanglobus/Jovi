@@ -33,6 +33,7 @@ export const ICONS = {
   bookmark: { lucide: "bookmark" },
   undo: { lucide: "undo-2", mirror: true },
   more: { lucide: "ellipsis" },
+  "more-vertical": { lucide: "ellipsis-vertical" },
   briefcase: { lucide: "briefcase" },
   menu: { lucide: "menu" },
   message: { lucide: "message-square" },
