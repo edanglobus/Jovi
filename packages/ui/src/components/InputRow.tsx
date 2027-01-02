@@ -1,6 +1,6 @@
 // Phone InputRow (design/v4/new-job-any-order/phone.png): InfoRow's look for a value you type. An icon and a
 // small label over the field, as one row of a GroupCard.
-import { directionMark } from "@jovi/shared";
+import { directionMark, lineMark } from "@jovi/shared";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Text, type TextInput, View } from "react-native";
 import { useNewGroups } from "../group-look";
@@ -42,7 +42,7 @@ const LTR = { direction: "ltr" } as const;
 
 const fieldStyle = (value = "", multiline: boolean) => [
   multiline && TOP,
-  directionMark(value) !== "" && FROM_THE_LEFT,
+  (multiline ? directionMark : lineMark)(value) !== "" && FROM_THE_LEFT,
 ];
 
 function lookOf(error: string | undefined, focused: boolean, isNew: boolean) {

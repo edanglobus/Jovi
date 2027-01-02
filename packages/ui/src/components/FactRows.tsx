@@ -1,5 +1,6 @@
 // Phone FactRows (design/v4/servlex-look, a job's page): what a thing is, one fact a row: its name in gray, what it
 // is at the end, and a blue word that changes it.
+import { lineMark } from "@jovi/shared";
 import { Fragment } from "react";
 import { Text, View } from "react-native";
 import { DimmingPressable } from "./PressArea";
@@ -31,7 +32,7 @@ function Words({ row: { label, value, isTotal = false, isMine = false, copy } }:
       <Text
         className={`ms-auto shrink text-right font-sans tabular-nums ${isMine ? "font-[600] text-status-success" : "text-text-primary"} ${isTotal ? "text-heading-2" : "text-body"}`}
       >
-        {value}
+        {`${lineMark(value)}${value}`}
       </Text>
     </>
   );

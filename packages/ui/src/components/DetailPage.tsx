@@ -1,5 +1,6 @@
 // Phone DetailPage (design/v4/ux-review/phone-tech-job.png): a page about one thing, opened from a list.
 // Back and a short title at the top, what scrolls, and a bar at the bottom for the one main button.
+import { lineMark } from "@jovi/shared";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useNewGroups } from "../group-look";
@@ -105,7 +106,7 @@ function OldDetailPage({
           </Pressable>
         </View>
         <Text role="heading" className="shrink font-sans text-body font-[600] text-text-primary">
-          {title}
+          {`${lineMark(title)}${title}`}
         </Text>
         <View className={side} />
       </View>

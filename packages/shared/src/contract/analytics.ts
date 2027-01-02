@@ -381,6 +381,18 @@ export const ownerInsightsSchema = z.object({
     })
     .nullable(),
   numbers: insightNumbersSchema,
+  keptWithTaxCents: z
+    .int()
+    .nullish()
+    .describe(
+      "numbers.keptCents with the month's tax in it (B1004): a tech's part of a shared tax is already off. Null for one tech, left out by an older API",
+    ),
+  expectedWithTaxCents: z
+    .int()
+    .nullish()
+    .describe(
+      "expected.keptCents with the tax of the same jobs in it (B1004). Null with no expected number and for one tech, left out by an older API",
+    ),
   taxToHandOverCents: z
     .int()
     .min(0)

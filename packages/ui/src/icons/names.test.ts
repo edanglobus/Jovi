@@ -80,6 +80,7 @@ const NAMES = [
   "link",
   "clock",
   "copy",
+  "swap",
 ];
 
 /** Folder of a package's ESM icon files, as installed for packages/ui. */

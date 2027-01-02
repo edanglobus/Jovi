@@ -12,6 +12,9 @@ export const insightTexts = {
   "insights.keptIn": "You kept in {month}",
   "insights.keptFromTech": "You kept from {name}'s jobs",
   "insights.keptFromTechIn": "You kept from {name}'s jobs in {month}",
+  "insights.withTax": "{topic}, with tax",
+  "insights.seeWithTax": "See it with tax",
+  "insights.seeWithoutTax": "See it without tax",
   "insights.expected": {
     one: "About {amount} by {day}, with the {count} job already booked",
     other: "About {amount} by {day}, with the {count} jobs already booked",

@@ -902,6 +902,18 @@ Rules for editing this file:
 - A new item found while building goes at the bottom as `ready` with its Needs, never above
   items already listed. Product changes are Edan's call
 
+## Service fee and two part prices (B1007 to B1011)
+
+Edan, 2027-01-02. B1008 to B1011 wait for Edan's yes to pictures 73 to 77 and who gets the fee.
+
+| ID    | Slice                                                                                                            | Feature         | Needs | Status  | Blocked on                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------- | ---------------------------------------------------------- |
+| B1007 | The price field of a part says it is the cost and that the customer doesn't see it, web and phone                | F4, Web, Mobile | B993  | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
+| B1008 | Service fee and a part's customer price: contract, migration and close; the cost goes back, the extra is split   | F4, F5          | B1007 | blocked | Edan's yes to pictures 73 to 77. Money review              |
+| B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | blocked | Edan's yes to pictures 73 to 77. Security review           |
+| B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+| B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+
 ## Job sources, tips, customer places and codes (B981 to B990)
 
 Edan approved the screens on 2027-01-01. Not for autopilot before the new look is released (B920). Each group starts with its own spec.
@@ -933,15 +945,4 @@ Pictures and rules: `design/v4/servlex-look/sources-tips-places/`.
 | B1002 | Filters on Customers, web and phone: mix any of them, own days and amounts, several job types, cities and techs, sort, keep a mix                        | F8, Web, Mobile  | B933       | done    | agent-os/specs/2027-01-02-0010-customer-filters           |
 | B1003 | A count of 0 on Today shows the small card with the mascot, and the blue card has no hard line when it grows                                             | F17, Web, Mobile | B996       | done    | agent-os/specs/2027-01-02-0000-iphone-test-notes          |
 | B1004 | Booked on Today counts only the jobs still to come today, and the money shows with and before tax, phone and web                                         | F17, Web, Mobile | B996       | done    | agent-os/specs/2027-01-02-0000-iphone-test-notes          |
-
-## Service fee and two part prices (B1007 to B1011)
-
-Edan, 2027-01-02. B1008 to B1011 wait for Edan's yes to pictures 73 to 77 and who gets the fee.
-
-| ID    | Slice                                                                                                            | Feature         | Needs | Status  | Blocked on                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------- | --------------- | ----- | ------- | ---------------------------------------------------------- |
-| B1007 | The price field of a part says it is the cost and that the customer doesn't see it, web and phone                | F4, Web, Mobile | B993  | done    | agent-os/specs/2027-01-02-0230-service-fee-and-part-prices |
-| B1008 | Service fee and a part's customer price: contract, migration and close; the cost goes back, the extra is split   | F4, F5          | B1007 | blocked | Edan's yes to pictures 73 to 77. Money review              |
-| B1009 | Receipt page, its email and the invoice draft list the fee and the parts at the customer's price, never the cost | F6, F16         | B1008 | blocked | Edan's yes to pictures 73 to 77. Security review           |
-| B1010 | Service fee and two part prices on the phone: closing a job, and the Money tab in two groups                     | F4, Mobile      | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
-| B1011 | Service fee and two part prices on the web: closing a job, and the Money tab in two groups                       | F4, Web         | B1008 | blocked | Edan's yes to pictures 73 to 77                            |
+| B1006 | The second QA round before the release, web and phone: fast double presses, a too big price in simple words, Dark, tablets, long and Hebrew names        | UI, F3, F2       | B993       | ready   | agent-os/specs/2027-01-02-0330-qa-second-round            |

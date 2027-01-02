@@ -2,7 +2,7 @@
 // picker work as people know them.
 import { type SelectHTMLAttributes, useId } from "react";
 import { cn } from "./cn";
-import { fieldLook, ROW_INPUT, useIsRow } from "./FieldCard";
+import { ROW_INPUT, useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { Icon } from "./Icon";
 
@@ -65,8 +65,8 @@ export function Select({
   className,
   ...props
 }: SelectProps) {
-  const isRow = useIsRow();
-  const look = fieldLook(isRow);
+  const look = useFieldLook();
+  const { isRow } = look;
   const ownId = useId();
   const fieldId = id ?? ownId;
   const lineId = error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined;

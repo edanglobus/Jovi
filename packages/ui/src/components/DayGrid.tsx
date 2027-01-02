@@ -1,6 +1,6 @@
 // Phone DayGrid (design/v4/servlex-look/6-jobs.webp, "Calendar"): one day as hours, a column for each tech. The hours
 // scroll; `before` and the names stay on top (B954), with large text only the names. More columns than fit go to the side.
-import type { StepColor } from "@jovi/shared";
+import { lineMark, type StepColor } from "@jovi/shared";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import {
   Animated,
@@ -170,7 +170,7 @@ function Name({ column: { name, color, under }, width }: { column: DayGridColumn
         className="font-sans text-label font-[600] text-text-primary"
         style={color ? { color: step[`${color}Text`] } : undefined}
       >
-        {name}
+        {`${lineMark(name)}${name}`}
       </Text>
       {under ? <Text className="font-sans text-caption text-text-tertiary">{under}</Text> : null}
     </View>
@@ -267,10 +267,10 @@ function Block({ job, hour }: { job: DayGridJob; hour: number }) {
       style={{ backgroundColor: isOver ? `${step[color]}24` : step[color] }}
     >
       <Text numberOfLines={1} className="font-sans text-label font-[600]" style={words}>
-        {job.title}
+        {`${lineMark(job.title)}${job.title}`}
       </Text>
       <Text numberOfLines={1} className="font-sans text-caption" style={words}>
-        {job.line}
+        {`${lineMark(job.line)}${job.line}`}
       </Text>
     </View>
   );

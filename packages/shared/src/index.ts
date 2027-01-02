@@ -1157,6 +1157,7 @@ export {
 export { createDayStore, type DayJobs, type DayOnToday } from "./day-store";
 // Do it now on Today, the same in both apps (B764).
 export { type DoNowProblem, doNowProblem, mayDoNow } from "./do-now";
+export { DOUBLE_PRESS_MS, doublePress } from "./double-press";
 export {
   type ApiError,
   apiErrorSchema,
@@ -1425,7 +1426,7 @@ export {
   startPaid,
 } from "./mark-paid";
 // An address in two languages, in the order it was written (B996).
-export { directionMark } from "./mixed-text";
+export { directionMark, lineMark } from "./mixed-text";
 export { type Cents, centsOfText, centsSchema, formatMoney, toCents } from "./money";
 export { type MoneyNow, moneyNow, unpaidDays, unpaidJobs } from "./money-now";
 // New job's rules, the same on the phone and the web (B379).
@@ -1495,6 +1496,7 @@ export {
   openJobMoney,
   TECH_SHARE_ROW,
 } from "./open-job-money";
+export { type OtherAmount, turnedAmount } from "./other-amount";
 export {
   type DayJob,
   type DayNow,

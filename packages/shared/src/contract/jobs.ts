@@ -1965,6 +1965,13 @@ const boardSchema = z.object({
         .describe(
           "What is left for the business of today's jobs, after the techs' part and the parts, before tax: done ones as closed, open ones by their price and the percent the close would use now; a job with no price counts 0. Below zero when parts cost more. Null as techsOweCents, and from an older API",
         ),
+      leftWithTaxCents: z
+        .int()
+        .nullable()
+        .optional()
+        .describe(
+          "leftCents with the tax on top of the same jobs, less the part a tech gets of it (B1004). Null as leftCents, left out by an older API",
+        ),
     })
     .describe("Of jobs that start today, canceled ones left out; techs owe is of all time"),
   settleUpOn: z.iso.date().describe("The next settle-up date; today on that weekday (B195)"),

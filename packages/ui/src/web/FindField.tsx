@@ -2,6 +2,7 @@
 // in, with the typed part in blue. Arrow keys move, Enter picks, Escape closes the list and nothing else.
 import { type KeyboardEvent, useId, useState } from "react";
 import { cn } from "./cn";
+import { useFieldLook } from "./FieldCard";
 import { FieldLine } from "./FieldLine";
 import { type FindItem, FoundWords } from "./FoundWords";
 import { Icon } from "./Icon";
@@ -46,6 +47,7 @@ export function FindField({
   ...input
 }: FindFieldProps) {
   const id = useId();
+  const look = useFieldLook();
   const [isOpen, setOpen] = useState(false);
   /** null: no arrow key yet. */
   const [moved, setAt] = useState<number | null>(null);
@@ -137,7 +139,9 @@ export function FindField({
         </div>
         {note ? <p className="m-0 px-4 py-2 text-body-small text-text-tertiary">{note}</p> : null}
       </div>
-      <FieldLine id={`${id}-error`} hint={hint} error={error} errorPath={errorPath} />
+      <div className={cn(look.under, "empty:hidden")}>
+        <FieldLine id={`${id}-error`} hint={hint} error={error} errorPath={errorPath} />
+      </div>
     </div>
   );
 }

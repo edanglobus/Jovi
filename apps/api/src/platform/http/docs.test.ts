@@ -17,7 +17,10 @@ const appWithDocs = (docs: boolean) =>
 
 const committed = new URL("../../../openapi.yaml", import.meta.url);
 
-describe("drift (CI)", () => {
+/** Half a second alone, but it builds the whole contract, and on a busy CI machine it took over 5 s. */
+const WHOLE_CONTRACT_MS = 30_000;
+
+describe("drift (CI)", { timeout: WHOLE_CONTRACT_MS }, () => {
   it("Given the committed openapi.yaml, when it differs from the contract, then the test fails and says to run pnpm contract", () => {
     // Compared as data, so formatting and the header comment don't matter.
     const built = JSON.parse(JSON.stringify(buildOpenApi(apiRoutes)));
@@ -29,7 +32,7 @@ describe("drift (CI)", () => {
   });
 });
 
-describe("docs viewer", () => {
+describe("docs viewer", { timeout: WHOLE_CONTRACT_MS }, () => {
   it("Given docs are on, when GET /openapi.json, then it returns the contract document (JSON, for the viewer)", async () => {
     const response = await appWithDocs(true).request("/openapi.json");
 

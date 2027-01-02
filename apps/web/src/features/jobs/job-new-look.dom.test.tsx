@@ -500,6 +500,23 @@ describe("the owner's own job", () => {
     expect(text(document.activeElement)).toBe("I'm here");
   });
 
+  // Seen in QA: the second press of a fast double press also said "I'm here".
+  it("Given a fast double press on On my way, then I'm here isn't pressed by it, and later it can be", async () => {
+    const row = await openJob(mine({ status: "accepted" }));
+    api.answers.getJobDetail = detailsOf([{ ...row, status: "on_the_way" }]);
+    const steps = () => sentTo("moveJobStatus").map(({ input }) => input.body?.status);
+    await press(named(panel(), "On my way"));
+    await settle();
+    await press(named(panel(), "I'm here"));
+    expect(steps()).toEqual(["on_the_way"]);
+    const later = Date.now() + 700;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+    await press(named(panel(), "I'm here"));
+    await settle();
+    expect(steps()).toEqual(["on_the_way", "arrived"]);
+    clock.mockRestore();
+  });
+
   it("Given the close fails, then the question stays with why, and Try again closes it", async () => {
     const works = api.answers.closeJob;
     api.answers.closeJob = () => failed("internal_error");

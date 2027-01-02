@@ -212,7 +212,7 @@ export function FilterFloat({
             initialFocus={popup}
             finalFocus={anchor}
             className={cn(
-              "m-0 box-border flex max-h-(--available-height) w-[min(780px,calc(100vw-24px))] flex-col rounded-2xl border border-solid border-border-default bg-bg-surface font-sans outline-none",
+              "m-0 box-border flex max-h-(--available-height) w-[min(780px,calc(100vw-24px))] flex-col rounded-sheet border border-solid border-border-default bg-bg-surface font-sans outline-none",
               "origin-[var(--transform-origin)] transition-[opacity,scale] duration-150 data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
               FLOAT_SHADOW,
             )}

@@ -62,7 +62,7 @@ function OfflineJob({ children, ...job }: Props & { children: ReactElement }) {
 
 function TechJob({ businessId, jobId }: Props) {
   const isNewLook = useIsNewLook();
-  const { work, pending, errorCode, moveTo, moving, moved, location } = useJobWork(
+  const { work, pending, errorCode, moveTo, isSecondPress, moving, moved, location } = useJobWork(
     businessId,
     jobId,
   );
@@ -122,8 +122,8 @@ function TechJob({ businessId, jobId }: Props) {
   const onChangeTech = changeTechPress([pending !== null, saved.hideClose], changeTech);
   const notes = jobNotes(moved, saved.showSaved, linkFailed);
   const onStep = (to: NextStep["to"]) => {
-    if (to === "close") router.push(closeRoute(businessId, jobId, "done"));
-    else moveTo(to);
+    if (to !== "close") moveTo(to);
+    else if (!isSecondPress()) router.push(closeRoute(businessId, jobId, "done"));
   };
   const actions = {
     customerCanceled,

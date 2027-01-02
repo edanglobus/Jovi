@@ -122,7 +122,8 @@ function End({ at, look }: { at: readonly Spot[]; look: "solid" | "dotted" }) {
   if (!end) return null;
   return (
     <View
-      style={{ start: end.x - DOT / 2, top: end.y - DOT / 2 }}
+      // Whole also on the first day, at the card's side.
+      style={{ start: Math.max(0, end.x - DOT / 2), top: end.y - DOT / 2 }}
       className={`absolute size-3 rounded-full border-2 ${look === "solid" ? "border-chart-card-tint bg-chart-kept" : "border-chart-kept bg-bg-surface"}`}
     />
   );
