@@ -34,7 +34,7 @@ export function SourceRow({
       />
       {isOpen || source.hasFailed ? (
         <View style={styles.under}>
-          <SourceChoices source={{ ...source, isOpen }} />
+          <SourceChoices source={{ ...source, isOpen }} onCard />
         </View>
       ) : null}
     </View>

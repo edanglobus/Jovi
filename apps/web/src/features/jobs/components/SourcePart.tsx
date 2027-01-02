@@ -32,6 +32,7 @@ export function SourceChoices({ source, disabled }: { source: JobSource; disable
       {source.isOpen ? (
         <ChoiceChips
           label={t("newJob.leadSource")}
+          hideLabel
           choices={leadSources.map((value) => ({ value, label: t(`jobs.detail.source.${value}`) }))}
           picked={source.value}
           onPick={source.onPick}

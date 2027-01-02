@@ -50,6 +50,15 @@ function Form() {
 }
 
 describe("ChoiceChips", () => {
+  it("Given `hideLabel`, then the words are for screen readers only and still name the group", () => {
+    show(<ChoiceChips label="Source" hideLabel choices={choices} picked={null} onPick={vi.fn()} />);
+
+    const group = host.querySelector('[role="radiogroup"]');
+    const label = document.getElementById(group?.getAttribute("aria-labelledby") ?? "");
+    expect(label?.textContent).toBe("Source");
+    expect(label?.className).toContain("sr-only");
+  });
+
   it("Given a picked chip, when another is pressed, then onPick gets it; when the picked one is pressed, then it gets null", () => {
     const onPick = vi.fn();
     show(<ChoiceChips label="Source" choices={choices} picked="yelp" onPick={onPick} />);
