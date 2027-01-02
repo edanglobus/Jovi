@@ -1,6 +1,6 @@
 // Phone TurnWheel (design/v4/servlex-look/new-job-and-who-goes, 1): lists that turn beside each other, as hour,
 // minutes and AM or PM. What stands in the middle is picked. A screen reader turns one with a swipe up or down.
-import { type ComponentRef, useEffect, useRef } from "react";
+import { type ComponentRef, Fragment, useEffect, useRef } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -18,6 +18,8 @@ export type WheelColumn = {
   values: readonly string[];
   picked: string;
   onPick: (value: string) => void;
+  /** Stands between it and the next one (":"). */
+  join?: string;
 };
 
 export type TurnWheelProps = {
@@ -42,7 +44,19 @@ export function TurnWheel({ columns }: TurnWheelProps) {
         />
         <View className="flex-row justify-center gap-2">
           {columns.map((column) => (
-            <Column key={column.id} {...column} />
+            <Fragment key={column.id}>
+              <Column {...column} />
+              {column.join ? (
+                <View aria-hidden className="w-0 items-center justify-center overflow-visible">
+                  <Text
+                    maxFontSizeMultiplier={1.2}
+                    className="w-4 text-center font-sans text-[18px] leading-[24px] font-[600] text-text-primary"
+                  >
+                    {column.join}
+                  </Text>
+                </View>
+              ) : null}
+            </Fragment>
           ))}
         </View>
       </View>

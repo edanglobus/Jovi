@@ -602,8 +602,9 @@ describe("the rest", () => {
     await screen.press("Add: Note and more");
     await screen.type("Note", "Dog in the yard");
     await screen.type("Apartment or gate", "4B");
+    await screen.press("How long");
     await screen.press("2 h");
-    await call(screen, all(screen, "Switch")[0]?.onValueChange, true);
+    await call(screen, all(screen, "SwitchRow")[0]?.onValueChange, true);
 
     expect(row(screen, "Note and more")?.value).toBe("Dog in the yard, Urgent, 4B, 2 hours");
   });
@@ -673,9 +674,9 @@ describe("who goes", () => {
 
     expect(screen.words()).toEqual(expect.arrayContaining(["Who goes?", "Lockout, now"]));
     expect(people(screen)).toEqual([
-      ["Mike Tan", "Free", false],
-      ["Dana Lee", "Free", false],
-      ["Chris Ortiz", "Busy until 11:45", false],
+      ["Mike", "Free", false],
+      ["Dana", "Free", false],
+      ["Chris", "Busy until 11:45", false],
       ["I'll take it", "Free", undefined],
     ]);
     const day = all(screen, "TeamRow")[2]?.day as { parts: unknown[] };
@@ -694,14 +695,14 @@ describe("who goes", () => {
     expect(screen.words()).toEqual(
       expect.arrayContaining(["Tom Becker", "Waiting for the first yes"]),
     );
-    expect(people(screen).map(([name]) => name)).toEqual(["Mike Tan", "Dana Lee"]);
+    expect(people(screen).map(([name]) => name)).toEqual(["Mike", "Dana"]);
     expect(fake.closes).toEqual([]);
   });
 
   it("Given techs are picked, then the button names them: one, two, or how many", async () => {
     const screen = await toWho();
     const said: unknown[] = [];
-    for (const name of ["Chris Ortiz", "Dana Lee", "Mike Tan"]) {
+    for (const name of ["Chris", "Dana", "Mike"]) {
       await screen.press(name);
       said.push(button(screen));
     }
@@ -711,7 +712,7 @@ describe("who goes", () => {
 
   it("Given one tech is picked, then they get the job itself and New job closes", async () => {
     const screen = await toWho();
-    await screen.press("Dana Lee");
+    await screen.press("Dana");
 
     await pressButton(screen);
 
@@ -742,7 +743,7 @@ describe("who goes", () => {
 
   it("Given Decide later fails, then the ones picked before are picked again, and nothing is lost", async () => {
     const screen = await toWho();
-    await screen.press("Dana Lee");
+    await screen.press("Dana");
     fake.queue("createJob", {
       ok: false,
       error: { code: "service_unavailable", message: "No connection" },
@@ -772,7 +773,7 @@ describe("who goes", () => {
 
   it("Given back to New job, then all that was typed and picked is still there", async () => {
     const screen = await toWho();
-    await screen.press("Dana Lee");
+    await screen.press("Dana");
     await screen.press("New job");
     const name = screen.value("Name");
 
@@ -794,7 +795,7 @@ describe("who goes", () => {
 
     expect(named).toBe("Ask Mike");
     expect(button(none)).toBe("Pick who goes");
-    await none.press("Chris Ortiz");
+    await none.press("Chris");
     expect(button(none)).toBe("Send to Chris");
   });
 
@@ -862,13 +863,13 @@ describe("the page that waits", () => {
     await screen.press("Ask more people");
     const choices = people(screen);
     const before = button(screen);
-    await screen.press("Chris Ortiz");
+    await screen.press("Chris");
     await pressButton(screen);
 
     expect(choices).toEqual([
-      ["Mike Tan", "Asked", undefined],
-      ["Dana Lee", "Asked", undefined],
-      ["Chris Ortiz", "Busy until 11:45", false],
+      ["Mike", "Asked", undefined],
+      ["Dana", "Asked", undefined],
+      ["Chris", "Busy until 11:45", false],
     ]);
     expect(before).toBe("Pick who to ask");
     expect(fake.calls("createJob")).toHaveLength(1);

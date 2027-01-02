@@ -410,7 +410,7 @@ export const en = {
   "newJob.page.oneMore": "One more: {label}",
   "newJob.page.note": "Note",
   "newJob.page.email": "Email",
-  "newJob.page.tax": "Tax, %",
+  "newJob.page.tax": "Tax",
   "newJob.page.taxOf": "{tax}% tax",
   "newJob.page.length": "How long",
   "newJob.page.phoneMissing": {

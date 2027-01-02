@@ -56,7 +56,6 @@ export function WhoPage({
     <SheetPage
       title={t("newJob.whoGoes")}
       subtitle={line}
-      isForm
       action={{ label: t("newJob.title"), onPress: back, disabled: sending || made !== null }}
       sideAction={
         made
@@ -129,7 +128,6 @@ export function AskMorePage({
   return (
     <SheetPage
       title={t("newJob.asked.more")}
-      isForm
       action={{ label: title, onPress: onBack }}
       ground="page"
       bottomInset={bottom}

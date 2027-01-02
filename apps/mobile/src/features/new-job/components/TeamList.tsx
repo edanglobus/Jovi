@@ -105,8 +105,8 @@ function techRow(
     isAsked,
   }: Pick<Props, "isPicked" | "onTap"> & { days: Days; isAsked: boolean },
 ): ReactElement {
-  const { tech } = row;
-  const own = { name: tech.name, avatar: tech.name, day: days.dayOf(tech.id) };
+  const { tech, short } = row;
+  const own = { name: short, avatar: tech.name, day: days.dayOf(tech.id) };
   if (isAsked) {
     return <TeamRow key={tech.id} {...own} word={t("newJob.asked.asked")} tone="neutral" />;
   }

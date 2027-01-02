@@ -431,7 +431,7 @@ describe("Permissions", () => {
 
     expect(cardOf(fresh)?.rows).toEqual([]);
     expect(cardOf(kept)?.rows).toEqual([
-      { tech: mike, line: null, state: "unknown", picked: true },
+      { tech: mike, short: "Mike", line: null, state: "unknown", picked: true },
     ]);
     expect(api.bodies("sendOffers")).toEqual([{ businessId: A }]);
   });

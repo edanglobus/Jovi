@@ -79,7 +79,6 @@ function JobPage({ form, businessRow, onClose, onWho }: NewJobFormProps & { onWh
     <>
       <SheetPage
         title={t("newJob.title")}
-        isForm
         action={{ label: t("newJob.cancel"), onPress: leave.close, disabled: form.sending }}
         footer={<NewJobPageFooter form={form} onNext={goOn} onWho={onWho} onClose={onClose} />}
         ground="page"

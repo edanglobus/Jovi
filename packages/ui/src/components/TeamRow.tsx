@@ -131,9 +131,16 @@ export function TeamRow(props: TeamRowProps) {
       >
         {inside}
       </View>
-      <View className={END}>{props.button ? <Take {...props.button} /> : null}</View>
+      <RowEnd button={props.button} hasLine={day !== null} />
     </View>
   );
+}
+
+/** With a line the end stays free, so all the lines are as long. */
+function RowEnd({ button, hasLine }: { button: TeamRowButton | undefined; hasLine: boolean }) {
+  return button || hasLine ? (
+    <View className={END}>{button ? <Take {...button} /> : null}</View>
+  ) : null;
 }
 
 function Take({ label, spoken, onPress, disabled = false }: TeamRowButton) {

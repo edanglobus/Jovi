@@ -160,6 +160,7 @@ function TimeSheet({
             values: clockHours().map(String),
             picked: String(parts.hour),
             onPick: (hour) => turnTo({ hour: Number(hour) }),
+            join: ":",
           },
           {
             id: "minute",

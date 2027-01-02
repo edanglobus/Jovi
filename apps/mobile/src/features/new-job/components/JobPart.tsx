@@ -13,14 +13,13 @@ import {
   FieldGroup,
   FieldRow,
   GroupCard,
-  ListRow,
   SideField,
+  SwitchRow,
   space,
-  useColors,
   ValueRow,
 } from "@jovi/ui";
 import { type ReactElement, useState } from "react";
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { t } from "../../../i18n";
 import { BottomSheet } from "../../shell";
 import type { NewJobDraft } from "../form";
@@ -130,11 +129,14 @@ function questionRow({ form, draft, field }: Props & { field: FieldDefinition })
         }}
         more={{ label: t("newJob.page.oneMore", { label }), onPress: () => set(String(count + 1)) }}
         error={error}
+        isPlain
       />
     );
   }
   if (type === "boolean") {
-    return <YesNo key={key} label={label} error={error} isOn={value === true} onChange={set} />;
+    return (
+      <SwitchRow key={key} label={label} error={error} value={value === true} onValueChange={set} />
+    );
   }
   return (
     <FieldRow
@@ -149,34 +151,6 @@ function questionRow({ form, draft, field }: Props & { field: FieldDefinition })
   );
 }
 
-function YesNo({
-  label,
-  error,
-  isOn,
-  onChange,
-}: {
-  label: string;
-  error: string | undefined;
-  isOn: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const colors = useColors();
-  return (
-    <ListRow
-      title={label}
-      {...(error && { line: error })}
-      end={
-        <Switch
-          accessibilityLabel={label}
-          value={isOn}
-          onValueChange={onChange}
-          trackColor={{ true: colors.status.success, false: colors.border.strong }}
-        />
-      }
-    />
-  );
-}
-
 function CarSheet({
   form,
   draft,
@@ -186,7 +160,7 @@ function CarSheet({
 }: Props & { car: readonly CarField[]; isOpen: boolean; onClose: () => void }) {
   return (
     <BottomSheet
-      title={t("newJob.page.car")}
+      title={form.jobType?.name ?? t("newJob.page.car")}
       closeLabel={t("newJob.page.close")}
       isOpen={isOpen}
       onClose={onClose}

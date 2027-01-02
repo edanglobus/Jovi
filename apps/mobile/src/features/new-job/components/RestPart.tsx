@@ -1,19 +1,19 @@
 // The last group of New job's one page (B1033): the price, where they found the business, and one row for the note
 // and what most jobs don't need. Each is kept as it is typed.
-import { centsOfText, leadSources, taxRateText } from "@jovi/shared";
+import { centsOfText, leadSources, saidLength, taxRateText } from "@jovi/shared";
 import {
   ChoiceChips,
   FieldGroup,
   FieldRow,
   GroupCard,
-  ListRow,
   SideField,
-  useColors,
+  SideRow,
+  SwitchRow,
   ValueRow,
 } from "@jovi/ui";
 import { useState } from "react";
-import { Switch } from "react-native";
 import { t } from "../../../i18n";
+import { lengthText } from "../../job-time";
 import { BottomSheet } from "../../shell";
 import { draftLength, type NewJobDraft, tidyPrice, usualPrice } from "../form";
 import type { NewJobForm } from "../hooks/use-new-job";
@@ -114,8 +114,8 @@ function MoreSheet({
   onClose,
 }: Omit<Props, "shown"> & { isOpen: boolean; onClose: () => void }) {
   const { errors, jobType, savedRate } = form;
-  const colors = useColors();
-  const urgent = t("newJob.urgent");
+  const [isLength, setLength] = useState(false);
+  const length = jobType && saidLength(draftLength(draft, jobType), jobType.durationMinutes);
   return (
     <BottomSheet
       title={t("newJob.page.more")}
@@ -132,17 +132,11 @@ function MoreSheet({
           error={errors.notes}
           multiline
         />
-        <ListRow
-          title={urgent}
-          end={
-            <Switch
-              accessibilityLabel={urgent}
-              accessibilityHint={t("newJob.more.urgent")}
-              value={draft.urgent}
-              onValueChange={(value) => form.update("urgent", value)}
-              trackColor={{ true: colors.status.success, false: colors.border.strong }}
-            />
-          }
+        <SwitchRow
+          label={t("newJob.urgent")}
+          hint={t("newJob.more.urgent")}
+          value={draft.urgent}
+          onValueChange={(value) => form.update("urgent", value)}
         />
         <SideField
           label={t("newJob.more.apt")}
@@ -171,13 +165,21 @@ function MoreSheet({
           error={errors.taxBasisPoints}
           keyboardType="decimal-pad"
         />
+        {jobType ? (
+          <SideRow
+            label={t("newJob.page.length")}
+            value={length ? lengthText(length) : ""}
+            placeholder={t("newJob.page.add")}
+            isOpen={isLength}
+            onPress={() => setLength((now) => !now)}
+          />
+        ) : null}
       </GroupCard>
-      {jobType ? (
+      {jobType && (isLength || errors.durationMinutes) ? (
         // A new job type starts again, so a box left open for the old one closes.
         <LengthChips
           key={jobType.id}
-          label={t("newJob.page.length")}
-          hideHelper
+          isInSheet
           minutes={draftLength(draft, jobType)}
           error={errors.durationMinutes}
           onChange={(minutes) => form.update("durationMinutes", minutes)}

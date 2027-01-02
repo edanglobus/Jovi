@@ -37,7 +37,8 @@ export function ValueRow({ icon, label, value, add, error, onPress }: ValueRowPr
       ) : null}
     </>
   );
-  const row = "min-h-12 flex-row flex-wrap items-center gap-x-3 px-4 py-1.5";
+  // `content-center`: a row that may wrap stands at the top of its height else.
+  const row = "min-h-12 flex-row flex-wrap content-center items-center gap-x-3 px-4 py-1.5";
   if (!value) {
     return (
       <View className={row}>

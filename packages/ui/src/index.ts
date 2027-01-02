@@ -149,6 +149,7 @@ export {
 } from "./components/ShareChoices";
 export { SheetPage, type SheetPageProps } from "./components/SheetPage";
 export { SideField, type SideFieldProps } from "./components/SideField";
+export { SideRow, type SideRowProps, SwitchRow, type SwitchRowProps } from "./components/SideRow";
 export { StartPage, type StartPageProps } from "./components/StartPage";
 export { StateCard, type StateCardProps, type StateCardTone } from "./components/StateCard";
 export { StatStrip, type StatStripItem, type StatStripProps } from "./components/StatStrip";

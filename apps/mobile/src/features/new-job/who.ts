@@ -165,6 +165,8 @@ function techThenLine(then: TechFreeAt, timeZone: string): string {
 
 export interface TechRow {
   tech: PickedTech;
+  /** "Mike", or "Chris W." when the team has two. */
+  short: string;
   /** Their word at the chosen time; null: not known. */
   line: string | null;
   state: TechState;
@@ -175,7 +177,14 @@ export interface TechRow {
 export function techRows(view: WhoView): TechRow[] {
   const { draft, techs, timeZone } = view;
   const picked = pickedTechs(settledDraft(view));
-  if (!techs) return picked.map((tech) => ({ tech, line: null, state: "unknown", picked: true }));
+  if (!techs)
+    return picked.map((tech) => ({
+      tech,
+      short: shortOf(view, tech),
+      line: null,
+      state: "unknown",
+      picked: true,
+    }));
   const lineOf = ({ tech, thenAnswer }: TechAt) => {
     if (!timeZone) return null;
     if (isNow(draft)) return techLine(tech, timeZone);
@@ -183,6 +192,7 @@ export function techRows(view: WhoView): TechRow[] {
   };
   return rowsAt(view).map((row) => ({
     tech: pickOf(row.tech),
+    short: shortOf(view, pickOf(row.tech)),
     line: lineOf(row),
     state: row.state,
     picked: picked.some(({ id }) => id === row.tech.id),

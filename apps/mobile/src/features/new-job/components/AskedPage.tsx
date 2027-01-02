@@ -1,7 +1,8 @@
 // After the job was sent to several (B1035): who has it, and who said yes first. The owner can still take it, ask
 // more people, or leave; Today has the job either way.
-import { Button, FormNote, SheetPage, TeamRow } from "@jovi/ui";
+import { Button, FormNote, GroupCard, SheetPage, space, TeamRow } from "@jovi/ui";
 import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../../i18n";
 import { askedState, askedWord } from "../asked-rows";
@@ -10,7 +11,6 @@ import { useAskedJob } from "../hooks/use-asked-job";
 import type { NewJobForm } from "../hooks/use-new-job";
 import { techRows, type WhoView } from "../who";
 import { madeJobNote } from "./NewJobFooter";
-import { TeamCard, useDays } from "./TeamList";
 import { AskMorePage, useBack } from "./WhoPage";
 
 export function AskedPage({
@@ -25,7 +25,6 @@ export function AskedPage({
   const { bottom } = useSafeAreaInsets();
   const [isMore, setMore] = useState(false);
   const job = useAskedJob(form.team.businessId, asked.jobId);
-  const days = useDays(form, view);
   const { line, isWaiting } = askedState(job);
   const leave = () => form.leaveAsked(isWaiting);
   useBack(leave);
@@ -49,7 +48,6 @@ export function AskedPage({
     <SheetPage
       title={title}
       subtitle={line}
-      isForm
       action={{ label: t("newJob.asked.done"), onPress: leave, disabled: sending }}
       ground="page"
       bottomInset={bottom}
@@ -57,39 +55,47 @@ export function AskedPage({
         isWaiting ? (
           <>
             {trouble ? <FormNote tone="error">{trouble.text}</FormNote> : null}
-            {view.can.canAccept ? (
-              <Button
-                variant="secondary"
-                loading={sending}
-                loadingLabel={t("working.sending")}
-                onPress={form.takeAsked}
-              >
-                {t("newJob.page.me")}
-              </Button>
-            ) : null}
-            {hasMore ? (
-              <Button variant="soft" disabled={sending} onPress={() => setMore(true)}>
-                {t("newJob.asked.more")}
-              </Button>
-            ) : null}
+            <View style={styles.row}>
+              {view.can.canAccept ? (
+                <Button
+                  variant="secondary"
+                  style={styles.half}
+                  loading={sending}
+                  loadingLabel={t("working.sending")}
+                  onPress={form.takeAsked}
+                >
+                  {t("newJob.page.me")}
+                </Button>
+              ) : null}
+              {hasMore ? (
+                <Button style={styles.half} disabled={sending} onPress={() => setMore(true)}>
+                  {t("newJob.asked.more")}
+                </Button>
+              ) : null}
+            </View>
           </>
         ) : (
           <Button onPress={leave}>{t("newJob.asked.done")}</Button>
         )
       }
     >
-      <TeamCard
-        days={days}
-        people={rows.map(({ tech }) => (
+      <GroupCard>
+        {rows.map(({ tech, short }) => (
           <TeamRow
             key={tech.id}
-            name={tech.name}
+            name={short}
             avatar={tech.name}
-            day={days.dayOf(tech.id)}
+            day={null}
             {...askedWord(tech.id, job)}
           />
         ))}
-      />
+      </GroupCard>
     </SheetPage>
   );
 }
+
+const styles = StyleSheet.create({
+  // Large text puts them under each other.
+  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  half: { flexGrow: 1 },
+});

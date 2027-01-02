@@ -183,6 +183,8 @@ export const ui = (() => {
     "FieldRow",
     "ValueRow",
     "SideField",
+    "SideRow",
+    "SwitchRow",
     "CountField",
     "MonthPick",
     "TurnWheel",

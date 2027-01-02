@@ -51,7 +51,13 @@ describe("Who gets it on the form", () => {
     const nobody = { ...draft, assignTo: null };
 
     expect(card?.rows).toEqual([
-      { tech: { id: MIKE, name: "Mike" }, line: null, state: "unknown", picked: true },
+      {
+        tech: { id: MIKE, name: "Mike" },
+        short: "Mike",
+        line: null,
+        state: "unknown",
+        picked: true,
+      },
     ]);
     expect(card?.everyone?.picked).toBe(false);
     expect(mainButton({ draft, can, techs: null }).label).toBe("Send to Mike");
