@@ -161,6 +161,7 @@ function MoneyPart(props: Props) {
           job={row}
           detail={job}
           me={props.userId ?? null}
+          saved={props.savedMoney}
           {...{ correction, share, timeZone }}
         />
       )}

@@ -39,6 +39,12 @@ import { fixAmountRoute } from "../routes";
 
 const PARENT = { label: t("tabs.jobs"), href: "/jobs" } as const;
 
+/** For the lines the customer paid (B1010). */
+const namesOf = (job: JobDetail | null | undefined) => ({
+  jobName: job?.jobType.name ?? "",
+  customerName: job?.customer?.name ?? null,
+});
+
 export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId: string }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -47,6 +53,7 @@ export function PastJobScreen({ businessId, jobId }: { businessId: string; jobId
   const money = useJobMoney(businessId, jobId, {
     toldCents: past.job?.quotedPriceCents ?? null,
     hasMoney: past.job?.status !== "canceled",
+    ...namesOf(past.job),
   });
   const [viewer, setViewer] = useState({ open: false, zoom: 1 });
   // A refusal closes the open photo: it doesn't open again by itself.

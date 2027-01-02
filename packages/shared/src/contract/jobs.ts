@@ -450,7 +450,28 @@ export const partLineSchema = z.object({
   quantity: z.int().min(1).max(999),
   costCents: closeCents.describe("Cents for the whole line"),
   paidBy: z.enum(moneyParties),
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  customerCents: closeCents
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "What the customer pays for the whole line, inside amountCents: its own line on the receipt and the invoice. Null or left out: inside the price, and no customer document names the part",
+    ),
 });
+/** What the customer pays, line by line, as the receipt says it: never a part's cost or who paid it. */
+export const customerLinesSchema = z.object({
+  jobCents: z.int().describe("The job's own line: amountCents less the fee and the parts here"),
+  serviceFeeCents: z.int().describe("0: no fee"),
+  parts: z.array(z.object({ name: z.string(), quantity: z.int(), customerCents: z.int() })),
+});
+export type CustomerLines = z.infer<typeof customerLinesSchema>;
+const customerLines = customerLinesSchema
+  .nullable()
+  .optional()
+  .describe(
+    "Null: no fee and no customer price, or a later amount too low to hold them; the receipt says one line. Left out by an API from before it",
+  );
 export type PartLine = z.infer<typeof partLineSchema>;
 /** A part a close takes in. Answers keep `partLineSchema` (see text-inputs.ts). */
 export const partLineInput = partLineSchema.extend({
@@ -487,6 +508,7 @@ export const closeSchema = z.object({
       ...taxOnAmount,
       parts: z.array(partLineSchema),
       partsCents: z.int(),
+      customerLines,
       paymentMethod: z.enum(paymentMethods),
       paidTo: z.enum(moneyParties),
       techPercent: z.int(),
@@ -633,6 +655,12 @@ const doneExtras = {
       "Tax on top of the amount: 825 is 8.25%. Send the job's rate to use it: left out, null or 0 is no tax",
     ),
   parts: z.array(partLineInput).max(50).default([]),
+  serviceFeeCents: closeCents
+    .min(1)
+    .optional()
+    .describe(
+      "A service fee, inside amountCents: its own line for the customer, split like the rest",
+    ),
   confirmPartsAboveAmount: z
     .boolean()
     .default(false)
@@ -683,7 +711,9 @@ export const closeJob = defineRoute({
         ),
       amountCents: closeCents
         .optional()
-        .describe("The price before tax, in cents. Leave out when there is no price yet"),
+        .describe(
+          "The price before tax, in cents. Leave out when there is no price yet, then with no fee and no customerCents",
+        ),
       ...doneExtras,
     }),
     z.object({
@@ -710,6 +740,11 @@ export const closeJob = defineRoute({
       status: 409,
       code: "invoice_paid",
       when: "A not paid close of a job whose invoice is marked paid: close it as done instead",
+    },
+    {
+      status: 409,
+      code: "lines_above_amount",
+      when: "serviceFeeCents and the parts' customerCents together are more than amountCents, or amountCents is left out",
     },
     {
       status: 409,
@@ -1720,6 +1755,17 @@ export const jobMoneySchema = z.object({
   businessPercent: z.int().describe("100 less techPercent, so the phone does no percent math"),
   techName: z.string().nullable().describe("null when the tech is not a member now"),
   businessName: z.string(),
+  customerLines,
+  parts: z
+    .array(partLineSchema)
+    .optional()
+    .describe("Each part with its cost, who paid it and what the customer paid for it"),
+  partsAboveCostCents: z
+    .int()
+    .optional()
+    .describe(
+      "What the parts with a customer price sold for above their cost; below zero: for less",
+    ),
   partsByTechCents: z.int().describe("Part lines the tech paid; 0 when none"),
   partsByBusinessCents: z.int().describe("Part lines the business paid; 0 when none"),
   techCutCents: z

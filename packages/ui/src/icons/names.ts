@@ -12,6 +12,7 @@ export const ICONS = {
   "user-plus": { lucide: "user-plus" },
   user: { lucide: "user" },
   wallet: { lucide: "wallet" },
+  receipt: { lucide: "receipt-text" },
   chart: { lucide: "chart-column" },
   settings: { lucide: "settings" },
   "chevron-back": { lucide: "chevron-left", mirror: true },

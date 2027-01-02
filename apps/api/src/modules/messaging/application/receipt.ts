@@ -19,7 +19,13 @@ import {
 } from "./customer-email";
 import { saveWait } from "./email-wait";
 import { helloLine } from "./email-words";
-import type { CountedEmailPort, ReceiptFacts, ReceiptPageFacts, ReceiptRepo } from "./ports";
+import type {
+  CountedEmailPort,
+  ReceiptFacts,
+  ReceiptLines,
+  ReceiptPageFacts,
+  ReceiptRepo,
+} from "./ports";
 import { sendKey } from "./send-key";
 
 /** Written by messaging.ask_receipt (migration 20261227080000): ids only. */
@@ -62,6 +68,12 @@ export const receiptDate = (at: string, timeZone: string) =>
     year: "numeric",
   }).format(new Date(at));
 
+interface Paid {
+  title: string;
+  amountCents: Cents;
+  lines: ReceiptLines | null;
+}
+
 /** In the middle of "Paid by card, Dec 28, 2026"; Zelle and Venmo are names. */
 const PAID_WITH: Record<PaymentMethod, string> = {
   cash: "Paid in cash",
@@ -71,6 +83,21 @@ const PAID_WITH: Record<PaymentMethod, string> = {
   check: "Paid by check",
 };
 
+/** What the customer paid for, before tax: the job, or the job, the fee and the parts (B1009). */
+export function paidLines({ title, amountCents, lines }: Paid): { label: string; value: string }[] {
+  if (lines === null) return [{ label: title, value: formatMoney(amountCents) }];
+  return [
+    { label: title, value: formatMoney(lines.jobCents) },
+    ...(lines.serviceFeeCents > 0
+      ? [{ label: "Service fee", value: formatMoney(lines.serviceFeeCents) }]
+      : []),
+    ...lines.parts.map((part) => ({
+      label: part.quantity > 1 ? `${part.name} x${part.quantity}` : part.name,
+      value: formatMoney(part.amountCents),
+    })),
+  ];
+}
+
 /** The words, once as text and once as HTML. The parts inside the price are the business's own, so not said. */
 function bodyOf(facts: Extract<ReceiptFacts, { outcome: "send" }>, link: string) {
   const hello = helloLine(facts.customerName);
@@ -79,7 +106,7 @@ function bodyOf(facts: Extract<ReceiptFacts, { outcome: "send" }>, link: string)
   const how = facts.paymentMethod ? PAID_WITH[facts.paymentMethod] : "Paid";
   const paid = `${how}, ${receiptDate(facts.closedAt, facts.timeZone)}`;
   const rows = [
-    { label: facts.title, value: formatMoney(facts.amountCents) },
+    ...paidLines(facts),
     ...(facts.taxCents > 0 ? [{ label: "Tax", value: formatMoney(facts.taxCents) }] : []),
     { label: "Total", value: total },
   ];

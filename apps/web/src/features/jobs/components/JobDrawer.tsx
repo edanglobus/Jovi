@@ -440,6 +440,7 @@ function Body({
   job,
   detail,
   correction,
+  savedMoney,
   share,
   cancel,
   choose,
@@ -513,7 +514,13 @@ function Body({
         timeZone={timeZone}
       />
       {isDone ? null : details}
-      <JobMoney job={job} detail={detail.job} me={userId} {...{ correction, share, timeZone }} />
+      <JobMoney
+        job={job}
+        detail={detail.job}
+        me={userId}
+        saved={savedMoney}
+        {...{ correction, share, timeZone }}
+      />
       <ClosePhotoCard closePhoto={closePhoto} />
       {receipt && receiptOf ? (
         <ReceiptPart

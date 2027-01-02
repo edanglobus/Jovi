@@ -222,6 +222,50 @@ describe("tax on the job's panel", () => {
     for (const one of ["$108.00", "$100.00", "Tax 8%", "$8.00"]) expect(shown).toContain(one);
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1011)
+  it("Given a service fee and a part with a price, then Money says the customer's lines, then the cost and the shares; of another amount it says none of them", async () => {
+    const lined = {
+      amountCents: 18_500,
+      taxBasisPoints: null,
+      taxCents: 0,
+      totalCents: 18_500,
+      paymentMethod: "card",
+      paidTo: "business",
+      techPercent: 35,
+      businessPercent: 65,
+      techName: "Dani Reyes",
+      businessName: "Bright Home",
+      customerLines: {
+        jobCents: 6_100,
+        serviceFeeCents: 4_900,
+        parts: [{ name: "Deadbolt", quantity: 1, customerCents: 7_500 }],
+      },
+      parts: [
+        { name: "Deadbolt", quantity: 1, costCents: 1_200, customerCents: 7_500, paidBy: "tech" },
+      ],
+      partsAboveCostCents: 6_300,
+      partsByTechCents: 1_200,
+      partsByBusinessCents: 0,
+      techCutCents: 6_055,
+      businessCutCents: 11_245,
+      receiptSentAt: null,
+    };
+    api.answers.previewJobCorrection = () => ok({ preview: moneyPreview() });
+    api.answers.getJobMoney = () => ok({ money: lined });
+    await openDone(["job.change_amount_after_close"]);
+    await wait(5);
+
+    const shown = panel();
+    for (const one of ["Service fee", "$49.00", "How it splits", "Deadbolt cost, back to Dani"])
+      expect(shown).toContain(one);
+    expect(shown).toContain("Deadbolt sold for $63 more than it cost. That is split too.");
+
+    api.answers.getJobMoney = () => ok({ money: { ...lined, amountCents: 20_000 } });
+    await openDone(["job.change_amount_after_close"]);
+    await wait(5);
+    expect(panel()).not.toContain("How it splits");
+  });
+
   it("Given Fix the amount, when another rate is typed, then the split is asked with it and Save sends it with the saved price", async () => {
     const now = {
       amountCents: 10_000,

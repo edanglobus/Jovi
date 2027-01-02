@@ -913,7 +913,19 @@ export const en = {
   "close.parts": "Parts",
   "close.partsMine": "Parts you paid for",
   "close.partsCount": { one: "1 part, {cost}", other: "{count} parts, {cost}" },
+  "close.partsPriced": {
+    one: "1 part, {price}. Cost {cost}",
+    other: "{count} parts, {price}. Cost {cost}",
+  },
   "close.optional": "Optional",
+  // A service fee and what the customer pays for a part (B1010).
+  "close.fee": "Service fee",
+  "close.feeHint": "Its own line on the receipt",
+  "close.namePays": "{name} pays",
+  "close.theCustomer": "The customer",
+  "close.seenBy.mine": "Only you and the business see this",
+  "close.seenBy.own": "Only you see this",
+  "close.seenBy.tech": "Only you and {name} see this",
   // A button's word while it works.
   "working.accepting": "Accepting",
   "working.checking": "Checking",
@@ -966,8 +978,16 @@ export const en = {
   "close.partName": "Part name",
   "close.partNoName": "Part",
   "close.partNameNeeded": "Type the part's name",
-  "close.partPrice": "Cost of one",
-  "close.partPriceHint": "What was paid for it. The customer doesn't see this.",
+  "close.partEachPriced": "{price} each. Cost {cost}",
+  "close.partCostYou": "One cost you",
+  "close.partCostName": "One cost {name}",
+  "close.partCostBusiness": "One cost the business",
+  "close.partCustomerPrice": "{name} pays for one",
+  "close.partCustomerPriceNoName": "Customer pays for one",
+  "close.partCustomerPriceInvalid": "Enter a price, like 75.00, or leave it empty",
+  "close.partSeen": "{name} sees only the {price}, never the cost.",
+  "close.partNotSeen":
+    "{name} never sees the cost. Leave their price empty if the part is already in your price.",
   "close.partPriceInvalid": "Enter the cost, like 6.40 (up to $100,000)",
   "close.partPaidBy": "Who paid",
   "close.partRefused":

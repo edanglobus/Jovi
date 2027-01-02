@@ -387,6 +387,19 @@ describe("POST /v1/jobs/{jobId}/close with customerEmail", () => {
     expect(text).not.toContain("email");
   });
 
+  // Spec: agent-os/specs/2027-01-02-0230-service-fee-and-part-prices (B1008)
+  it("Given a service fee or a customer price of 0 or below, when it is sent, then it answers 400 and the job stays open", async () => {
+    const { post, closes } = setup();
+    const part = { name: "Deadbolt", quantity: 1, costCents: 4000, paidBy: "tech" };
+
+    for (const wrong of [0, -100]) {
+      expect((await post(JOB, done({ serviceFeeCents: wrong }))).status).toBe(400);
+      const parts = [{ ...part, customerCents: wrong }];
+      expect((await post(JOB, done({ parts }))).status).toBe(400);
+    }
+    expect(closes()).toBe(0);
+  });
+
   it("Given a done close with a bad customerEmail, when it is sent, then it answers 400 validation_failed and the job stays open", async () => {
     const { post, db, closes } = setup();
 

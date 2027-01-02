@@ -25,6 +25,7 @@ import {
   closeShown,
   customerPays,
   type FailedStep,
+  feeInvalid,
   forAnotherTech,
   howOf,
   isQuote,
@@ -153,6 +154,7 @@ const closeNow = (businessId: string | null, draft: CloseDraft | null, tech: For
 const looksOf = (draft: CloseDraft | null, quote: number | null) => ({
   invalid: draft !== null && amountInvalid(draft),
   taxInvalid: draft !== null && taxInvalid(draft),
+  feeInvalid: draft !== null && feeInvalid(draft),
   sameAsQuote: draft !== null && isQuote(draft, quote),
   how: draft && howOf(draft),
 });
@@ -185,6 +187,8 @@ const namesOf = (tech: FormTech | null, business: { name: string } | undefined) 
 const customerNameOf = (detail: JobDetailView) =>
   detail.state === "ready" ? (detail.job.customer?.name ?? null) : null;
 
+const jobNameOf = (job: JobListItem | null) => job?.jobType.name ?? null;
+
 /** An owner on their own job is the business, which keeps it all (B641). */
 export const isOwnersOwn = (
   business: { owner: boolean } | undefined,
@@ -204,7 +208,11 @@ function useStaysFull(
 const saysMore = (kept: CloseDraft | null, photo: unknown) =>
   photo !== null ||
   (kept !== null &&
-    (kept.amountTyped || kept.taxTyped || kept.parts.length > 0 || kept.nextTime.trim() !== ""));
+    (kept.amountTyped ||
+      kept.taxTyped ||
+      kept.fee.trim() !== "" ||
+      kept.parts.length > 0 ||
+      kept.nextTime.trim() !== ""));
 
 const paidWith = (draft: CloseDraft | null, answer: PayAnswer) => draft && payWith(draft, answer);
 
@@ -431,6 +439,8 @@ export function useCloseJob(
     asksWhoPaid: !isOwn,
     ...namesOf(techToName(detail, formTech), business),
     customerName: customerNameOf(detail),
+    /** What the receipt calls the job. */
+    jobName: jobNameOf(job),
     preview,
     splitShows,
     photo,
