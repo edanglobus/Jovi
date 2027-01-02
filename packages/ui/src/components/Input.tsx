@@ -54,7 +54,7 @@ const CARD = "border-transparent bg-bg-card";
 
 function lineOf(error: string | undefined, focused: boolean) {
   if (error) return "border-status-danger";
-  return focused ? "border-border-brand" : "border-border-strong";
+  return focused ? "border-border-focus" : "border-border-strong";
 }
 
 type Ground = {
@@ -65,12 +65,12 @@ type Ground = {
   isMain: boolean;
 };
 
-const MAIN = "border-2 border-fg-brand bg-bg-card";
+const MAIN = "border-border-focus bg-bg-card";
 
 /** The least height, and the corners. */
 function useShape(icon: IconName | undefined, isMain: boolean): string {
   if (!useNewGroups()) return "min-h-12 rounded-card";
-  if (isMain) return "min-h-14 rounded-sheet";
+  if (isMain) return "min-h-14 rounded-sheet p-px";
   return icon === "search" ? "min-h-11 rounded-card" : "min-h-12 rounded-card";
 }
 

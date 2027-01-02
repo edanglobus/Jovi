@@ -39,6 +39,12 @@
 - [x] Given Decide later, when it is pressed, then the job is saved with nobody on it
 - [x] Given a caller without `job.assign`, when they open New job, then there is no Who goes
 
+## The line of the field being typed in (every form, phone and web)
+
+- [x] Given a field is typed in, then its line is 1 px in the soft blue `border/focus`, 3 to 1 on the page and the card in Light and Dark, and nothing in the form moves
+- [x] Given a row of a card is typed in, then the line stands a little inside the row, with round corners
+- [x] Given the field has a mistake, then its red line stays
+
 ## One send (B1037, API), the release after
 
 - [ ] Given two techs and a business are picked, when the page shows, then the tabs say how many and the button says "Ask all 3"

@@ -15,7 +15,7 @@ export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 const BOX =
-  "m-0 box-border w-full resize-y rounded-control border border-border-strong bg-bg-surface px-3 py-2.5 font-sans text-body-small text-text-primary outline-none placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring disabled:opacity-50";
+  "m-0 box-border w-full resize-y rounded-control border border-border-strong bg-bg-surface px-3 py-2.5 font-sans text-body-small text-text-primary outline-none placeholder:text-text-quaternary typing-box disabled:opacity-50";
 
 export function Textarea({
   label,

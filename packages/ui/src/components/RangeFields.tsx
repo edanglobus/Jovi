@@ -19,7 +19,7 @@ export type RangeFieldsProps = RangeValue & {
   onDone: () => void;
 };
 
-const LINE = "border-2 bg-bg-card";
+const LINE = "border bg-bg-card px-[15px] pt-[9px] pb-px";
 
 export function RangeFields({
   label,
@@ -35,16 +35,13 @@ export function RangeFields({
   useAnnounce(error);
   const lineOf = (end: keyof RangeValue) => {
     if (error) return "border-status-danger";
-    return focused === end ? "border-border-brand" : "border-transparent";
+    return focused === end ? "border-border-focus" : "border-transparent";
   };
   return (
     <View className="gap-1.5">
       <View className="flex-row gap-3">
         {(["from", "to"] as const).map((end) => (
-          <View
-            key={end}
-            className={`min-w-0 flex-1 rounded-card px-3.5 pt-2 ${LINE} ${lineOf(end)}`}
-          >
+          <View key={end} className={`min-w-0 flex-1 rounded-card ${LINE} ${lineOf(end)}`}>
             {/* The field says its name itself. */}
             <Text aria-hidden className="font-sans text-caption text-text-tertiary">
               {words[end]}

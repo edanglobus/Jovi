@@ -99,7 +99,7 @@ export function FilterRange({
       onBlur={onDone}
       onKeyDown={(event) => event.key === "Enter" && onDone?.()}
       className={cn(
-        "m-0 box-border h-9 w-0 min-w-0 flex-1 rounded-control border border-solid bg-bg-surface px-2.5 font-sans text-body-small text-text-primary outline-none placeholder:text-text-quaternary focus:border-border-brand focus:ring-4 focus:ring-focus-ring max-[600px]:h-11 max-[600px]:px-1.5",
+        "m-0 box-border h-9 w-0 min-w-0 flex-1 rounded-control border border-solid bg-bg-surface px-2.5 font-sans text-body-small text-text-primary outline-none placeholder:text-text-quaternary typing-box max-[600px]:h-11 max-[600px]:px-1.5",
         error
           ? "border-status-danger"
           : (end === "from" ? from : to)

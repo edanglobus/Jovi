@@ -372,6 +372,53 @@ test("web-drawer new job: Given a page under 600 px, then the panel fills the sc
   }
 });
 
+// Spec: agent-os/specs/2027-01-02-0945-new-job-and-who-goes (the line of the field being typed in)
+const BLUE = "rgb(80, 134, 238)";
+const RED_RING = /^color\(srgb 0\.[67]\d* 0\.\d+ 0\.\d+ \/ 0\.24\) 0px 0px 0px 2px$/;
+
+test("web-input keys: given a field is typed in, then its line is 1 px in the soft blue; given it has a mistake, then the line and the ring are red", async ({
+  page,
+}) => {
+  await open(page, "web-input--states");
+  const name = page.getByLabel("Customer name");
+  const wrong = page.getByLabel("Amount");
+  const red = await wrong.evaluate((field) => getComputedStyle(field).borderTopColor);
+
+  await name.focus();
+  await expect(name).toHaveCSS("border-top-color", BLUE);
+  await expect(name).toHaveCSS("border-top-width", "1px");
+
+  await wrong.focus();
+  await expect(wrong).toHaveCSS("border-top-color", red);
+  await expect(wrong).toHaveCSS("box-shadow", RED_RING);
+});
+
+test("web-fieldgroup keys: given a row of a card is typed in, then a 1 px line stands inside it; given it has a mistake, then the ring is red", async ({
+  page,
+}) => {
+  await open(page, "web-fieldgroup--typing");
+  const lineOf = (label: string) =>
+    page.getByLabel(label).evaluate((field) => {
+      const row = field.closest(".typing-row") as Element;
+      const { content, borderTopColor, borderTopWidth, boxShadow } = getComputedStyle(
+        row,
+        "::after",
+      );
+      return { isDrawn: content !== "none", borderTopColor, borderTopWidth, boxShadow };
+    });
+
+  await page.getByLabel("Name").focus();
+  expect(await lineOf("Phone")).toMatchObject({ isDrawn: false });
+  expect(await lineOf("Name")).toMatchObject({
+    isDrawn: true,
+    borderTopColor: BLUE,
+    borderTopWidth: "1px",
+  });
+
+  await page.getByLabel("Address").focus();
+  expect((await lineOf("Address")).boxShadow).toMatch(RED_RING);
+});
+
 test("web-job-list-line: the dots of a line show only under the mouse or from the keyboard (B1027)", async ({
   page,
 }) => {
