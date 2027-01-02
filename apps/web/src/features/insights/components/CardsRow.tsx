@@ -22,6 +22,8 @@ export const TOP_WIDTHS: readonly CardWidth[] = [
 ];
 /** Two cards of the same width. */
 export const HALVES = { minWidth: 420 };
+/** Only as tall as its rows, beside a neighbor with more (B1020). */
+export const asTall: CSSProperties = { alignSelf: "start", minInlineSize: 0 };
 /** At the card's bottom, however high its neighbor is. */
 export const atBottom: CSSProperties = { marginBlockStart: "auto" };
 

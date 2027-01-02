@@ -5,9 +5,11 @@ import type { OfferView } from "@jovi/shared";
 import { Button, Card, FormNote } from "@jovi/ui";
 import { Redirect } from "expo-router";
 import { errorMessage, t } from "../../../i18n";
+import { useIsNewLook } from "../../appearance";
 import { useAppActive } from "../../shell";
 import { FullPage } from "../components/FullPage";
 import { Message } from "../components/Message";
+import { OfferPage } from "../components/OfferPage";
 import { StateView } from "../components/StateView";
 import { CardButtons, CardUnder, CardWords } from "../components/TodayCard";
 import { useOffer } from "../hooks/use-offer";
@@ -20,10 +22,11 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
   // Draws again when the app comes to the front: after a trip the phone may be in another zone.
   useAppActive();
   const { offer, state, accept, pass, answer } = useOffer(businessId, jobId);
+  const isNewLook = useIsNewLook();
   const miles = useOfferDistance(
     businessId,
     jobId,
-    state === "ready" && offer.data?.state === "open",
+    !isNewLook && state === "ready" && offer.data?.state === "open",
   );
 
   if (answer?.kind === "taken" || answer?.kind === "gone") {
@@ -51,37 +54,42 @@ export function OfferScreen({ businessId, jobId }: { businessId: string; jobId: 
   if (card.kind === "gone") return <Message title={t("techJob.gone")} />;
 
   const shown: OfferView = offer.data;
-  return (
-    <OpenOffer
-      card={card}
-      answer={answer}
-      accepting={accept.isPending}
-      passing={pass.isPending}
-      onAccept={() => accept.mutate(shown)}
-      onPass={() => pass.mutate()}
-    />
+  const buttons = {
+    problem: problemText(answer),
+    accepting: accept.isPending,
+    passing: pass.isPending,
+    onAccept: () => accept.mutate(shown),
+    onPass: () => pass.mutate(),
+  };
+  return isNewLook ? (
+    <OfferPage offer={shown} {...buttons} />
+  ) : (
+    <OpenOffer card={card} {...buttons} />
   );
+}
+
+function problemText(answer: ReturnType<typeof useOffer>["answer"]): string | null {
+  const offline = offlineText(answer);
+  if (offline) return t(offline);
+  return answer?.kind === "failed" ? errorMessage(answer.error) : null;
 }
 
 /** The open offer card: what the tech sees before accepting, and Pass or Accept job. */
 function OpenOffer({
   card,
-  answer,
+  problem,
   accepting,
   passing,
   onAccept,
   onPass,
 }: {
   card: Extract<OfferCard, { kind: "open" }>;
-  answer: ReturnType<typeof useOffer>["answer"];
+  problem: string | null;
   accepting: boolean;
   passing: boolean;
   onAccept: () => void;
   onPass: () => void;
 }) {
-  const offline = offlineText(answer);
-  const failed = answer?.kind === "failed" ? errorMessage(answer.error) : null;
-  const problem = offline ? t(offline) : failed;
   const parts = offerMeta(card, {
     miles: (miles) => t("techJob.offerMiles", { miles }),
     now: t("techJob.now"),

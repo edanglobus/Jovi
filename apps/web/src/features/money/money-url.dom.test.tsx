@@ -45,7 +45,10 @@ vi.mock("../../api", () => ({
 }));
 const OWNER = ["balance.view_own", "balance.view_all", "settlement.manage"];
 const session = vi.hoisted(() => ({ actions: [] as string[] }));
-vi.mock("../auth", () => ({ useBusinesses: () => ({ [A]: session.actions }) }));
+vi.mock("../auth", () => ({
+  useBusinesses: () => ({ [A]: session.actions }),
+  useUserId: () => null,
+}));
 
 const ok = (value: unknown) => ({ ok: true, value });
 

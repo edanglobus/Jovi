@@ -19,6 +19,7 @@ import {
   type TimeOff,
   type TodayTech,
   techDay,
+  worksAlone,
 } from "@jovi/shared";
 import {
   type CalendarBlock,
@@ -47,7 +48,14 @@ import {
   timeLabel,
   weekDays,
 } from "./calendar";
-import { type CalendarLook, isWork, lookColumns, needsTech, stepOf } from "./calendar-look";
+import {
+  type CalendarLook,
+  isWork,
+  lookColumns,
+  needsTech,
+  needWords,
+  stepOf,
+} from "./calendar-look";
 import {
   freeHalfHours,
   type HalfHour,
@@ -194,10 +202,14 @@ function stepLine(job: CalendarJob, timeZone: string): string {
     .join(", ");
 }
 
+/** Nobody else can take a job: an open one is not taken yet (B1017). */
+const isAlone = ({ calendar, look }: Pick<Seen, "calendar" | "look">) =>
+  look !== undefined && worksAlone(calendar.techs, look.me);
+
 /** The same job in the new look: a solid block, and all there is to do is in its panel. */
 function stepBlockOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarBlock {
   const { timeZone, from } = seen.calendar;
-  const step = stepOf(job, seen.now);
+  const step = stepOf(job, seen.now, isAlone(seen));
   const time = timeText(new Date(job.start), timeZone);
   return {
     id: job.id,
@@ -398,7 +410,7 @@ function cardOf(job: CalendarJob, seen: Seen, actions: JobActions): CalendarCard
     look: look === "active" ? "taken" : look,
     late: isLate(job, now) ? t("calendar.job.late") : undefined,
     ...(seen.look
-      ? { step: stepOf(job, now), more: stepLine(job, calendar.timeZone) }
+      ? { step: stepOf(job, now, isAlone(seen)), more: stepLine(job, calendar.timeZone) }
       : { move: moveOf(job, actions) }),
     onOpen: () => actions.onOpen(job),
   };
@@ -520,7 +532,7 @@ export function countLine(view: CalendarView, seen: Seen): string {
   const open = jobs.filter(isOpen).length;
   const late = view === "day" ? jobs.filter((job) => isLate(job, now)).length : 0;
   const needs = [
-    open > 0 ? t("calendar.count.needTech", { count: open }) : null,
+    open > 0 ? needWords(open, calendar.techs, look) : null,
     late > 0 ? t("calendar.count.late", { count: late }) : null,
   ].filter((part) => part !== null);
   return needs.length > 0 ? `${count} ${needs.join(", ")}.` : count;
@@ -538,9 +550,11 @@ export function dayBoard({ calendar, now, timeOff = [], look }: Seen, picked: st
   const board = calendar.days === 1 ? techDay(calendar, day, now) : null;
   if (!board) return null;
   const names = shortNames(techs);
+  const alone = isAlone({ calendar, look });
+  const nobody = t(alone ? "day.tile.notTaken" : "calendar.noTech");
   const barOf = (bar: (typeof board.lines)[number]["bars"][number]) => {
     const job = look && calendar.jobs.find(({ id }) => id === bar.id);
-    return job ? { ...bar, step: stepOf(job, now) } : bar;
+    return job ? { ...bar, step: stepOf(job, now, alone) } : bar;
   };
   return {
     hours: board.hours.map(({ hour, at }) => ({ text: hourLabel(hour), at })),
@@ -550,7 +564,7 @@ export function dayBoard({ calendar, now, timeOff = [], look }: Seen, picked: st
       const isOff = techId !== null && offOn(timeOff, techId, day) !== null;
       const isMe = look !== undefined && techId !== null && techId === look.me;
       const known = isMe ? t("day.you") : personName(tech?.name ?? null);
-      const full = techId === null ? t("calendar.noTech") : known;
+      const full = techId === null ? nobody : known;
       return {
         techId,
         name: techId === null || isMe ? full : names.get(techId) || full,

@@ -40,7 +40,7 @@ export type JobRowProps = {
     | undefined;
   /** With `end`: an arrow after it, for a row that leads to a list of its own. */
   hasArrow?: boolean;
-  /** Money before the `action`: "$834.75". */
+  /** Money at the end, before the `action` if there is one: "$834.75". */
   amount?: string | undefined;
   /** In place of `end`. `spoken` says what it is for: "Assign Nina Patel". `busy`: "Saving", while it can't be pressed. */
   action?:
@@ -95,6 +95,43 @@ function End({ top, topColor, under, underColor, icon }: NonNullable<JobRowProps
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function Amount({ children, isHidden }: { children: string; isHidden?: boolean }) {
+  return (
+    <Text
+      aria-hidden={isHidden}
+      className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
+    >
+      {children}
+    </Text>
+  );
+}
+
+/** `isAlone`: no money stands before it. */
+function ActionButton({
+  action,
+  isAlone,
+}: {
+  action: NonNullable<JobRowProps["action"]>;
+  isAlone: boolean;
+}) {
+  return (
+    <DimmingPressable
+      role="button"
+      aria-label={action.busy ?? action.spoken}
+      aria-busy={action.busy !== undefined}
+      disabled={action.disabled || action.busy !== undefined}
+      onPress={action.onPress}
+      className={`${isAlone ? "ms-auto" : ""} min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
+    >
+      <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
+        <Text className="font-sans text-label font-[600] text-text-link">
+          {action.busy ?? action.label}
+        </Text>
+      </View>
+    </DimmingPressable>
   );
 }
 
@@ -286,35 +323,16 @@ function Row({
             {words}
           </View>
         )}
-        {amount ? (
-          <Text
-            // The row's own button says it.
-            aria-hidden={onPress !== undefined}
-            className="ms-auto shrink-0 font-sans text-body font-[600] tabular-nums text-text-primary"
-          >
-            {amount}
-          </Text>
-        ) : null}
-        <DimmingPressable
-          role="button"
-          aria-label={action.busy ?? action.spoken}
-          aria-busy={action.busy !== undefined}
-          disabled={action.disabled || action.busy !== undefined}
-          onPress={action.onPress}
-          className={`${amount ? "" : "ms-auto"} min-h-11 justify-center ${action.disabled ? "opacity-50" : "opacity-100"}`}
-        >
-          <View className="min-h-9 items-center justify-center rounded-full bg-bg-brand-selected px-4 py-2">
-            <Text className="font-sans text-label font-[600] text-text-link">
-              {action.busy ?? action.label}
-            </Text>
-          </View>
-        </DimmingPressable>
+        {/* The row's own button says it. */}
+        {amount ? <Amount isHidden={onPress !== undefined}>{amount}</Amount> : null}
+        <ActionButton action={action} isAlone={!amount} />
       </View>
     );
   }
   const row = (
     <>
       {words}
+      {amount ? <Amount>{amount}</Amount> : null}
       {end ? <End {...end} /> : null}
       {hasArrow ? <Arrow /> : null}
     </>

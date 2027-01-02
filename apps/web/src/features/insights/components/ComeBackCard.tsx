@@ -4,7 +4,7 @@ import { t } from "../../../i18n";
 import { AppLink } from "../../ui";
 import type { useComeBackCard } from "../hooks/use-returning-customers";
 import { comeBackCard } from "../returning-customers";
-import { atBottom, CardLoading } from "./CardsRow";
+import { asTall, CardLoading } from "./CardsRow";
 import { PartError } from "./PartError";
 
 export function ComeBackCard({
@@ -19,18 +19,20 @@ export function ComeBackCard({
   const { head, line, rows, href } = comeBackCard(returning, callAgain, isEarlier, new Date());
   const see = t("insights.seeComeBack");
   return (
-    <ChartCard {...head} line={line}>
-      {rows.length > 0 ? <PersonList rows={rows} /> : null}
-      <div style={atBottom}>
-        <ButtonLink
-          href={href}
-          variant="secondary"
-          size="sm"
-          render={<AppLink href={href}>{see}</AppLink>}
-        >
-          {see}
-        </ButtonLink>
-      </div>
-    </ChartCard>
+    <div style={asTall}>
+      <ChartCard {...head} line={line}>
+        {rows.length > 0 ? <PersonList rows={rows} /> : null}
+        <div>
+          <ButtonLink
+            href={href}
+            variant="secondary"
+            size="sm"
+            render={<AppLink href={href}>{see}</AppLink>}
+          >
+            {see}
+          </ButtonLink>
+        </div>
+      </ChartCard>
+    </div>
   );
 }

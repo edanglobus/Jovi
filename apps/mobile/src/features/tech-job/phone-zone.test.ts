@@ -31,6 +31,7 @@ vi.mock("react-native-safe-area-context", async () =>
   (await import("../../../test/screen.fake")).safeArea(),
 );
 vi.mock("expo-router", async () => (await import("../../../test/screen.fake")).expoRouter());
+vi.mock("../appearance", () => ({ useIsNewLook: () => false }));
 vi.mock("../auth", async () => ({
   ...(await (await import("../../../test/screen.fake")).auth()),
   refreshSession: async () => null,

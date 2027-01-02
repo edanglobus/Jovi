@@ -5,8 +5,14 @@ import { t } from "../../../i18n";
 import { useIsNewLook } from "../../appearance";
 import { ThingCard } from "../../brand";
 
-export function NoBalances() {
-  if (useIsNewLook()) {
+export function NoBalances({ isAlone = false }: { isAlone?: boolean }) {
+  const isNewLook = useIsNewLook();
+  if (isAlone) {
+    return (
+      <ThingCard thing="money" title={t("moneyAlone.empty")} body={t("moneyAlone.emptyBody")} />
+    );
+  }
+  if (isNewLook) {
     return (
       <ThingCard thing="money" title={t("money.owner.empty")} body={t("money.owner.emptyBody")} />
     );

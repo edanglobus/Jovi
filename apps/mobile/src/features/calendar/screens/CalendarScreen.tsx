@@ -75,6 +75,7 @@ function CalendarPage({
     timeOff,
     businessId,
     businesses,
+    me: userId,
     techId: picks.techId,
     opens: (job) => jobRouteFor(job, businessId, { userId, businesses }),
   };

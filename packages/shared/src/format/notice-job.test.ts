@@ -1,6 +1,6 @@
 // Spec: agent-os/specs/2026-12-27-2000-little-things (B5)
 import { describe, expect, it } from "vitest";
-import { listedJobWords, namedNotice, noticeJobWords } from "./notice-job";
+import { listedJobWords, namedNotice, noticeJobWords, workNotice } from "./notice-job";
 
 const look = { locale: "en-US", timeZone: "America/New_York", urgentWord: "Urgent" };
 
@@ -61,5 +61,44 @@ describe("listedJobWords", () => {
     expect(namedNotice({ category: "job_not_taken", job })).toBeNull();
     expect(namedNotice({ category: "job_taken", job: { ...job, techFirstName: null } })).toBeNull();
     expect(namedNotice({ category: "job_taken" })).toBeNull();
+  });
+});
+
+// Spec: agent-os/specs/2027-01-02-0800-built-app-review (B1016)
+describe("workNotice", () => {
+  const words = { today: "Today", tomorrow: "Tomorrow", asSoon: "As soon as you can" };
+  const now = new Date("2026-12-28T15:00:00.000Z");
+  const job = { area: "Austin", scheduledAt: "2026-12-28T21:00:00.000Z", urgent: false };
+  const say = (row: object, timeZone: string | null = look.timeZone) =>
+    workNotice({ jobTitle: "Lock change", job, ...row } as never, {
+      ...look,
+      now,
+      words,
+      timeZone,
+    });
+
+  it("Given an offer or a new job, then the work and when it is", () => {
+    expect(say({ category: "job_offer" })).toEqual({
+      kind: "offer",
+      work: "lock change",
+      when: "Today, 4:00 PM",
+    });
+    const asSoon = { ...job, scheduledAt: null };
+    expect(say({ category: "job_changed", jobChange: "assigned", job: asSoon })).toEqual({
+      kind: "job",
+      work: "lock change",
+      when: "As soon as you can",
+    });
+  });
+
+  it("Given no time zone yet, or an older API with no job, then no time is made up", () => {
+    expect(say({ category: "job_offer" }, null)?.when).toBeNull();
+    expect(say({ category: "job_offer", job: undefined })?.when).toBeNull();
+  });
+
+  it("Given another notice, or a job the reader may not see, then null", () => {
+    expect(say({ category: "job_changed", jobChange: "moved" })).toBeNull();
+    expect(say({ category: "job_closed" })).toBeNull();
+    expect(say({ category: "job_offer", jobTitle: null })).toBeNull();
   });
 });

@@ -49,6 +49,8 @@ export interface DayView {
   now: Date;
   businessId: string;
   businesses: BusinessActions;
+  /** Who reads it; only the new look has words for who works alone (B1017). */
+  me?: string;
   /** Where a press on the job goes; null: nowhere. */
   opens: (job: CalendarJob) => Href | null;
 }

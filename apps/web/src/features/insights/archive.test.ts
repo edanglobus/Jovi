@@ -84,7 +84,7 @@ describe("archive months", () => {
     expect(chips.map((chip) => chip.label)).toEqual(["2026", "2025", "All time"]);
   });
 
-  it("Given no `year` in the URL search, or a year not in `years`, or a value that is not a year, when the page reads the search, then the newest year is pressed", () => {
+  it("Given no `year` in the URL search, or a year not in `years`, or a value that is not a year, when the page reads the search, then All time is pressed", () => {
     const searches = [
       {},
       { year: 2019 },
@@ -99,7 +99,7 @@ describe("archive months", () => {
     const pressed = searches.map((search) => archiveYear(search, YEARS));
 
     for (const [at, year] of pressed.entries())
-      expect(year, JSON.stringify(searches[at])).toBe(2026);
+      expect(year, JSON.stringify(searches[at])).toBe("all");
   });
 
   it("Given `year=2025`, when the table shows, then only the 2025 months show, newest first as answered", () => {

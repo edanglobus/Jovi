@@ -700,8 +700,8 @@ describe("the new look", () => {
     const inbox = await open(InboxRoute);
 
     expect(inbox.parts("CardPart").map(({ title }) => title)).toEqual(["Today", undefined]);
-    expect(inbox.row("You have a new job offer")).toMatchObject({
-      line: `Lockout, ${TIME}`,
+    expect(inbox.row("Job offer: lockout")).toMatchObject({
+      when: TIME,
       icon: "briefcase",
       iconColor: "needsTech",
       news: { isNew: true, word: "Unread" },

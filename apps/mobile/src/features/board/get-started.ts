@@ -12,6 +12,7 @@ import {
   getGetStarted,
   getStartedNext,
   hideGetStarted,
+  inLine,
   isGoneCode,
   type PermissionKey,
   showsMinutes,
@@ -114,11 +115,20 @@ export function getStartedView(
 
 type Card = NonNullable<ReturnType<typeof getStartedView>>;
 
+/** The step the one line leads to; null: none of them is for this person. */
+function nextOf(steps: Card["steps"]) {
+  const next = steps.find(({ start }) => start) ?? steps.find(({ opens }) => opens);
+  if (!next?.opens) return null;
+  const { key, title, opens } = next;
+  return { key, title, href: opens, line: t("firstDay.next", { step: inLine(title) }) };
+}
+
 /** The same steps in the new look (B937): every open one has its own button, and what it is about under it. */
 export const firstSteps = ({ steps }: Card) => ({
   /** Not done yet. */
   toDo: steps.filter(({ done }) => !done).length,
   progress: { done: steps.filter(({ done }) => done).length, all: steps.length },
+  next: nextOf(steps),
   hasOldJobs: steps.some(({ key, done }) => key === "create_job" && !done),
   rows: steps.map(({ key, title, done, label, opens }) => ({
     key,

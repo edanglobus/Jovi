@@ -15,9 +15,12 @@ import {
   type JobsToSettle,
   type ListedBalance,
   listBalances,
+  type MoneyPaid,
   moneyNow,
+  oweLine,
   type Refused,
   shortNames,
+  unpaidJobs,
   weekdayName,
 } from "@jovi/shared";
 import { personName, t } from "../../i18n";
@@ -25,7 +28,7 @@ import { balanceBusinesses, balanceState } from "./balance";
 
 export const balancesKey = (businessId: string) => ["balances", businessId] as const;
 
-const money = (cents: number) => formatMoney(cents as Cents);
+export const money = (cents: number) => formatMoney(cents as Cents);
 /** "$176", "$834.75": beside a button there is no room for zeros. */
 const inWords = (cents: number) =>
   formatMoney(Math.abs(cents) as Cents, undefined, undefined, { trimZeroCents: true });
@@ -205,6 +208,32 @@ export function moneyBar(
             },
           ]),
     ],
+  };
+}
+
+/** The bar of an owner who works alone (B1018): what customers owe and since when, and what they paid. */
+export function aloneBar(
+  list: JobsToSettle | undefined,
+  paid: MoneyPaid | undefined,
+  look: { timeZone: string | undefined; now: Date },
+): ReturnType<typeof moneyBar> {
+  const { timeZone, now } = look;
+  const owed = list?.totals.customersOweCents;
+  const since = (timeZone && oweLine(list, { timeZone, now, t })) || undefined;
+  const numbers = [
+    { label: t("money.bar.paidToday"), cents: paid?.todayCents },
+    { label: t("money.bar.notPaid"), cents: owed },
+    { label: t("money.bar.thisMonth"), cents: paid?.monthCents },
+  ];
+  return {
+    title:
+      unpaidJobs(list).count > 0
+        ? t("money.bar.customersOwe", { amount: money(owed ?? 0) })
+        : t("moneyAlone.allPaid"),
+    line: since,
+    numbers: numbers.flatMap(({ label, cents }) =>
+      cents === undefined || cents === null ? [] : [{ label, value: inWords(cents) }],
+    ),
   };
 }
 

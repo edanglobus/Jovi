@@ -38,7 +38,7 @@ describe("opening it", () => {
     for (const opener of openers) {
       expect(opener).toMatch(/import \{[^}]*\bwhoTakesItRoute\b[^}]*\} from "[./]+\/who-takes-it"/);
       expect(opener).toMatch(/whoTakesItRoute\(/);
-      expect(opener).toContain('t("whoTakesIt.assign")');
+      expect(opener).toMatch(/t\([^)]*"whoTakesIt\.assign"\)/);
     }
   });
 
@@ -61,7 +61,7 @@ describe("opening it", () => {
 
     const nested = pressables.filter((part) => part.includes("whoTakesIt.assign"));
 
-    expect(list).toContain('t("whoTakesIt.assign")');
+    expect(list).toMatch(/t\([^)]*"whoTakesIt\.assign"\)/);
     expect(list).toMatch(/router\.push\(\w+\.opens\)/);
     expect(row).toMatch(/\bonPress=/);
     expect(row).toMatch(/\bend=/);

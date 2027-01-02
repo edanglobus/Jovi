@@ -10,7 +10,9 @@ import {
   type JobsToSettle,
   type JobToSettle,
   type ListedBalance,
+  type MoneyPaid,
   moneyNow,
+  oweLine,
   unpaidDays,
   unpaidJobs,
   weekdayName,
@@ -58,6 +60,30 @@ export function moneyBar(
         ? []
         : [{ value: String(now.jobsToSettle), label: t("money.bar.toSettle") }]),
     ],
+  };
+}
+
+/** The bar of an owner who works alone (B1018): what customers owe and since when, and what they paid. */
+export function aloneBar(
+  list: JobsToSettle | undefined,
+  paid: MoneyPaid | undefined,
+  look: { timeZone: string; now: Date },
+): Pick<DayCardProps, "title" | "line" | "numbers"> {
+  const owed = list?.totals.customersOweCents;
+  const since = oweLine(list, { ...look, t });
+  const numbers = [
+    { label: t("money.bar.paidToday"), cents: paid?.todayCents },
+    { label: t("money.bar.notPaid"), cents: owed },
+    { label: t("money.bar.thisMonth"), cents: paid?.monthCents },
+  ];
+  return {
+    title: since
+      ? t("money.bar.customersOwe", { amount: money(owed ?? 0) })
+      : t("moneyAlone.allPaid"),
+    line: since ? `${since}.` : undefined,
+    numbers: numbers.flatMap(({ label, cents }) =>
+      cents === undefined || cents === null ? [] : [{ label, value: short(cents) }],
+    ),
   };
 }
 

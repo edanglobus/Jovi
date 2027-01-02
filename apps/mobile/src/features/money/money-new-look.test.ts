@@ -6,7 +6,7 @@ import { unpaidJobRow } from "./jobs-to-settle";
 import { explains } from "./ledger-lines";
 import { type WhyLook, whyLine } from "./lines";
 import { lookBackRows } from "./look-back";
-import { moneyBar, techRows } from "./owner-balances";
+import { aloneBar, moneyBar, techRows } from "./owner-balances";
 import { settleDialog } from "./settle";
 
 // Their doors bring screens, which don't load in node.
@@ -229,5 +229,42 @@ describe("the ways back", () => {
   it("Given My month is a tab, then it has no row under it", () => {
     expect(lookBackRows({}).map((row) => row.id)).toEqual(["my-month", "history", "settle-ups"]);
     expect(lookBackRows({}, true).map((row) => row.id)).toEqual(["history", "settle-ups"]);
+  });
+});
+
+describe("an owner who works alone (B1018)", () => {
+  const now = new Date("2026-12-22T18:00:00Z");
+  const look = { timeZone: ZONE, now };
+  const paid = { todayCents: 38500, monthCents: 120050, lately: [] };
+  const list = {
+    counts: { all: 1, techs: 0, customers: 1 },
+    totals: { techsOweCents: 0, youOweCents: 0, customersOweCents: 18000 },
+    groups: [
+      {
+        kind: "customers",
+        jobCount: 1,
+        jobs: [{ closedAt: "2026-12-22T15:00:00Z", invoice: null }],
+      },
+    ],
+  } as unknown as JobsToSettle;
+
+  it("Given a job not paid, then the bar says since when and never a settle-up day, over paid today, not paid and this month", () => {
+    expect(aloneBar(list, paid, look)).toEqual({
+      title: "Customers owe you $180.00",
+      line: "1 job from today",
+      numbers: [
+        { label: "Paid today", value: "$385" },
+        { label: "Not paid", value: "$180" },
+        { label: "This month", value: "$1,200.50" },
+      ],
+    });
+  });
+
+  it("Given nobody owes, then everyone has paid; what is not read yet is left out", () => {
+    expect(aloneBar(undefined, undefined, look)).toEqual({
+      title: "Everyone has paid",
+      line: undefined,
+      numbers: [],
+    });
   });
 });

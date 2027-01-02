@@ -18,6 +18,7 @@ import {
   notificationAudience,
   type PermissionKey,
   type SavedExport,
+  workNotice,
   XLSX_MIME_TYPE,
 } from "@jovi/shared";
 import { t } from "../../i18n";
@@ -236,6 +237,28 @@ export async function openExportFile(open: {
   }
 }
 
+/** "New job: rekey" over "Tomorrow, 8:00 AM" (B1016); null: any other notice. */
+function workWords(
+  n: ClientListedNotification,
+  now: Date,
+  isInSeveral: boolean,
+  timeZone: string | null,
+) {
+  const words = {
+    today: t("notifications.today"),
+    tomorrow: t("notifications.tomorrow"),
+    asSoon: t("notifications.asSoon"),
+  };
+  const notice = workNotice(n, { now, locale: DEFAULT_LOCALE, timeZone, words });
+  if (!notice) return null;
+  const urgent = n.job?.urgent ? t("notifications.urgent") : null;
+  const line = [notice.when, urgent, isInSeveral ? n.businessName : null];
+  return {
+    title: t(`notifications.work.${notice.kind}`, { work: notice.work }),
+    subtitle: line.filter(Boolean).join(", "),
+  };
+}
+
 /** Rows in the API's order (newest first, all businesses) and how many are unread. */
 export function inboxRows(
   list: readonly ClientListedNotification[],
@@ -246,6 +269,7 @@ export function inboxRows(
   isInSeveral = false,
   /** A job's time is told by its business's clock, as on the push. */
   businessZones: Readonly<Record<string, string | undefined>> = {},
+  isNewLook = false,
 ): { rows: InboxRow[]; unreadCount: number } {
   const rows = list.map((n) => ({
     id: n.id,
@@ -255,6 +279,7 @@ export function inboxRows(
       : {
           title: rowTitle(n),
           subtitle: rowLine(n, isInSeveral, businessZones[n.businessId] ?? null),
+          ...(isNewLook && workWords(n, now, isInSeveral, businessZones[n.businessId] ?? null)),
         }),
     time: timeWords(n.createdAt, now, timeZone),
     ...(n.addedJob?.customerHasOpenJob && { hint: t("notifications.hasOpenJob") }),

@@ -157,8 +157,13 @@ function NotShown({
     const card = ownerJobStateCard("canceled");
     return <NoJob card={{ ...card, body: canceledLine }} onRetry={onRetry} />;
   }
+  const shownState = state === "ready" ? "loading" : state;
   const page = (
-    <NoJob card={ownerJobStateCard(state === "ready" ? "loading" : state)} onRetry={onRetry} />
+    <NoJob
+      card={ownerJobStateCard(shownState)}
+      isReading={shownState === "loading"}
+      onRetry={onRetry}
+    />
   );
   if (state !== "offline") return page;
   return (
@@ -217,9 +222,19 @@ function JobPage(props: {
 }
 
 /** While the job loads or can't show, the page's title is what it says. */
-function NoJob({ card, onRetry }: { card: OwnerJobStateCard; onRetry: () => void }) {
+/** Only what is still read has one line of words: then the gray shapes stand under it (B1020). */
+function NoJob({
+  card,
+  isReading = false,
+  onRetry,
+}: {
+  card: OwnerJobStateCard;
+  isReading?: boolean;
+  onRetry: () => void;
+}) {
   return (
     <JobPage title={card.title}>
+      {isReading ? <ReadNote text={card.title} /> : null}
       {card.body ? (
         <ReadNote
           isPage
