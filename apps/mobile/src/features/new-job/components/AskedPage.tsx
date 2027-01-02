@@ -24,7 +24,7 @@ export function AskedPage({
 }) {
   const { bottom } = useSafeAreaInsets();
   const [isMore, setMore] = useState(false);
-  const job = useAskedJob(form.team.businessId, asked.jobId);
+  const job = useAskedJob(form.team.businessId, asked);
   const { line, isWaiting } = askedState(job);
   const leave = () => form.leaveAsked(isWaiting);
   // One listener: two would answer in the wrong order.

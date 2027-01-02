@@ -256,7 +256,7 @@ describe("Customer and address", () => {
     api.answers.lookupCustomer = () => ok({ customer: maria });
   };
 
-  it('Given a known phone number, then the customer\'s name and last address fill in, with "4 past jobs, last $185.00" and "Same as last time"', async () => {
+  it('Given a known phone number, then the customer\'s name and last address fill in, with "4 past jobs, last $185" and "Same as last time"', async () => {
     known();
     await open();
 
@@ -264,7 +264,7 @@ describe("Customer and address", () => {
 
     expect(shownIn("customerName")).toBe("Maria Lopez");
     expect(shownIn("address")).toBe(maria.lastAddress);
-    expect(text()).toContain("4 past jobs, last $185.00");
+    expect(text()).toContain("4 past jobs, last $185");
     expect(text()).toContain("Same as last time");
     await pause();
     expect(asked("suggestAddresses")).toHaveLength(0);
@@ -310,7 +310,7 @@ describe("Customer and address", () => {
     await type("phone", "7185550142");
 
     expect(shownIn("customerName")).toBe("Sam Cole");
-    expect(text()).toContain("4 past jobs, last $185.00");
+    expect(text()).toContain("4 past jobs, last $185");
   });
 
   it("Given 3 or more typed characters, then suggestions show; a picked one sends its `placeId`, and typing over it sends none", async () => {

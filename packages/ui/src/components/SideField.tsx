@@ -20,6 +20,8 @@ export type SideFieldProps = Omit<
 
 export function SideField({ label, error, placeholder, ...props }: SideFieldProps) {
   const { text } = useColors();
+  // A field of more lines starts at its top, not in the middle beside its name.
+  const room = props.multiline ? "px-0 py-2" : "p-0";
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   useAnnounce(error);
   return (
@@ -40,7 +42,7 @@ export function SideField({ label, error, placeholder, ...props }: SideFieldProp
           accessibilityHint={error}
           placeholder={placeholder}
           placeholderTextColor={text.tertiary}
-          className="min-h-9 min-w-0 shrink grow basis-32 p-0 text-right font-sans text-[16px] font-[500] text-text-primary"
+          className={`min-h-9 min-w-0 shrink grow basis-32 ${room} text-right font-sans text-[16px] font-[500] text-text-primary`}
         />
       </View>
       {error ? (
