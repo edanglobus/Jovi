@@ -1,5 +1,6 @@
 // The Background card of Settings > Appearance (B673).
-import { BACKGROUND_CHOICES, MASCOT_NAME } from "@jovi/shared";
+import { BACKGROUND_GROUPS, MASCOT_NAME } from "@jovi/shared";
+import { PictureChoices } from "@jovi/ui/web";
 import { useSyncExternalStore } from "react";
 import { t } from "../../../i18n";
 import { getBackgroundStore, getLookStore } from "../look-store";
@@ -27,13 +28,20 @@ export function BackgroundCard() {
     <ChoiceCard
       title={t("settings.appearance.background")}
       line={t("settings.appearance.backgroundLine")}
-      choices={BACKGROUND_CHOICES.map((value) => ({
-        value,
-        label: labels[value],
-        picture: <BackgroundPicture look={look} background={value} />,
-      }))}
-      picked={useSyncExternalStore(subscribe, choice)}
-      onPick={pick}
-    />
+    >
+      <PictureChoices
+        label={t("settings.appearance.background")}
+        groups={BACKGROUND_GROUPS.map(({ group, choices }) => ({
+          title: t(`settings.appearance.backgrounds.${group}`),
+          choices: choices.map((value) => ({
+            value,
+            label: labels[value],
+            picture: <BackgroundPicture look={look} background={value} />,
+          })),
+        }))}
+        picked={useSyncExternalStore(subscribe, choice)}
+        onPick={pick}
+      />
+    </ChoiceCard>
   );
 }
