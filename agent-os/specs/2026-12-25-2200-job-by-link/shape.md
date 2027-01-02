@@ -48,28 +48,23 @@ Builds on: offers and first accept wins (F2), `2026-12-22-2345-invite-channels` 
 - After Accept: what a tech sees in the app, as `jobs.sees_customer` decides. At close, take back, give back
   or cancel the details go. A page already on a screen stays there until it loads again: we can't pull it back
 
-**Open link: anyone with the link** (B663)
+**Open link: anyone with the link** (B663, B849)
 
-- For a group chat or to pass around. There is no number to check, so nobody accepts: they type a name and phone and press
-  **I want this job**, and **the owner picks**. The page shows the same as before Accept, and waits and loads itself again
-- **Give job** takes the job for that person and opens WhatsApp or Messages to the number they typed, with their own link. The
-  details open only from that link, with the digits, in one browser. So the number is proven for free: someone who
-  typed another person's number gets nothing, the message goes to that person
-- Until that link is used the job says "Not opened yet", with Send again. The owner can take it back and pick another
-- The list shows the name and number as typed. A saved number shows its own jobs count, never a sign that the person is checked
-- **The ask page tells nothing about numbers**: the same answer for a new, saved, member's or repeated number, and a repeat adds
-  nobody. Only the browser that asked sees that its ask was picked, with the same words for everyone
-- The owner sees "New number", or the saved person's name beside the typed one: a stranger can type a known name. Give never renames a saved person
-- An active member's number: Give job is the normal assign in the app with their usual share, never the link's share or agree
-  later. The owner confirms that before it is saved
-- Stop the link refuses new asks; people who asked can still be given the job. A lost open link: stop it and make a new one
-- Given and not opened in 2 hours, or at the job's start: `job_stuck` tells the owner
-- One open link per job, next to personal links and app offers. A tech who accepts in the app or by a personal link takes
-  the job, and everyone who asked sees "Someone else took this job"
-- At most 20 people per link, withdrawn ones count too, one ask per browser and per phone, and `limiter()` per IP and link. The owner can
-  remove an ask. New notice `job_asked`, at most one in 10 minutes per job: "2 people want the car key job", with no typed name in it
-- A name has at most 60 characters and no web address. Typed names and phones never go to a log
-- Typed names and phones are deleted 7 days after the job is taken or the link ends
+Changed by Edan on 2027-01-02: **the first yes wins**, no step for the owner. He chose it on a card that named the risk: a link
+passed on can show a stranger the customer's name, phone and address. Before, people asked and the owner picked. Details: `b849.md`
+
+- For one person, a group chat or to pass around. The owner picks the chat inside WhatsApp, so the app knows no name or number
+- The page shows the same as before Accept, never the customer. They type a name and phone and press **Take the job**
+- The first press gets the job. The same page turns into the job, in that one browser only. Everyone else sees "Someone else took this job"
+- No 4 digits: there is no number to check them against. The typed number is not proven, and no screen says it is
+- The owner gets `job_taken` with the typed name and number. The job has Call and **Take the job back**, which hides the customer again
+- The number of a saved outside tech: the job goes under that person, whose saved name never changes. Another typed name shows beside it
+- The number of an active member changes nothing on the page and nothing for the member, as anyone can type it: whoever pressed has the
+  job as an outside tech. Only the owner sees "This is Dani's number, on your team", with Give it to Dani
+- The page answers the same for every number, before and after the job is taken
+- One open link per job, next to personal links and app offers: the first yes anywhere wins. It ends at the same time as a personal
+  link. A lost open link: stop it and make a new one
+- `limiter()` per IP and link. A name has at most 60 characters and no web address. Typed names and phones never go to a log
 
 **The door for new customers** (B668)
 
@@ -138,7 +133,7 @@ its own: two that type the same phone are never told or joined. A phone of an ac
 
 ## No answer, or no update
 
-Existing notices, and `job_asked` for an open link: `job_taken`, `job_not_taken`, `job_handed_back`, `job_closed`, `job_stuck`. A no
+Existing notices: `job_taken`, `job_not_taken`, `job_handed_back`, `job_closed`, `job_stuck`. A no
 shows on the job. An owner can still close the job for an outside tech, as today (B508).
 
 ## Contract
@@ -153,15 +148,12 @@ App routes (JSON, `packages/shared/src/contract/dispatch.ts`), all in the caller
 | POST `/v1/jobs/{jobId}/links`                | `job.assign` and `team.manage`     | `Idempotency-Key`; `techId` or `name` + `phone`; `techPercent` (or `techFixedCents`, B659; or `payLater`, B665) | 201, the link once, message text                     | 409 `job_not_open`, `already_member`; 429 `rate_limited`       |
 | POST `/v1/jobs/{jobId}/open-link`            | `job.assign` and `team.manage`     | `Idempotency-Key`; share as above, or `payLater`                                                                | 201, the link once, message text                     | 409 `job_not_open`, `open_link_exists`; 429                    |
 | POST `/v1/jobs/{jobId}/open-link/stop`       | `job.assign`                       |                                                                                                                 | the open link, no share                              |                                                                |
-| GET `/v1/jobs/{jobId}/asks`                  | `job.assign` and `team.manage`     |                                                                                                                 | who wants it: name, phone, when, jobs from you       |                                                                |
-| POST `/v1/jobs/{jobId}/asks/{askId}/give`    | `job.assign` and `team.manage`     | `Idempotency-Key`                                                                                               | the person's own link once, message text             | 409 `job_not_open`, `ask_withdrawn`                            |
-| DELETE `/v1/jobs/{jobId}/asks/{askId}`       | `job.assign` and `team.manage`     |                                                                                                                 | 204                                                  |                                                                |
 | POST `/v1/jobs/{jobId}/pay`                  | `team.manage`                      | `Idempotency-Key`; `techPercent` or `techFixedCents`; the amounts the owner saw                                 | the split                                            | 409 `job_changed`, `pay_settled`, `not_pay_later`              |
 | POST `/v1/jobs/{jobId}/links/{linkId}/renew` | `job.assign` and `team.manage`     | `Idempotency-Key`                                                                                               | the new link once                                    | 409 `job_closed`, `link_not_theirs` (someone else has the job) |
 | POST `/v1/jobs/{jobId}/links/{linkId}/stop`  | `job.assign`                       |                                                                                                                 | the link                                             | 409 `already_taken` (use take back)                            |
 
 The raw link is made once and only its hash is saved, as invites. So a repeat of the same `Idempotency-Key` stops the unused
-link and makes a new one. Take back is `takeBackJob`, as today. Making links: 60 a day per business, open links and Give count too.
+link and makes a new one. Take back is `takeBackJob`, as today. Making links: 60 a day per business, open links count too.
 
 Pages (HTML, no script, as `/e/{token}`), in `contract/dispatch-pages.ts`:
 
@@ -169,7 +161,7 @@ Pages (HTML, no script, as `/e/{token}`), in `contract/dispatch-pages.ts`:
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | GET `/j/{token}`                                      | The page for the state. Changes no job; sets the cookie when there is none                         |
 | POST `/j/{token}/accept`, `/decline`                  | `digits`; nothing                                                                                  |
-| POST `/j/{token}/ask`, `/withdraw`                    | Open link only: `name`, `phone`; nothing                                                           |
+| POST `/j/{token}/take`                                | Open link only: `name`, `phone`; the first one gets the job                                        |
 | GET `/send-jobs`, `/j/preview.png`                    | Public, no job data, cached                                                                        |
 | POST `/j/{token}/status`                              | `on_the_way` or `arrived`                                                                          |
 | GET, POST `/j/{token}/give-back`                      | The reasons; `reason`                                                                              |
@@ -192,7 +184,7 @@ Status: 200; 400 bad form; 403 another browser or no cookie; 404 unknown; 409 ta
 
 - `dispatch.job_links`: business, job, offer, person, token hash, cookie hash, wrong tries, made by, ends at, stopped at. RLS on, no
   grant, audit trigger, hashes marked personal. A live job has at most one accepted link
-- `dispatch.link_asks` (RLS, no app grant for writes, picks in the audit log; erasing a person clears their asks): business, open link, typed name and phone (personal), cookie hash, asked, withdrawn, picked. An open link has no person, so it is a table of its own, `dispatch.open_links`
+- `dispatch.open_links`: an open link has no person, so it is a table of its own. `dispatch.link_asks` (B663) goes away with B849
 - `jobs.jobs.pay_later`: true only while an outside tech has the job and no share is set. A done job may have no split only with it. An installed
   app fails on a "needs you" reason it doesn't know, so this is its own field in Today and Jobs
 - `identity.outside_techs`: business, person, name, phone, share, asked to join at, joined as
@@ -215,7 +207,7 @@ second link can hang under the first. Until then the business that accepts updat
 ## For Edan
 
 - Money later: a business could run everyone by link and pay for no techs. Default: free now, decide with the prices (V1)
-- Open link: the owner picks. This is a default, he didn't answer that question; the screens he approved show it. The other way, the first to ask gets it, is faster, but a stranger with the link could get a customer's address
+- Open link: answered on 2027-01-02, the first yes wins. He knows that whoever gets the link can take the job and see the customer
 - The roadmap has job transfer between businesses in V2. This brings its first half forward
 
 ## Out of scope

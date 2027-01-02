@@ -29,24 +29,24 @@
 
 ## Open link
 
-- [ ] Given a job with no tech, when an open link is made, then no phone is asked and the message names no person
-- [ ] Given an open link, when it opens, then it asks for a name and phone, has no Accept, and shows no customer, address, notes or price
-- [ ] Given I want this job, when it is pressed, then the owner gets a notice and sees the name and number, and the job still needs a tech
-- [ ] Given the owner gives the job to one of them, when it is saved, then the job is theirs, their own link comes back once, and the others see "Someone else took this job"
-- [ ] Given a person typed another one's number, when they get the job, then their page shows no customer detail, and only the link sent to that number opens it
-- [ ] Given the personal link was not used yet, when the owner looks, then it says "Not opened yet"
-- [ ] Given a new, a saved, a member's and a repeated number, when each asks, then the page answers the same
-- [ ] Given a saved person's name typed with another phone, when the owner looks, then it says "New number"
-- [ ] Given a withdrawn ask, when the 20 are counted, then it counts; and 5 asks in a minute make one notice
-- [ ] Given `job.assign` without `team.manage`, when reading asks or giving the job, then the answer is 403
-- [ ] Given a job was given and its link not opened for 2 hours, or the job's start came, when the timer runs, then the owner gets `job_stuck`, once
-- [ ] Given too many asks from one IP on one link, when one more comes, then it is refused and nobody is added
-- [ ] Given a stopped open link, when the owner gives the job to one who asked, then it works
-- [ ] Given a tech accepts in the app while people wait, when the owner presses Give job, then the answer is 409 and nothing changes
-- [ ] Given the number of an active member, when the owner gives the job, then it is assigned in the app and no link is made
-- [ ] Given 20 asks, or a second ask from the same browser or phone, when it is sent, then no new person is added
+Changed on 2027-01-02: the first yes wins (`b849.md`).
+
+- [x] Given a job with no tech, when an open link is made, then no phone is asked and the message names no person
+- [ ] Given an open link, when it opens, then it asks for a name and phone, and shows no customer, address, notes or price
+- [ ] Given Take the job, when it is pressed first, then the job is theirs with the link's share, and the same page shows the customer's name, phone and address
+- [ ] Given two people press at once, when both arrive, then one gets the job and the other sees "Someone else took this job" and no customer
+- [ ] Given the job was taken, when any other browser opens the link, then it shows "Someone else took this job" and no customer
+- [ ] Given the answer got lost, when the same browser presses or loads again, then it sees its job
+- [ ] Given a tech says yes in the app or by a personal link first, when Take the job is pressed, then nothing changes and they see "Someone else took this job"
+- [ ] Given the job was taken by the link, when the owner looks, then a notice and the job show the typed name and number, and Call and Take the job back are there
+- [ ] Given the owner takes the job back, when the page loads again, then it shows no customer, and the open link stays ended
+- [ ] Given a saved person's number with another name, when it is taken, then the job is under the saved person, the saved name stays, and the owner sees both names
+- [ ] Given an active member's number, when it is taken, then the page is the same as for a new number, the member gets no job, offer or notice, and the owner sees whose number it is
+- [ ] Given a new, a saved and a member's number, when each takes a job, or is refused, or is too late, then the page answers the same
+- [ ] Given a stopped or ended link, when Take the job is pressed, then nothing is saved and the page says it ended
+- [ ] Given too many presses from one IP on one link, when one more comes, then it is refused
 - [ ] Given a typed name with HTML or a link, when any screen, notice or message shows it, then it is plain text
-- [ ] Given 7 days after the job was taken, when the clean-up runs, then names and phones not picked are gone
+- [ ] Given no name or a bad phone, when it is sent, then the form comes back with what was typed and nothing is saved
 
 ## The door for new customers
 
