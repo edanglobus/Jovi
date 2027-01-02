@@ -2,7 +2,7 @@
 // The rest is under one link.
 // Specs: agent-os/specs/2026-12-23-0017-web-new-job-short, 2026-12-27-1120-new-job-any-order
 import type { BusinessActions } from "@jovi/shared";
-import { Drawer, DrawerFields } from "@jovi/ui/web";
+import { Drawer, DrawerFields, useMedia } from "@jovi/ui/web";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../../i18n";
 import { Banner, type NewJobCustomer, type NewJobSlot, useNow } from "../../ui";
@@ -14,8 +14,9 @@ import { JobTypeField } from "./JobTypeField";
 import { LatestCustomers } from "./LatestCustomers";
 import { MorePart } from "./MorePart";
 import { footerLine, NewJobFooter, SaidSoFar } from "./NewJobFooter";
-import { LaterLink, NewJobSheet, useTeamBeside } from "./NewJobSheet";
+import { BESIDE, hasTeam, LaterLink, NewJobSheet } from "./NewJobSheet";
 import { PriceAndNote } from "./PriceAndNote";
+import { TeamToday } from "./TeamToday";
 import { WhenField } from "./WhenField";
 import { WhoGetsIt } from "./WhoGetsIt";
 
@@ -24,9 +25,11 @@ function useFirstProblem({ refusals, outcome }: Form) {
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (refusals === 0) return;
-    const at = body.current?.querySelector("[data-error]")?.parentElement;
+    // Who goes stands beside the form, not in it.
+    const all = body.current?.closest('[role="dialog"]') ?? body.current;
+    const at = all?.querySelector("[data-error]")?.parentElement;
     // No problem in a field: nobody is free, and who gets it is still to be said.
-    (at ?? body.current?.querySelector('[data-field="who"]'))
+    (at ?? all?.querySelector('[data-field="who"]'))
       ?.querySelector<HTMLElement>(
         'input:not([aria-hidden]), select, textarea, [role="radio"], [role="checkbox"]',
       )
@@ -105,7 +108,8 @@ function BusinessForm({
   });
   const body = useFirstProblem(form);
   const when = useWhenAsked(form, useNow());
-  const beside = useTeamBeside({ form, when });
+  const isWide = useMedia(BESIDE);
+  const beside = isWide && hasTeam(form) ? <TeamToday form={form} when={when} /> : null;
   const said = footerLine(form);
   return (
     <Drawer
@@ -120,9 +124,10 @@ function BusinessForm({
         side: beside,
         closeWords: t("newJob.cancel"),
         // The place to start is lit. Not in a phone's window: its keyboard would cover the form.
-        startAt: () => (beside ? phoneField() : null),
+        startAt: () => (isWide ? phoneField() : null),
       })}
-      footerNote={said ?? (isNewLook ? <SaidSoFar form={form} when={when} /> : null)}
+      footerNote={said}
+      footerLine={isNewLook && !said ? <SaidSoFar form={form} when={when} /> : null}
       footer={<NewJobFooter form={form} {...(isNewLook && { first: <LaterLink form={form} /> })} />}
     >
       <div ref={body}>

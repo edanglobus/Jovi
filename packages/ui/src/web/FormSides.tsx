@@ -4,9 +4,13 @@ import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { cn } from "./cn";
 
-/** In a centered Drawer with no `side`: as wide as a form needs. */
-export function FormColumn({ children }: { children: ReactNode }) {
-  return <div className="w-[480px] max-w-full max-[600px]:w-full">{children}</div>;
+/** A form in a centered Drawer: as wide as it needs, or as its half when the Drawer has a `side`. */
+export function FormColumn({ children, isBeside }: { children: ReactNode; isBeside: boolean }) {
+  return (
+    <div className={isBeside ? undefined : "w-[480px] max-w-full max-[600px]:w-full"}>
+      {children}
+    </div>
+  );
 }
 
 const TONES = {

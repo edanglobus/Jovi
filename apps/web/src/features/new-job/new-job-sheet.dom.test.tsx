@@ -373,7 +373,7 @@ describe("New job in the new look: when, what and how much", () => {
 
   it("Given a job type, a name or a time, then a line over the button says the job back, and the button says what is missing", async () => {
     await open();
-    const line = () => clean(panel()?.querySelector("footer [role='status']"));
+    const line = () => clean(panel()?.querySelector("footer [role='status'] + p"));
     expect(line()).toBe("A job for now. Fill it in any order.");
     expect(clean(mainButton())).toBe("Next: phone");
     await type("phone", "7185550142");
@@ -581,6 +581,18 @@ describe("New job in the new look: who goes", () => {
     await pick("who", "Mike");
 
     expect(text()).toContain("Mike is busy now");
+  });
+
+  it("Given nobody is free, when the button is pressed, then the focus goes to who goes, beside the form", async () => {
+    const busy = { now: { job: boardJob({ status: "arrived" }), start: at("08:30") } };
+    api.answers.getBoard = () =>
+      ok(board({ techs: [tech(DANI, "Dani Reyes", busy), tech(MIKE, "Mike Tan", busy)] }));
+    await open();
+    await fillRest();
+    expect(clean(mainButton())).toBe("Next: who goes?");
+    await pressMain();
+
+    expect(field("who")?.contains(document.activeElement)).toBe(true);
   });
 
   it("Given a business with no techs, then there is no day, and the job is the owner's", async () => {

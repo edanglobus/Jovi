@@ -87,7 +87,9 @@ export type DrawerProps = {
   /** Free content in place of `main` and `actions` (a form's buttons). */
   footer?: ReactNode;
   /** What the last save or send said, read out, before `footer`. A long one takes its own line. */
-  footerNote?: ReactNode;
+  footerNote?: string | null;
+  /** The form in one line, in the place of an empty `footerNote`. Not read out: it changes with every key. */
+  footerLine?: ReactNode;
   /** At the start of the footer, a quiet way out (`TextLink`). */
   footerStart?: ReactNode;
   className?: string;
@@ -183,6 +185,7 @@ export function Drawer({
   moreLabel,
   footer,
   footerNote,
+  footerLine,
   footerStart,
   className,
 }: DrawerProps) {
@@ -260,7 +263,7 @@ export function Drawer({
             </div>
             <Side>{side}</Side>
           </div>
-          <Foot {...{ buttons, footerStart, footerNote }} className={look.foot} />
+          <Foot {...{ buttons, footerStart, footerNote, footerLine }} className={look.foot} />
         </Base.Popup>
       </Base.Portal>
     </Base.Root>
@@ -295,11 +298,13 @@ function Foot({
   buttons,
   footerStart,
   footerNote,
+  footerLine,
   className,
 }: {
   buttons: ReactNode;
   footerStart: ReactNode;
-  footerNote: ReactNode;
+  footerNote: string | null | undefined;
+  footerLine: ReactNode;
   className: string;
 }) {
   if (!buttons) return null;
@@ -311,7 +316,9 @@ function Foot({
       )}
     >
       {footerStart}
-      <NoteAndButtons note={footerNote}>{buttons}</NoteAndButtons>
+      <NoteAndButtons note={footerNote} line={footerLine}>
+        {buttons}
+      </NoteAndButtons>
     </footer>
   );
 }
@@ -342,17 +349,27 @@ function WayBack({ label, onBack, disabled, here }: NonNullable<DrawerProps["bac
   );
 }
 
+const FOOT_NOTE = "m-0 min-w-0 flex-auto text-body-small text-text-tertiary";
+
 /** The note is drawn empty too: a screen reader reads out only what changes in a line it knows. */
-function NoteAndButtons({ note, children }: { note: ReactNode; children: ReactNode }) {
+function NoteAndButtons({
+  note,
+  line,
+  children,
+}: {
+  note: string | null | undefined;
+  line: ReactNode;
+  children: ReactNode;
+}) {
   if (note === undefined) return children;
+  const hasLine = line !== null && line !== undefined;
   return (
     <>
-      <p role="status" className="m-0 min-w-0 flex-auto text-body-small text-text-tertiary">
+      <p role="status" className={cn(FOOT_NOTE, hasLine && "sr-only")}>
         {note}
       </p>
-      <div className="ms-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-        {children}
-      </div>
+      {hasLine ? <p className={FOOT_NOTE}>{line}</p> : null}
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
     </>
   );
 }

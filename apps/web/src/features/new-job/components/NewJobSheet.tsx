@@ -22,16 +22,15 @@ import { QuestionRows } from "./CustomFields";
 import { JobTypeField } from "./JobTypeField";
 import { MorePart } from "./MorePart";
 import { ShareLine } from "./PriceAndNote";
-import { TeamToday } from "./TeamToday";
 import { WhenChoices } from "./WhenChoices";
 import { WhoGetsIt } from "./WhoGetsIt";
 import { WhoIsIt } from "./WhoIsIt";
 
 /** The form and three people fit. */
-const BESIDE = "(min-width: 1000px)";
+export const BESIDE = "(min-width: 1000px)";
 
 /** Somebody can be picked: the caller may, and doesn't work alone. */
-const hasTeam = ({ who }: NewJobForm) => who.card !== null && !who.card.isAlone;
+export const hasTeam = ({ who }: NewJobForm) => who.card !== null && !who.card.isAlone;
 
 export function LaterLink({ form }: { form: NewJobForm }) {
   const { who } = form;
@@ -153,24 +152,18 @@ function Questions({ form }: { form: NewJobForm }) {
 
 type Props = { form: NewJobForm; when: WhenAsked };
 
-/** What stands beside the form; null: nothing, the window is small or nobody else can go. */
-export function useTeamBeside({ form, when }: Props) {
-  const isWide = useMedia(BESIDE);
-  return isWide && hasTeam(form) ? <TeamToday form={form} when={when} /> : null;
-}
-
 export function NewJobSheet({ form, when }: Props) {
   const isWide = useMedia(BESIDE);
-  const isBeside = isWide && hasTeam(form);
-  const fields = (
-    <DrawerFields>
-      <WhoIsIt form={form} />
-      <JobTypeField form={form} label={t("newJob.what")} hasQuestionsBelow />
-      <Questions form={form} />
-      <WhenChoices form={form} when={when} />
-      {!isWide && hasTeam(form) ? <WhoGetsIt form={form} /> : null}
-      <Extras form={form} />
-    </DrawerFields>
+  return (
+    <FormColumn isBeside={isWide && hasTeam(form)}>
+      <DrawerFields>
+        <WhoIsIt form={form} />
+        <JobTypeField form={form} label={t("newJob.what")} hasQuestionsBelow />
+        <Questions form={form} />
+        <WhenChoices form={form} when={when} />
+        {!isWide && hasTeam(form) ? <WhoGetsIt form={form} /> : null}
+        <Extras form={form} />
+      </DrawerFields>
+    </FormColumn>
   );
-  return isBeside ? <div>{fields}</div> : <FormColumn>{fields}</FormColumn>;
 }
