@@ -107,7 +107,15 @@ describe("the counts and the money", () => {
       ["Done", 0, false],
     ]);
     expect(dayTileSteps("underWay")).toEqual(["on_the_way", "arrived"]);
-    expect(dayTiles({ steps, worksAlone: true }, null, { t })).toHaveLength(3);
+  });
+
+  // B996: Edan's iPhone had three tiles where the web always has "Not taken yet".
+  it("Given a business of one with no job waiting, then Not taken is still there, at 0", () => {
+    const [first, ...rest] = dayTiles({ steps, worksAlone: true }, null, { t });
+
+    expect(first).toMatchObject({ id: "needsTech", label: "Not taken", count: 0 });
+    expect(first?.spoken).toBe("Not taken, 0 jobs");
+    expect(rest).toHaveLength(3);
   });
 
   it("Given someone who may not see the money, then only what is booked shows", () => {

@@ -41,21 +41,20 @@ export interface DayTile extends StepLook {
   on: boolean;
 }
 
-/** The four counts; a business of one has no "Needs a tech" unless a job waits to be taken. */
+/** The four counts, always there (B996); a business of one has no techs, so its first says "Not taken". */
 export function dayTiles(
   { steps, worksAlone }: Pick<OwnerDay, "steps" | "worksAlone">,
   only: DayTileId | null,
   { t }: Pick<DayTools, "t">,
 ): DayTile[] {
-  return TILE_IDS.flatMap((id) => {
+  return TILE_IDS.map((id) => {
     const isOf = dayTileSteps(id);
     const count = steps
       .filter(({ step }) => isOf.includes(step))
       .reduce((total, { jobs }) => total + jobs.length, 0);
-    if (id === "needsTech" && worksAlone && count === 0) return [];
     const label = t(id === "needsTech" && worksAlone ? "day.tile.notTaken" : `day.tile.${id}`);
     const spoken = t("day.tile.spoken", { label, count });
-    return [{ id, label, count, spoken, ...TILE_LOOK[id], on: id === only }];
+    return { id, label, count, spoken, ...TILE_LOOK[id], on: id === only };
   });
 }
 
